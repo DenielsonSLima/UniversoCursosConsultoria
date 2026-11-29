@@ -9,7 +9,7 @@ import SecretariaDashboard from './components/SecretariaDashboard';
 import { secretariaDocumentoDefinitions } from './shared/secretaria-documentos.definitions';
 import { secretariaCarteirinhasWorkspaceQueryOptions } from './carteirinhas/secretaria-carteirinhas.service';
 import { SECRETARIA_ACCESS_OPTIONS } from './secretaria-access';
-import { useEadCouponsAvailability } from '../../ead/cupons/hooks/useEadCouponsAvailability';
+import { useEadCouponsAvailabilityState } from '../../ead/cupons/hooks/useEadCouponsAvailability';
 import { hasEadCouponManagementAccess } from '../../ead/cupons/coupons-access';
 import './secretaria-workspace.css';
 
@@ -187,7 +187,11 @@ const SecretariaPage: React.FC<SecretariaPageProps> = ({
   const [activeModule, setActiveModule] = useState<string>('dashboard');
   const queryClient = useQueryClient();
   const hasCouponManagementAccess = Boolean(poloId) && hasEadCouponManagementAccess(gestorPermissions, isMatriz);
-  const couponsAvailable = useEadCouponsAvailability(gestorContextId, hasCouponManagementAccess);
+  const { available: couponsAvailable, isChecking: isCheckingCoupons } = useEadCouponsAvailabilityState(
+    gestorContextId,
+    hasCouponManagementAccess,
+    { gcTime: 30_000 },
+  );
   const canManageCoupons = hasCouponManagementAccess && couponsAvailable;
   const canManageEadExams = Boolean(poloId && gestorPermissions
     && canAccessGestorModule(gestorPermissions, 'secretaria')
@@ -302,7 +306,9 @@ const SecretariaPage: React.FC<SecretariaPageProps> = ({
       case 'assinatura-eletronica':
         return <SecretariaAssinaturasPage contextId={gestorContextId} poloId={poloId} />;
       default:
-        return (
+        return isCheckingCoupons ? (
+          <p role="status" className="py-4 text-xs text-slate-500">Carregando operações da Secretaria…</p>
+        ) : (
           <SecretariaDashboard
             onNavigate={setActiveModule}
             onPreload={preloadModule}
