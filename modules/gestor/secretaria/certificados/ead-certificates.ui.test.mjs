@@ -71,6 +71,11 @@ test('technical preparation preserves book, page, certificate number and require
     const dialogs = [];
     page.on('dialog', async (dialog) => { dialogs.push(dialog.message()); await dialog.accept(); });
     await page.goto(origin);
+    const row = page.getByRole('row').filter({ hasText: 'Aluno sintético tecnico' });
+    await row.waitFor();
+    assert.equal(await page.getByRole('columnheader', { name: 'Inscrição' }).count(), 1);
+    assert.equal(await page.getByRole('columnheader', { name: 'Conclusão' }).count(), 1);
+    assert.deepEqual((await row.getByRole('cell').allTextContents()).slice(1, 3), ['01/09/2026', '08/10/2026']);
     await page.getByRole('button', { name: 'Preparar', exact: true }).click();
     for (const placeholder of ['Certificado expedido Nº', 'Página', 'Livro', 'Validação do SISTEC']) {
       assert.equal(await page.getByPlaceholder(placeholder, { exact: true }).count(), 1);
@@ -98,7 +103,11 @@ test('EAD defaults to finalized; pending records remain visible without technica
   try {
     await page.goto(origin);
     await page.getByRole('button', { name: 'EAD / Online', exact: true }).click();
-    await page.getByText('Aluno sintético ead-finalizado', { exact: true }).waitFor();
+    const row = page.getByRole('row').filter({ hasText: 'Aluno sintético ead-finalizado' });
+    await row.waitFor();
+    assert.equal(await page.getByRole('columnheader', { name: 'Matrícula' }).count(), 1);
+    assert.equal(await page.getByRole('columnheader', { name: 'Fim previsto' }).count(), 1);
+    assert.deepEqual((await row.getByRole('cell').allTextContents()).slice(1, 3), ['01/09/2026', '08/09/2026']);
     assert.equal(await page.getByRole('button', { name: 'Preparar', exact: true }).count(), 0);
     await page.getByRole('button', { name: 'Pendentes', exact: true }).click();
     await page.getByText('Aluno sintético ead-pendente', { exact: true }).waitFor();

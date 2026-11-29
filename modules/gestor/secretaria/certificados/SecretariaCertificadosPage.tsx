@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { getSecretariaContext } from '../shared/secretaria-documentos.service';
 import CertificadoPreview from './components/CertificadoPreview';
+import { getEadScheduledPeriod } from './components/certificado-preview.utils';
 import EadCertificatePreviewPortal from './components/EadCertificatePreviewPortal';
 import { EadCertificatePdfView, useEadCertificatePdf } from './useEadCertificatePdf';
 import {
@@ -48,6 +49,7 @@ const SecretariaCertificadosPage: React.FC = () => {
   const context = getSecretariaContext();
   const certificatePrintRef = useRef<HTMLDivElement>(null);
   const [modalidade, setModalidade] = useState<CertificadoModalidade>('TECNICO');
+  const isEad = modalidade === 'EAD';
   const [status, setStatus] = useState<CertificadoStatus>('PENDENTE');
   const [search, setSearch] = useState('');
   const [turmaId, setTurmaId] = useState('todos');
@@ -346,25 +348,36 @@ const SecretariaCertificadosPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[980px] text-left">
               <thead className="text-[9px] font-black uppercase tracking-wider text-slate-400">
-                <tr><th className="p-4">Aluno</th><th>Inscrição</th><th>Conclusão</th><th>Nota</th><th>Status</th><th className="p-4 text-right">Ações</th></tr>
+                <tr>
+                  <th scope="col" className="p-4">Aluno</th>
+                  <th scope="col">{isEad ? 'Matrícula' : 'Inscrição'}</th>
+                  <th scope="col">{isEad ? 'Fim previsto' : 'Conclusão'}</th>
+                  <th scope="col">Nota</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" className="p-4 text-right">Ações</th>
+                </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rows.map(item => (
-                  <tr key={item.id} className="text-xs text-slate-600 hover:bg-slate-50/60">
-                    <td className="p-4"><b className="block text-[#001a33]">{item.aluno.nome}</b><span>{item.aluno.cpf_cnpj}</span></td>
-                    <td>{formatDate(item.data_inscricao)}</td><td>{formatDate(item.data_conclusao)}</td>
-                    <td className="font-black">{item.nota_final !== null ? item.nota_final.toFixed(1) : '—'}</td>
-                    <td><span className={`rounded-full px-2 py-1 text-[9px] font-black ${item.status === 'FINALIZADO' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{item.status}</span></td>
-                    <td className="p-4 text-right">
-                      <div className="inline-flex gap-2">
-                        {item.status === 'PENDENTE' && item.modalidade !== 'EAD' && <button onClick={() => openIssue(item)} className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-[10px] font-black uppercase text-white"><Settings2 size={13} /> Preparar</button>}
-                        {item.status === 'PENDENTE' && item.modalidade === 'EAD' && <span className="px-3 py-2 text-[10px] font-bold text-slate-500">Aguardando liberação automática</span>}
-                        {item.status === 'FINALIZADO' && <button onClick={() => void openPreview(item)} className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:text-blue-600" title="Pré-visualizar"><Eye size={15} /></button>}
-                        {item.status === 'FINALIZADO' && <button onClick={() => void openPreview(item)} className="flex items-center gap-1.5 rounded-lg bg-[#001a33] px-3 py-2 text-[10px] font-black uppercase text-white"><Printer size={13} /> 2ª Via</button>}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {rows.map(item => {
+                  const period = isEad ? getEadScheduledPeriod(item.data_inscricao) : null;
+                  return (
+                    <tr key={item.id} className="text-xs text-slate-600 hover:bg-slate-50/60">
+                      <td className="p-4"><b className="block text-[#001a33]">{item.aluno.nome}</b><span>{item.aluno.cpf_cnpj}</span></td>
+                      <td>{isEad ? period?.enrollmentDate ?? '—' : formatDate(item.data_inscricao)}</td>
+                      <td>{isEad ? period?.scheduledEndDate ?? '—' : formatDate(item.data_conclusao)}</td>
+                      <td className="font-black">{item.nota_final !== null ? item.nota_final.toFixed(1) : '—'}</td>
+                      <td><span className={`rounded-full px-2 py-1 text-[9px] font-black ${item.status === 'FINALIZADO' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{item.status}</span></td>
+                      <td className="p-4 text-right">
+                        <div className="inline-flex gap-2">
+                          {item.status === 'PENDENTE' && item.modalidade !== 'EAD' && <button onClick={() => openIssue(item)} className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-[10px] font-black uppercase text-white"><Settings2 size={13} /> Preparar</button>}
+                          {item.status === 'PENDENTE' && item.modalidade === 'EAD' && <span className="px-3 py-2 text-[10px] font-bold text-slate-500">Aguardando liberação automática</span>}
+                          {item.status === 'FINALIZADO' && <button onClick={() => void openPreview(item)} className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:text-blue-600" title="Pré-visualizar"><Eye size={15} /></button>}
+                          {item.status === 'FINALIZADO' && <button onClick={() => void openPreview(item)} className="flex items-center gap-1.5 rounded-lg bg-[#001a33] px-3 py-2 text-[10px] font-black uppercase text-white"><Printer size={13} /> 2ª Via</button>}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
