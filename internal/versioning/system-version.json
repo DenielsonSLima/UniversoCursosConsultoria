@@ -1,8 +1,8 @@
 {
-  "version": "4.8.377",
+  "version": "4.8.378",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 386,
+  "revision": 387,
   "releasedAt": "2026-11-29",
-  "summary": "Estabiliza os catálogos de Configurações e Secretaria na abertura"
+  "summary": "Exibe na Secretaria o período previsto de certificados EAD já emitidos"
 }

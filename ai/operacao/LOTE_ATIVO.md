@@ -1,10 +1,10 @@
 # Lote ativo
 
-## Lote: 2026-11-29-catalogos-gestor-estaveis
+## Lote: 2026-11-29-certificados-ead-periodo-na-lista
 
-Objetivo: abrir Configurações e Secretaria com as opções disponíveis após as checagens iniciais.
-Status: publicação em produção autorizada para a versão 4.8.377.
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-11-29-catalogos-gestor-estaveis.md`.
-Aceite: catálogo completo na abertura, ordenação alfabética da Secretaria, uso da disponibilidade recente ao reabrir e respeito às permissões de cada contexto.
-Base remota: 4.8.376, commit ffdcfc42c980713e4e76e0b8c94a0901e31b8197.
-Validação: 23 testes locais e smoke em Safari desktop e largura móvel com respostas simuladas. Verificação da prévia e do domínio oficial durante a publicação.
+Objetivo: apresentar na Secretaria a matrícula e o fim previsto dos certificados EAD já emitidos e habilitar Provas EAD às cinco contas solicitadas.
+Status: publicação em produção autorizada.
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-11-29-certificados-ead-periodo-na-lista.md`.
+Aceite: lista, prévia e segunda via EAD usam o período da matrícula até sete dias corridos depois, com o código original e o acesso de cada gestor preservados.
+Base remota: 4.8.377, commit 729512965f1a16bbf9dfd98c71089d9176cbf447.
+Validação: renderização da tabela em dois fusos, contratos da segunda via, TypeScript, lint e conferência de produção no banco e na Vercel.

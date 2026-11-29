@@ -22,16 +22,19 @@ const enrollmentDayInSergipe = new Intl.DateTimeFormat('sv-SE', {
   day: '2-digit',
 });
 
-const formatEadScheduledPeriod = (enrollmentDate: string | null) => {
-  if (!enrollmentDate) return '';
+export const getEadScheduledPeriod = (enrollmentDate: string | null) => {
+  if (!enrollmentDate) return null;
   const enrollment = new Date(enrollmentDate);
-  if (!Number.isFinite(enrollment.getTime())) return '';
+  if (!Number.isFinite(enrollment.getTime())) return null;
   const startDay = /^\d{4}-\d{2}-\d{2}$/.test(enrollmentDate)
     ? enrollmentDate : enrollmentDayInSergipe.format(enrollment);
   const end = new Date(`${startDay}T00:00:00Z`);
-  if (end.toISOString().slice(0, 10) !== startDay) return '';
+  if (end.toISOString().slice(0, 10) !== startDay) return null;
   end.setUTCDate(end.getUTCDate() + 7);
-  return `${formatCertificateDate(startDay)} a ${formatCertificateDate(end.toISOString().slice(0, 10))}`;
+  return {
+    enrollmentDate: formatCertificateDate(startDay),
+    scheduledEndDate: formatCertificateDate(end.toISOString().slice(0, 10)),
+  };
 };
 
 const readEadStudyStart = (certificate: CertificadoAcademico): string | null => {
@@ -83,6 +86,7 @@ const inferTechnologicalAxis = (certificado: CertificadoAcademico) => {
 
 const buildCertificateTemplateVars = (certificado: CertificadoAcademico) => {
   const isEad = certificado.modalidade === 'EAD';
+  const scheduledPeriod = isEad ? getEadScheduledPeriod(certificado.data_inscricao) : null;
   const studyStart = isEad ? readEadStudyStart(certificado) : null;
   const dataInicio = isEad
     ? formatCertificateDate(studyStart) || 'A comprovar'
@@ -110,7 +114,7 @@ const buildCertificateTemplateVars = (certificado: CertificadoAcademico) => {
     periodo: isEad && !studyStart ? `Início a comprovar · conclusão em ${dataFim}`
       : dataInicio && dataFim ? `${dataInicio} até ${dataFim}` : dataFim,
     ...(isEad ? {
-      periodo_previsto_ead: formatEadScheduledPeriod(certificado.data_inscricao),
+      periodo_previsto_ead: scheduledPeriod ? `${scheduledPeriod.enrollmentDate} a ${scheduledPeriod.scheduledEndDate}` : '',
       data_emissao: formatEadIssueDate(certificado.emitido_em),
       data_emissao_extenso: formatEadIssueDate(certificado.emitido_em, true),
     } : {}),
@@ -157,7 +161,7 @@ export const buildEadCertificateTemplateVars = (
 
 export const prepareEadCertificateTemplate = (text: string, certificado: CertificadoAcademico): string => {
   let template = upgradeEadCertificatePeriodText(text);
-  if (!formatEadScheduledPeriod(certificado.data_inscricao)) {
+  if (template.includes('{{periodo_previsto_ead}}') && !getEadScheduledPeriod(certificado.data_inscricao)) {
     template = template.replace(/(?:<br\s*\/?>)?Período previsto do curso · \{\{periodo_previsto_ead\}\}\./gi, '');
   }
   if (!readEadStudyStart(certificado)) {

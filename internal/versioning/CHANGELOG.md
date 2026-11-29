@@ -1,3 +1,9 @@
+## [4.8.378] - 2026-11-29
+
+- Exibe na Secretaria o período previsto de certificados EAD já emitidos.
+
+Histórico 4.8.308 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-308.md).
+
 ## [4.8.377] - 2026-11-29
 
 - Configurações e Secretaria exibem as opções juntas após as checagens iniciais. A Secretaria reaproveita por um breve período a disponibilidade de Cupons EAD.
@@ -491,8 +497,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 
 - Status Google usa conta institucional vinculada, sem confundir contato corrigido com conta inexistente.
 - Cache acompanha alteração do contato; escopo e proteção do último método de acesso preservados.
-
-## [4.8.308] - 2026-11-12
-
-- Indicadores e fila do Emissor usam a política de leitura comum do sistema, sem duração isolada por módulo.
-- Eventos realtime revalidam as projeções de cada usuário imediatamente; reconexão recupera eventos perdidos sem polling adicional.
