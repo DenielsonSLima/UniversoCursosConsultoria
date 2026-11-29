@@ -10,7 +10,7 @@ const base = fileURLToPath(new URL('../../../', import.meta.url));
 const jsdom = process.env.EAD_TEST_JSDOM_MODULE;
 const { JSDOM } = await import(jsdom ? pathToFileURL(resolve(jsdom)).href : 'jsdom');
 
-test('Secretaria oferece cupons somente na Matriz e encerra a gestão ao trocar de polo ou permissão', async () => {
+test('Secretaria espera a disponibilidade de cupons antes de exibir as operações da Matriz', async () => {
   await mkdir(resolve(base, 'tmp'), { recursive: true });
   const temp = await mkdtemp(resolve(base, 'tmp/cupons-access-'));
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://localhost/' });
@@ -21,10 +21,12 @@ test('Secretaria oferece cupons somente na Matriz e encerra a gestão ao trocar 
       value: key === 'IS_REACT_ACT_ENVIRONMENT' ? true : dom.window[key] });
   }
   let root, client, reads = 0;
+  let resolveInitialAvailability;
+  const initialAvailability = new Promise(resolve => { resolveInitialAvailability = resolve; });
   globalThis.__couponAccessTransport = {
     rpc(name) {
       assert.equal(name, 'ead_coupons_available'); reads++;
-      const promise = Promise.resolve({ data: true, error: null });
+      const promise = reads === 1 ? initialAvailability : Promise.resolve({ data: true, error: null });
       promise.abortSignal = () => promise; return promise;
     },
   };
@@ -55,7 +57,12 @@ test('Secretaria oferece cupons somente na Matriz e encerra a gestão ao trocar 
     const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
     client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
     root = createRoot(document.getElementById('root'));
-    const permissions = { modules: ['secretaria', 'financeiro'], financeiroTabs: [], allPolos: true };
+    const permissions = {
+      modules: ['secretaria', 'financeiro'],
+      financeiroTabs: [],
+      allPolos: true,
+      tabs: { secretaria: ['transferencia', 'alunos'] },
+    };
     const settle = () => act(async () => { await new Promise(done => setTimeout(done, 25)); });
     const render = async props => {
       await act(async () => root.render(React.createElement(QueryClientProvider, { client }, React.createElement(SecretariaPage,
@@ -63,11 +70,27 @@ test('Secretaria oferece cupons somente na Matriz e encerra a gestão ao trocar 
       await settle(); await settle();
     };
     const button = () => [...document.querySelectorAll('button')].find(item => item.textContent.includes('Cupons EAD'));
+    const operations = () => [...document.querySelectorAll('nav[aria-label="Operações da Secretaria"] h4')]
+      .map(item => item.textContent);
+    const matrixOperations = ['Busca de Aluno 360º', 'Cupons EAD', 'Transferência'];
     await render({}); assert.equal(button(), undefined); assert.equal(reads, 0, 'Sem atributo canônico de Matriz não consulta capacidade');
     await render({ isMatriz: false, poloId: 'filial-ficticia' }); assert.equal(button(), undefined); assert.equal(reads, 0);
+    assert.deepEqual(operations(), ['Busca de Aluno 360º', 'Transferência']);
     await render({ isMatriz: true, gestorPermissions: { ...permissions, modules: ['secretaria'] } }); assert.equal(button(), undefined); assert.equal(reads, 0);
     await render({ isMatriz: true, poloId: null }); assert.equal(button(), undefined); assert.equal(reads, 0);
-    await render({ isMatriz: true }); assert(button()); assert.equal(reads, 1);
+    await render({ isMatriz: true });
+    assert.equal(reads, 1);
+    assert.deepEqual(operations(), [], 'Não exibe uma lista parcial de operações enquanto aguarda a disponibilidade');
+    assert.match(document.querySelector('[role="status"]')?.textContent ?? '', /preparando|carregando/i);
+    await act(async () => resolveInitialAvailability({ data: true, error: null }));
+    await settle();
+    assert.deepEqual(operations(), matrixOperations);
+    assert.equal(document.querySelector('[role="status"]'), null);
+    await act(async () => root.render(null));
+    await settle();
+    await render({ isMatriz: true });
+    assert.deepEqual(operations(), matrixOperations);
+    assert.equal(reads, 1, 'Reutiliza a disponibilidade recente ao voltar à Secretaria');
     await act(async () => button().click()); await settle();
     assert.equal(document.querySelector('[data-coupon-workspace]')?.getAttribute('data-polo'), 'matriz-ficticia');
     await render({ isMatriz: false, poloId: 'filial-ficticia' });

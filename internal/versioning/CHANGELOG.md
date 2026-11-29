@@ -1,3 +1,9 @@
+## [4.8.377] - 2026-11-29
+
+- Configurações e Secretaria exibem as opções juntas após as checagens iniciais. A Secretaria reaproveita por um breve período a disponibilidade de Cupons EAD.
+
+Histórico 4.8.307 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-307.md).
+
 ## [4.8.376] - 2026-11-28
 
 - Os certificados EAD mostram o período previsto do curso, da matrícula até sete dias depois, e preservam os códigos de autenticação.
@@ -490,9 +496,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 
 - Indicadores e fila do Emissor usam a política de leitura comum do sistema, sem duração isolada por módulo.
 - Eventos realtime revalidam as projeções de cada usuário imediatamente; reconexão recupera eventos perdidos sem polling adicional.
-
-## [4.8.307] - 2026-11-12
-
-- Gestão EAD permite liberar estudo por confiança durante 24 horas com autorização por turma e registro auditável.
-- Prazo único não dá baixa financeira, não altera a situação da matrícula e não libera certificado ou prova antes da confirmação do pagamento.
-- Portal respeita vencimento, contexto do aluno e acesso após pagamento; regressões isoladas cobrem expiração, repetição e tentativas não autorizadas.

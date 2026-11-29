@@ -30,6 +30,7 @@ try {
   const jsdomPath = process.env.CONFIG_JSDOM_PATH || process.env.INSTITUTIONAL_SELECT_JSDOM_PATH;
   const result = spawnSync(process.execPath, [
     '--test', '--test-force-exit',
+    'modules/gestor/configuracoes/configuracoes-catalog.interaction.test.mjs',
     'modules/gestor/configuracoes/mensageria/configuration-selectors.behavior.test.mjs',
     ...outputFiles,
   ], {

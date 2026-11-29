@@ -93,11 +93,13 @@ const ConfiguracoesPage: React.FC<ConfiguracoesPageProps> = ({
     staleTime: 30_000,
     retry: false,
   });
+  const hasNfseContext = isMatriz && Boolean(authUserId && contextKey);
+  const isCatalogLoading = banesePollingQuery.isPending || (hasNfseContext && isNfseAccessChecking);
 
   const menuItems = [
     { id: 'empresas', title: 'Dados da Empresa', desc: 'CNPJ, Endereço e Logo', icon: <Building2 size={24} />, color: 'bg-blue-500' },
     { id: 'polos', title: 'Polos e Filiais', desc: 'Gestão das unidades', icon: <Building2 size={24} />, color: 'bg-sky-500' },
-    ...(canAccessNfse && authUserId && isMatriz && contextKey ? [{ id: 'nfse-portal-contribuinte', title: 'NFS-e Portal Contribuinte', desc: 'Acesso fiscal da matriz e filiais', icon: <FileText size={24} />, color: 'bg-blue-700' }] : []),
+    ...(canAccessNfse && hasNfseContext ? [{ id: 'nfse-portal-contribuinte', title: 'NFS-e Portal Contribuinte', desc: 'Acesso fiscal da matriz e filiais', icon: <FileText size={24} />, color: 'bg-blue-700' }] : []),
     { id: 'academicos', title: 'Matrícula e Validação', desc: 'Configurações de registros, carteirinhas e certificados', icon: <GraduationCap size={24} />, color: 'bg-purple-500' },
     { id: 'site-publico', title: 'Site Público', desc: 'Faixa de avisos e turmas abertas', icon: <Megaphone size={24} />, color: 'bg-blue-700' },
     { id: 'categorias', title: 'Categorias de Cadastros', desc: 'Segmentos de alunos, professores, PF e PJ', icon: <Tags size={24} />, color: 'bg-orange-500' },
@@ -197,25 +199,29 @@ const ConfiguracoesPage: React.FC<ConfiguracoesPageProps> = ({
         <p>Gerencie todos os parâmetros do sistema Universo.</p>
       </header>
 
-      <div className="config-catalog">
-        {menuItems.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setActiveSection(item.id)}
-            className="config-catalog-item"
-          >
-            <span className={`config-item-icon ${item.color}`} aria-hidden="true">
-              {item.icon}
-            </span>
-            <div className="config-item-copy">
-              <h3>{item.title}</h3>
-              <p>{item.desc}</p>
-            </div>
-            <ChevronRight className="config-item-chevron" size={14} aria-hidden="true" />
-          </button>
-        ))}
-      </div>
+      {isCatalogLoading ? (
+        <p role="status" className="py-4 text-xs text-slate-500">Carregando opções de Configurações…</p>
+      ) : (
+        <div className="config-catalog">
+          {menuItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveSection(item.id)}
+              className="config-catalog-item"
+            >
+              <span className={`config-item-icon ${item.color}`} aria-hidden="true">
+                {item.icon}
+              </span>
+              <div className="config-item-copy">
+                <h3>{item.title}</h3>
+                <p>{item.desc}</p>
+              </div>
+              <ChevronRight className="config-item-chevron" size={14} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

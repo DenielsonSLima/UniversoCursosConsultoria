@@ -1,8 +1,8 @@
 {
-  "version": "4.8.376",
+  "version": "4.8.377",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 385,
-  "releasedAt": "2026-11-28",
-  "summary": "Exibe o período previsto do curso nos certificados EAD e corrige a justificativa para antecipar a prova"
+  "revision": 386,
+  "releasedAt": "2026-11-29",
+  "summary": "Estabiliza os catálogos de Configurações e Secretaria na abertura"
 }
