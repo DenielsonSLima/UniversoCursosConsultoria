@@ -201,6 +201,7 @@ const resolveRoutableMethod = async (
       method,
       environment,
     );
+    if (resolved.route.providerCode === "mercado_pago") return null;
     const credential = await loadRouteCredential(
       runtime.admin,
       resolved.route.credentialId,

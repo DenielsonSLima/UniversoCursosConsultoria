@@ -3,6 +3,7 @@ import { CalendarDays, GraduationCap, Info, MapPin, Settings2, Users } from 'luc
 import type { Turma } from '../../gestao.types';
 import { formatDateBR } from '../formatters';
 import CodigoCondicaoPlanoFinanceiroUnicoCard from './CodigoCondicaoPlanoFinanceiroUnicoCard';
+import TurmaCartaoCheckoutSettings from '../../components/TurmaCartaoCheckoutSettings';
 
 interface TurmaPlanoFinanceiroUnicoConfiguracoesProps {
   turma: Turma;
@@ -30,6 +31,7 @@ const TurmaPlanoFinanceiroUnicoConfiguracoes: React.FC<TurmaPlanoFinanceiroUnico
     </section>
 
     {turma.modalidade === 'LIVRE' ? <CodigoCondicaoPlanoFinanceiroUnicoCard turmaId={turma.id} canManageFinanceiro={canManageFinanceiro} /> : null}
+    {canManageFinanceiro && <TurmaCartaoCheckoutSettings turmaId={turma.id} />}
 
     <section className="flex items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-5 text-sm text-blue-900">
       <Info className="mt-0.5 shrink-0 text-blue-600" size={20} />

@@ -9,4 +9,5 @@ export type GatewayWebhookContext = {
   eventId: string;
   payload: any;
   remotePaymentId: string | null;
+  resourceKind?: "order";
 };

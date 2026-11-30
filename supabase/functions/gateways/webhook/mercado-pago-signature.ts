@@ -6,16 +6,22 @@ export const MERCADO_PAGO_SIGNATURE_TOLERANCE_MS = 5 * 60 * 1000;
 
 export const parseMercadoPagoSignature = (header: string | null) => {
   const parsed = { ts: "", v1: "" };
+  const seen = new Set<string>();
   for (const part of String(header || "").split(",")) {
     const separator = part.indexOf("=");
     if (separator < 0) continue;
     const key = part.slice(0, separator).trim();
     const value = part.slice(separator + 1).trim();
-    if (key === "ts") parsed.ts = value;
-    if (key === "v1") parsed.v1 = value;
+    if (key !== "ts" && key !== "v1") continue;
+    if (seen.has(key)) return { ts: "", v1: "" };
+    seen.add(key);
+    parsed[key] = value;
   }
   return parsed;
 };
+
+export const isMercadoPagoSignatureDigest = (value: string) =>
+  /^[a-f0-9]{64}$/i.test(value);
 
 export const parseMercadoPagoSignatureTimestamp = (
   value: string,

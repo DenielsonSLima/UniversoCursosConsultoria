@@ -74,6 +74,13 @@ export const hasRegisteredBaneseBoleto = (record: BanesePaymentRecord | null | u
   && onlyDigits(record?.gateway_boleto_linha_digitavel).length === 47
   && onlyDigits(record?.gateway_boleto_codigo_barras).length === 44;
 
+export const hasSameRegisteredBaneseTitle = (summary: BanesePaymentRecord, detail: BanesePaymentRecord) => (
+  summary.id === detail.id && hasRegisteredBaneseBoleto(summary) && hasRegisteredBaneseBoleto(detail)
+  && (!summary.gateway_environment || summary.gateway_environment === detail.gateway_environment)
+  && onlyDigits(summary.gateway_boleto_linha_digitavel) === onlyDigits(detail.gateway_boleto_linha_digitavel)
+  && onlyDigits(summary.gateway_boleto_codigo_barras) === onlyDigits(detail.gateway_boleto_codigo_barras)
+);
+
 export const getBanesePaymentActionLabel = (record: BanesePaymentRecord) =>
   normalizeBaneseEnvironment(record.gateway_environment) === 'production'
     ? 'Abrir boleto + Pix'

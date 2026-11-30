@@ -212,7 +212,7 @@ const CursosPage: React.FC<CursosPageProps> = ({
   }
 
   return (
-    <CourseCatalogView view={{
+    <CourseCatalogView alunoId={alunoId} view={{
       ...catalog,
       ...checkout,
       onRequireTechnicalProfile,

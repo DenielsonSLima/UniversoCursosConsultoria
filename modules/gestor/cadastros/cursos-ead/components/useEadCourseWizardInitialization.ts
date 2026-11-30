@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { Curso, EadConfig } from '../../cadastros.types';
 import { diplomaService } from '../../modelos-documentos/diploma/diploma.service';
 import { DEFAULT_EAD_RETRY_HOURS } from './eadCourseWizard.helpers';
+import { readEadCourseCardSettings } from './eadCourseCardSettings';
 import { getMainEadVideoUrl } from './eadCourseWizard.utils';
 import type { EadCourseWizardState } from './useEadCourseWizardState';
 
@@ -14,6 +15,7 @@ export const useEadCourseWizardInitialization = (
     setArea,
     setCargaHoraria,
     setValorText,
+    setCardSettings,
     setDescricao,
     setImagemUrl,
     setVersao,
@@ -42,6 +44,7 @@ export const useEadCourseWizardInitialization = (
 
   // Carrega dados se for modo edição
   useEffect(() => {
+    setCardSettings(readEadCourseCardSettings(curso?.financeiro_config));
     if (curso) {
       setNome(curso.nome || '');
       setArea(curso.area || 'Outros');

@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { CreditCard, FileText, Loader2, RefreshCw, X, Zap } from 'lucide-react';
+import { RefreshCw, X } from 'lucide-react';
 
-import type { StudentEadPaymentOption } from '../../asaas/asaas.service';
+import AlunoPaymentMethodChoices, { type PaymentMethodReasons } from '../shared/AlunoPaymentMethodChoices';
 import {
   formatAlunoFinancialCurrency,
   formatAlunoFinancialDate,
@@ -14,37 +14,32 @@ import type {
 
 interface AlunoEadPaymentChoiceModalProps {
   item: AlunoFinancialItem;
-  method: AlunoEadPaymentMethod;
-  options: StudentEadPaymentOption[];
-  isLoadingOptions: boolean;
+  method?: AlunoEadPaymentMethod;
+  disabledReasons: PaymentMethodReasons;
   optionsError: string | null;
   isStarting: boolean;
   onMethodChange: (method: AlunoEadPaymentMethod) => void;
   onClose: () => void;
   onRetryOptions: () => void;
   onStart: () => void;
+  cardForm?: React.ReactNode;
 }
-
-const paymentMethodIcons = {
-  PIX: Zap,
-  BOLETO: FileText,
-  CREDIT_CARD: CreditCard,
-};
 
 const AlunoEadPaymentChoiceModal: React.FC<AlunoEadPaymentChoiceModalProps> = ({
   item,
   method,
-  options,
-  isLoadingOptions,
+  disabledReasons,
   optionsError,
   isStarting,
   onMethodChange,
   onClose,
   onRetryOptions,
   onStart,
+  cardForm,
 }) => {
   const dialogRef = useRef<HTMLElement>(null);
-  const canStart = options.some((option) => option.id === method);
+  const canStart = Boolean(method && method !== 'CREDIT_CARD' && !disabledReasons[method]);
+  const payingByCard = method === 'CREDIT_CARD' && Boolean(cardForm);
   useEffect(() => {
     const bodyOverflow = document.body.style.overflow;
     const rootOverflow = document.documentElement.style.overflow;
@@ -81,12 +76,12 @@ const AlunoEadPaymentChoiceModal: React.FC<AlunoEadPaymentChoiceModalProps> = ({
       >
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 md:px-5">
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.24em] text-blue-600">Pagamento EAD</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.24em] text-blue-600">{item.modalidade === 'EAD' ? 'Pagamento EAD' : 'Pagamento'}</p>
             <h3 id="ead-payment-choice-title" className="mt-1 text-lg font-black uppercase tracking-tight text-[#001a33] md:text-xl">
               Escolha como pagar
             </h3>
             <p className="mt-1 text-xs font-bold leading-relaxed text-slate-500">
-              O curso será liberado somente após a confirmação bancária canônica.
+              A cobrança é atualizada após a confirmação do provedor.
             </p>
           </div>
           <button
@@ -119,50 +114,25 @@ const AlunoEadPaymentChoiceModal: React.FC<AlunoEadPaymentChoiceModalProps> = ({
               </div>
             </div>
           </div>
-          {isLoadingOptions ? (
-            <div className="flex min-h-24 items-center justify-center gap-2 rounded-2xl border border-slate-100 bg-slate-50 text-xs font-black uppercase tracking-widest text-blue-700">
-              <Loader2 className="animate-spin" size={17} /> Consultando formas disponíveis
-            </div>
-          ) : optionsError ? (
+          <AlunoPaymentMethodChoices reasons={disabledReasons} selected={method} busy={isStarting} onSelect={onMethodChange} />
+          {optionsError && (
             <div className="rounded-2xl border border-rose-100 bg-rose-50 p-4 text-xs font-bold leading-relaxed text-rose-700" role="alert">
               <p>{optionsError}</p>
               <button type="button" onClick={onRetryOptions} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-[10px] font-black uppercase tracking-widest text-rose-700">
                 <RefreshCw size={13} /> Tentar novamente
               </button>
             </div>
-          ) : options.length === 0 ? (
-            <div className="rounded-2xl border border-amber-100 bg-amber-50 p-4 text-xs font-bold leading-relaxed text-amber-800" role="status">
-              Nenhuma forma de pagamento está disponível para esta cobrança no momento.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {options.map((option) => {
-                const Icon = paymentMethodIcons[option.id];
-                const active = method === option.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => onMethodChange(option.id)}
-                    disabled={isStarting}
-                    className={`inline-flex items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-[10px] font-black uppercase tracking-widest disabled:opacity-60 ${active ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-600'}`}
-                  >
-                    <Icon size={15} /> {option.label}
-                  </button>
-                );
-              })}
-            </div>
           )}
-          <div className="rounded-2xl border border-blue-100 bg-blue-50 p-3 text-xs font-bold leading-relaxed text-blue-700">
-            A forma escolhida usa a rota bancária configurada para este curso.
-          </div>
+          {payingByCard ? cardForm : canStart && <div className="rounded-2xl border border-blue-100 bg-blue-50 p-3 text-xs font-bold leading-relaxed text-blue-700">
+            Pix e boleto usam a mesma cobrança Banese.
+          </div>}
           <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} disabled={isStarting} className="min-h-12 rounded-xl border border-slate-200 px-4 text-[10px] font-black uppercase tracking-widest text-slate-600">
               Fechar
             </button>
-            <button type="button" onClick={onStart} disabled={isStarting || isLoadingOptions || !canStart} className="min-h-12 rounded-xl bg-emerald-600 px-5 text-[10px] font-black uppercase tracking-widest text-white disabled:bg-slate-300">
+            {!payingByCard && <button type="button" onClick={onStart} disabled={isStarting || !canStart} className="min-h-12 rounded-xl bg-emerald-600 px-5 text-[10px] font-black uppercase tracking-widest text-white disabled:bg-slate-300">
               {isStarting ? 'Preparando...' : 'Continuar pagamento'}
-            </button>
+            </button>}
           </div>
         </div>
       </section>

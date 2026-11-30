@@ -23,6 +23,7 @@ export const useEadCourseWizardPersistence = ({
     area,
     cargaHoraria,
     valorText,
+    cardSettings,
     descricao,
     imagemUrl,
     versao,
@@ -162,7 +163,7 @@ export const useEadCourseWizardPersistence = ({
       metodosRecebimento: {
         pix: true,
         boleto: true,
-        cartao: false
+        cartao: cardSettings.enabled
       },
       descontoMetodo: {
         pix: false,
@@ -170,10 +171,10 @@ export const useEadCourseWizardPersistence = ({
         cartao: false
       },
       cartao: {
-        aceitar: false,
-        maxParcelas: 1,
+        aceitar: cardSettings.enabled,
+        maxParcelas: cardSettings.maxInstallments,
         aplicarDescontoPontualidade: false,
-        repassarCustoParcelamento: false
+        repassarCustoParcelamento: cardSettings.passInstallmentCost
       },
       asaas: {
         gerarParcelamentoMensalidades: false,

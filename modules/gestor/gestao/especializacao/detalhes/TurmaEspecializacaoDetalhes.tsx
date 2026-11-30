@@ -58,7 +58,7 @@ const TurmaEspecializacaoDetalhes: React.FC<TurmaEspecializacaoDetalhesProps> = 
       case 'grade': return <TurmaGrade turma={turma} singleProfessor={true} colorTheme="rose" />;
       case 'diarios': return <TurmaDiarios turma={turma} gestorContextId={gestorContextId} />;
       case 'financeiro': return <TurmaFinanceiro turma={turma} />;
-      case 'configuracoes': return <TurmaConfiguracoes turma={turma} />;
+      case 'configuracoes': return <TurmaConfiguracoes turma={turma} canManageFinanceiro={canViewFinanceiro} />;
       default: return null;
     }
   };

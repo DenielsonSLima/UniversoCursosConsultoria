@@ -63,7 +63,10 @@ export const registerGatewayWebhookEvent = async (
     remotePaymentId: string | null;
     payload: unknown;
   },
-) => {
+): Promise<
+  | { duplicate: boolean; shouldProcess: true; leaseAt: string }
+  | { duplicate: true; shouldProcess: false; processing?: boolean }
+> => {
   const row = {
     provider_code: event.providerCode,
     environment: event.environment,
@@ -81,7 +84,7 @@ export const registerGatewayWebhookEvent = async (
     .insert(row);
 
   if (!insertError) {
-    return { duplicate: false, shouldProcess: true };
+    return { duplicate: false, shouldProcess: true, leaseAt: row.received_at };
   }
   if (insertError.code !== "23505") throw insertError;
 
@@ -137,5 +140,32 @@ export const registerGatewayWebhookEvent = async (
     return { duplicate: true, processing: true, shouldProcess: false };
   }
 
-  return { duplicate: true, shouldProcess: true };
+  return { duplicate: true, shouldProcess: true, leaseAt: row.received_at };
+};
+
+export const finishGatewayWebhookEvent = async (
+  admin: any,
+  claim: {
+    providerCode: string;
+    environment: string;
+    eventId: string;
+    leaseAt: string;
+  },
+  result: { processed: boolean; processingError: string | null },
+) => {
+  const { data, error } = await admin.from("payment_gateway_webhook_events")
+    .update({
+      processed: result.processed,
+      processing_error: result.processingError,
+      processed_at: new Date().toISOString(),
+    })
+    .eq("provider_code", claim.providerCode)
+    .eq("environment", claim.environment)
+    .eq("event_id", claim.eventId)
+    .eq("received_at", claim.leaseAt)
+    .eq("processed", false)
+    .select("id")
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data?.id);
 };

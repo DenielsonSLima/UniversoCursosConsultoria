@@ -3,6 +3,7 @@ import type {
   GatewayEnvironment,
   GatewayModalidade,
   GatewayPaymentMethod,
+  GatewayProvider,
   GatewayProviderCode,
 } from './integracao-bancaria.service';
 
@@ -12,8 +13,15 @@ export function bankingRouteBlockedReason(
   method: GatewayPaymentMethod,
   provider: GatewayProviderCode,
   environment: GatewayEnvironment,
+  providerMetadata?: GatewayProvider['metadata'],
 ): string | null {
-  if (provider === 'mercado_pago') return 'Cartão permanece bloqueado até concluir a homologação do Mercado Pago.';
+  if (provider === 'mercado_pago') {
+    if (method !== 'CREDIT_CARD' || modalidade === 'OUTROS_CREDITOS') return 'Esta rota não aceita cartão pelo Mercado Pago.';
+    const environments = providerMetadata?.orders_checkout_environments;
+    const enabled = environments && typeof environments === 'object' && !Array.isArray(environments)
+      && (environments as Record<string, unknown>)[environment] === true;
+    return enabled ? null : 'Checkout Transparente indisponível neste ambiente.';
+  }
   if (provider !== 'banese_card') return 'Use Banese para boleto ou Mercado Pago para cartão.';
   if (method === 'PIX') return 'Pix avulso indisponível. O QR Code do BolePix é vinculado ao próprio boleto em produção.';
   if (method !== 'BOLETO') return 'Banese não atende cartão de crédito.';

@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { timingSafeEqual } from "node:crypto";
 import {
   buildCorsHeaders,
   getClientIp,
@@ -17,6 +18,9 @@ import {
 } from "./payment-options.ts";
 import { runCourseCheckout } from "./providers/course.ts";
 import { handleGatewayCheckout } from "./providers/gateway.ts";
+import { handleMercadoPagoCardCheckout, mercadoPagoCardCheckoutActions } from "./mercado-pago-card.ts";
+import { MercadoPagoCardCheckoutError } from "../mercado-pago/orders/client.ts";
+import { reconcileDueCardOrders } from "./mercado-pago-card-reconcile.ts";
 
 const parseBody = (bodyText: string) => {
   try {
@@ -26,38 +30,13 @@ const parseBody = (bodyText: string) => {
   }
 };
 
-const preflightCorsHeaders = (req: Request) => {
-  const requestOrigin = req.headers.get("origin");
-  const allowedOrigin = requestOrigin || "https://universocc.com.br";
-  const requestedHeaders = req.headers
-    .get("access-control-request-headers")
-    ?.split(/[,\s]+/)
-    .map((header) => header.trim())
-    .filter(Boolean)
-    .join(", ")
-    ?.toLowerCase();
-
-  return {
-    "Access-Control-Allow-Origin": allowedOrigin,
-    "Access-Control-Allow-Headers": requestedHeaders ||
-      "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Credentials": "true",
-    "Access-Control-Max-Age": "86400",
-    "Content-Type": "text/plain;charset=UTF-8",
-    "X-Frame-Options": "DENY",
-    "Content-Security-Policy": "frame-ancestors 'self'; form-action 'self';",
-    Vary: "Origin",
-  };
-};
-
 Deno.serve(async (req: Request) => {
   const corsHeaders = buildCorsHeaders(req);
 
   if (req.method === "OPTIONS") {
     return new Response("ok", {
       status: 200,
-      headers: preflightCorsHeaders(req),
+      headers: corsHeaders,
     });
   }
   if (req.method !== "POST") {
@@ -97,6 +76,29 @@ Deno.serve(async (req: Request) => {
 
     if (runtime.body.action === "payment-options") {
       return json(await resolveStudentEadPaymentOptions(runtime), 200, req);
+    }
+    if (runtime.body.action === "reconcile-mercado-pago-orders") {
+      const encoder = new TextEncoder();
+      const expected = encoder.encode(Deno.env.get("MERCADO_PAGO_ORDERS_WORKER_TOKEN") ?? "");
+      const presented = encoder.encode(req.headers.get("x-mercado-pago-worker-token") ?? "");
+      if (expected.length < 32 || presented.length !== expected.length || !timingSafeEqual(presented, expected)) {
+        return json({ error: "Conciliação interna não autorizada." }, 401, req);
+      }
+      try {
+        return json(await reconcileDueCardOrders(runtime), 200, req);
+      } catch {
+        return json({ error: "A conciliação de cartão aguarda processamento." }, 503, req);
+      }
+    }
+    if (mercadoPagoCardCheckoutActions.has(String(runtime.body.action || ""))) {
+      try {
+        return json(await handleMercadoPagoCardCheckout(runtime), 200, req);
+      } catch (error) {
+        if (error instanceof MercadoPagoCardCheckoutError) {
+          return json({ error: error.message, code: error.code, ...(error.attemptCreated === false ? { attemptCreated: false } : {}) }, error.status, req);
+        }
+        return json({ error: "Não foi possível confirmar o estado da cobrança de cartão.", code: "card_checkout_state_unknown" }, 503, req);
+      }
     }
 
     const checkoutTarget = runtime.body.receivableId

@@ -14,6 +14,7 @@ import {
   renderPaymentWindowError,
 } from '../../shared/paymentWindow';
 import { fetchBaneseBoletoDocument } from '../../shared/baneseBoletoDocument';
+import { isOperationalCardId } from '../../shared/mercado-pago-card.service';
 import { getEadPurchaseUi } from '../eadPurchaseState';
 import { useEadCouponCheckout } from '../../../ead/cupons/hooks/useEadCouponCheckout';
 import { assertEadCouponsEnvironment } from '../../../ead/cupons/coupons-environment';
@@ -93,6 +94,7 @@ export const useCourseCheckout = ({
       paymentSelection,
       requestId,
       couponCode,
+      receivableId,
       studentId,
       scope,
     }: {
@@ -103,11 +105,15 @@ export const useCourseCheckout = ({
       paymentSelection?: CheckoutPaymentSelection;
       requestId: string;
       couponCode?: string;
+      receivableId?: string | null;
       studentId?: string;
       scope: string;
     }) => {
       if (!studentId) throw new Error('Aluno não identificado para iniciar a compra.');
-      const result = await paymentCheckoutService.getPublicCheckout(course.id, studentId, turmaId, paymentSelection, null, requestId, couponCode);
+      const result = await paymentCheckoutService.getPublicCheckout(course.id, studentId, turmaId, paymentSelection, receivableId, requestId, couponCode);
+      if (receivableId && result?.receivableId !== receivableId) {
+        throw new Error('O servidor não confirmou a mesma cobrança selecionada.');
+      }
       if (!result?.url || typeof result.url !== 'string') {
         throw new Error('A resposta do checkout não retornou um link válido.');
       }
@@ -287,6 +293,9 @@ export const useCourseCheckout = ({
       ? preparePaymentWindow()
       : null;
     const couponKey = JSON.stringify([alunoId, course.id, turma?.id, couponCode, paymentSelection?.method, paymentSelection?.installments, paymentSelection?.presentation]);
+    const existing = course.eadPurchase;
+    const receivableId = isEadCheckout && !couponCode && existing?.canPay === true && isOperationalCardId(existing.receivableId)
+      ? existing.receivableId : null;
     let requestId = couponCode ? couponRequestId || couponRequestIds.current.get(couponKey) : undefined;
     if (!requestId) {
       requestId = crypto.randomUUID();
@@ -301,6 +310,7 @@ export const useCourseCheckout = ({
       paymentSelection,
       requestId,
       couponCode,
+      receivableId,
       studentId: alunoId,
       scope: checkoutScope,
     });

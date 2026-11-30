@@ -1,3 +1,9 @@
+## [4.8.379] - 2026-11-29
+
+- Prepara o checkout de cartão pelo Mercado Pago em Cursos EAD e turmas, com cobrança real desabilitada.
+
+Histórico 4.8.309 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-309.md).
+
 ## [4.8.378] - 2026-11-29
 
 - Exibe na Secretaria o período previsto de certificados EAD já emitidos.
@@ -492,8 +498,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - Cadastro de aluno exige número; regularização auditada de números ausentes com 00 provisório, sem alterar os existentes.
 - NFS-e identifica lacunas do endereço e distingue preparação, dados ausentes e nota pronta; sem revisão manual artificial.
 - Prévia ainda não assinada pode atualizar somente o número do endereço, preservando operação, DPS e histórico fiscal; demais mudanças exigem novo fluxo.
-
-## [4.8.309] - 2026-11-12
-
-- Status Google usa conta institucional vinculada, sem confundir contato corrigido com conta inexistente.
-- Cache acompanha alteração do contato; escopo e proteção do último método de acesso preservados.

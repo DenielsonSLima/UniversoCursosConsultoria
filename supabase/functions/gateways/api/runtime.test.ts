@@ -15,7 +15,9 @@ const fixtures = () => ({
   payment_gateway_providers: [{ code: "banese_card", active: true }],
 });
 
-const mockAdmin = (rows: Record<string, any[]> = fixtures()) => {
+const mockAdmin = (rows: Record<string, any[]> = fixtures(), secrets: Record<string, string> = {},
+  rpcOverrides: Record<string, (args: any) => { data: unknown; error: unknown }> = {},
+) => {
   const writes: Array<{ table: string; payload: any }> = [];
   const reads: string[] = [];
   const admin = {
@@ -45,8 +47,9 @@ const mockAdmin = (rows: Record<string, any[]> = fixtures()) => {
       return query;
     },
     auth: { getUser: async () => ({ data: { user: { id: ACTOR, email: "gestor@example.invalid" } }, error: null }) },
-    rpc(name: string) {
-      if (name === "payment_gateway_get_secret") return Promise.resolve({ data: null, error: null });
+    rpc(name: string, args?: { p_secret_name?: string }) {
+      if (rpcOverrides[name]) return Promise.resolve(rpcOverrides[name](args));
+      if (name === "payment_gateway_get_secret") return Promise.resolve({ data: secrets[args?.p_secret_name || ''] || null, error: null });
       assert.equal(name, "portal_identidade_institucional_acesso_liberado");
       return Promise.resolve({ data: true, error: null });
     },
@@ -92,6 +95,43 @@ Deno.test("troca explícita para sandbox exige sua própria rota EAD e credencia
   assert.deepEqual(result, { enabled: true, activeEnvironment: "sandbox" });
 });
 
+Deno.test('roteamento de cartão ativa somente o ambiente selecionado e com credencial validada', async () => {
+  const flags = {
+    MERCADO_PAGO_ORDERS_SANDBOX_ISOLATED_INSTANCE: 'true',
+    MERCADO_PAGO_ORDERS_SANDBOX_ENABLED: 'true',
+    MERCADO_PAGO_ORDERS_SANDBOX_SUPABASE_URL: 'http://supabase-fixture:54321',
+    SUPABASE_URL: 'http://supabase-fixture:54321',
+  };
+  const previous = Object.keys(flags).map((name) => [name, Deno.env.get(name)] as const);
+  const rows: Record<string, any[]> = fixtures();
+  rows.payment_gateway_routes = [{ modalidade: 'LIVRE', provider_code: 'mercado_pago', payment_method: 'CREDIT_CARD', environment: 'sandbox', credential_id: CREDENTIAL, enabled: true }];
+  rows.payment_gateway_credentials = [{ id: CREDENTIAL, provider_code: 'mercado_pago', environment: 'sandbox',
+    access_token_configured: true, public_key_configured: true, webhook_secret_configured: true, metadata: { merchantId: '1234' }, last_test_status: null }];
+  const secrets = {
+    payment_gateway_mercado_pago_sandbox_access_token: 'fixture-access',
+    payment_gateway_mercado_pago_sandbox_public_key: 'fixture-webhook',
+    payment_gateway_mercado_pago_sandbox_webhook_secret: 'fixture-webhook',
+  };
+  const mock = mockAdmin(rows, secrets);
+  try {
+    for (const [name, value] of Object.entries(flags)) Deno.env.set(name, value);
+    await assert.rejects(() => saveBankingRuntimeConfiguration(mock.admin, { enabled: true, activeEnvironment: 'sandbox' }, ACTOR));
+    rows.payment_gateway_credentials[0].last_test_status = 'OK';
+    await assert.rejects(() => saveBankingRuntimeConfiguration(mock.admin, { enabled: true, activeEnvironment: 'sandbox' }, ACTOR));
+    secrets.payment_gateway_mercado_pago_sandbox_public_key = 'APP_USR-22222222-2222-4222-8222-222222222222';
+    await assert.rejects(() => saveBankingRuntimeConfiguration(mock.admin, { enabled: true, activeEnvironment: 'production' }, ACTOR));
+    const result = await saveBankingRuntimeConfiguration(mock.admin, { enabled: true, activeEnvironment: 'sandbox' }, ACTOR);
+    assert.deepEqual(result, { enabled: true, activeEnvironment: 'sandbox' });
+    assert.equal(mock.writes.length, 1);
+    assert.equal(mock.writes[0].table, 'payment_gateway_runtime_config');
+  } finally {
+    for (const [name, value] of previous) {
+      if (value === undefined) Deno.env.delete(name);
+      else Deno.env.set(name, value);
+    }
+  }
+});
+
 for (const [name, change] of [
   ["matriz inativa", (data: any) => { data.polos[0].status = "inativo"; }],
   ["emissor sem alcance global", (data: any) => { data.payment_gateway_issuer_config[0].applies_to_all_polos = false; }],
@@ -129,6 +169,74 @@ const request = (body: unknown, authenticated = true) => new Request("https://ex
 });
 const invokeHandler = (mock: ReturnType<typeof mockAdmin>, body: unknown, authenticated = true) =>
   handlePaymentGatewayApi(request(body, authenticated), { admin: mock.admin, supabaseUrl: "https://example.invalid" });
+
+Deno.test("painel recusa salvar Access Token no campo de Public Key antes de qualquer escrita", async () => {
+  const privateFixture = "synthetic-mercado-pago-token";
+  const mock = mockAdmin();
+  const response = await invokeHandler(mock, {
+    action: "save-credential", providerCode: "mercado_pago", environment: "sandbox",
+    publicKey: privateFixture, accessToken: privateFixture,
+  });
+  assert.equal(response.status, 400);
+  const body = await response.text();
+  assert.match(body, /Informe a Public Key/);
+  assert.doesNotMatch(body, new RegExp(privateFixture));
+  assert.deepEqual(mock.writes, []);
+});
+
+Deno.test("painel não certifica a credencial gravada ao testar chaves fornecidas só no rascunho", async () => {
+  const rows: Record<string, any[]> = fixtures();
+  rows.payment_gateway_credentials = [{ id: CREDENTIAL, provider_code: "mercado_pago", environment: "sandbox",
+    metadata: { merchantId: "1234" }, last_test_status: "PENDING" }];
+  const before = globalThis.structuredClone(rows.payment_gateway_credentials);
+  const mock = mockAdmin(rows);
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => {
+      assert.equal(url, "https://api.mercadopago.com/users/me");
+      return Response.json({ id: "1234", site_id: "MLB", tags: ["test_user"] });
+    };
+    const response = await invokeHandler(mock, {
+      action: "test-connection", providerCode: "mercado_pago", environment: "sandbox",
+      publicKey: "APP_USR-22222222-2222-4222-8222-222222222222", accessToken: "fixture-access", webhookSecret: "fixture-webhook",
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).status, "OK");
+    assert.deepEqual(rows.payment_gateway_credentials, before);
+    assert.deepEqual(mock.writes, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+Deno.test("painel usa a reserva atômica e devolve conflito de credencial sem gravar o Vault por fora", async () => {
+  const rows: Record<string, any[]> = fixtures();
+  const version = "2026-11-29T20:15:00.123456+00:00";
+  rows.payment_gateway_credentials = [{ id: CREDENTIAL, provider_code: "mercado_pago", environment: "sandbox",
+    metadata: { merchantId: "1234" }, last_test_status: "OK", updated_at: version }];
+  const mock = mockAdmin(rows, {}, {
+    mercado_pago_save_credentials(args) {
+      assert.equal(args.p_environment, "sandbox");
+      assert.equal(args.p_actor_id, ACTOR);
+      assert.equal(args.p_expected_id, CREDENTIAL);
+      assert.equal(args.p_expected_updated_at, version);
+      assert.equal(args.p_patch.testStatus, "OK");
+      return { data: null, error: { code: "PT409", message: "A credencial mudou durante a conferência." } };
+    },
+  });
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json({ id: "1234", site_id: "MLB", tags: ["test_user"] });
+    const response = await invokeHandler(mock, {
+      action: "save-credential", providerCode: "mercado_pago", environment: "sandbox",
+      publicKey: "APP_USR-22222222-2222-4222-8222-222222222222", accessToken: "fixture-access", webhookSecret: "fixture-webhook",
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(mock.writes, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 Deno.test("overview extraído mantém configuração canônica e não realiza mutações", async () => {
   const mock = mockAdmin();

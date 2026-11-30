@@ -151,8 +151,9 @@ const ChavesTokensPanel: React.FC<ChavesTokensPanelProps> = ({
 }) => {
   const brand = PROVIDER_BRANDS[credentialProviderCode];
   const webhookAvailable = credentialProviderCode === 'mercado_pago';
+  const webhookBaseUrl = overview?.webhookUrls?.[credentialProviderCode];
   const webhookUrl = webhookAvailable
-    ? editCredential?.webhookUrl || overview?.webhookUrls?.[credentialProviderCode] || ''
+    ? editCredential?.webhookUrl || (webhookBaseUrl ? `${webhookBaseUrl}?environment=${keysEnvironment}` : '')
     : '';
   const copyDisabled = !webhookAvailable || !webhookUrl;
   const baneseEdi7CodeEntered = credentialForm.baneseEdi7Code.length > 0;
@@ -168,7 +169,7 @@ const ChavesTokensPanel: React.FC<ChavesTokensPanelProps> = ({
           Cada ambiente tem credenciais e status próprios para evitar mistura de teste com cobrança real.
         </InfoCard>
         <InfoCard icon={LinkIcon} title="Retorno por provedor">
-          Cobrança Banese usa consulta a PagamentosEfetivados; Mercado Pago só terá webhook depois da homologação completa.
+          Cobranças Banese usam PagamentosEfetivados. Para Mercado Pago, use a URL do ambiente no evento Order do painel de Webhooks.
         </InfoCard>
       </div>
 

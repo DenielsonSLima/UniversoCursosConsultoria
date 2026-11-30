@@ -1,4 +1,5 @@
 import React from 'react';
+import { mayOpenStudentPaymentOptions, usesRegisteredStudentPaymentChoices } from './alunoEadPaymentOptions';
 import { AlertTriangle, ChevronDown, CircleDollarSign, Clock, Copy, ExternalLink, GraduationCap, Percent, ReceiptText } from 'lucide-react';
 import { getBanesePaymentActionLabel, hasRegisteredBaneseBoleto } from './banese/banese-payment.utils';
 import { isAlunoPaidThroughAsaas } from './financeiro.presentation';
@@ -60,16 +61,17 @@ const FinanceiroCardItem: React.FC<FinanceiroCardItemProps> = ({
 
     if (statusCode === 'ABERTO' || statusCode === 'ATRASADO') {
       if (isBaneseBoleto && onOpenBanesePayment) {
+        const usesChoices = Boolean(onPayNow && usesRegisteredStudentPaymentChoices(installment.modalidade));
         return (
           <button
-            onClick={() => onOpenBanesePayment(installment)}
+            onClick={() => usesChoices ? onPayNow?.(installment) : onOpenBanesePayment(installment)}
             className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${accent.action}`}
           >
-            <ExternalLink size={13} /> {getBanesePaymentActionLabel(installment)}
+            <ExternalLink size={13} /> {usesChoices ? 'Pagar agora' : getBanesePaymentActionLabel(installment)}
           </button>
         );
       }
-      if (installment.modalidade === 'EAD' && onPayNow) {
+      if (mayOpenStudentPaymentOptions(installment) && onPayNow) {
         return (
           <div className="space-y-2">
             <button

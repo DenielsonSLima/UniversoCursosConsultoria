@@ -7,13 +7,20 @@ import {
 import { resolveGatewayWebhookEventId } from "./event-identity.ts";
 import {
   duplicateWebhookHttpStatus,
+  finishGatewayWebhookEvent,
   registerGatewayWebhookEvent,
   webhookReviewMarker,
 } from "./event-idempotency.ts";
 import {
+  isMercadoPagoSignatureDigest,
   isMercadoPagoSignatureTimestampFresh,
   parseMercadoPagoSignature,
 } from "./mercado-pago-signature.ts";
+import {
+  isMercadoPagoOrderNotice,
+  resolveMercadoPagoOrderNotice,
+} from "./mercado-pago-order-notice.ts";
+import { MercadoPagoOrderRetryError } from "./providers/mercado-pago/orders.ts";
 import { processGatewayWebhook } from "./providers/index.ts";
 import type { GatewayEnvironment, GatewayProviderCode } from "./types.ts";
 
@@ -131,22 +138,21 @@ const assertMercadoPagoSignature = async (
   req: Request,
   environment: GatewayEnvironment,
 ) => {
-  const secret = await getWebhookSecret(admin, "mercado_pago", environment);
-  if (!secret) {
-    throw new WebhookAuthError(
-      "Webhook secret Mercado Pago nao configurado.",
-    );
-  }
-
   const { ts, v1 } = parseMercadoPagoSignature(
     req.headers.get("x-signature"),
   );
-  if (!ts || !v1) {
-    throw new WebhookAuthError("Assinatura Mercado Pago ausente.");
+  if (!ts || !isMercadoPagoSignatureDigest(v1)) {
+    throw new WebhookAuthError("Assinatura Mercado Pago ausente ou inválida.");
   }
   if (!isMercadoPagoSignatureTimestampFresh(ts)) {
     throw new WebhookAuthError(
       "Timestamp da assinatura Mercado Pago invalido ou expirado.",
+    );
+  }
+  const secret = await getWebhookSecret(admin, "mercado_pago", environment);
+  if (!secret) {
+    throw new WebhookAuthError(
+      "Webhook secret Mercado Pago nao configurado.",
     );
   }
 
@@ -219,12 +225,27 @@ Deno.serve(async (req: Request) => {
     const environment = normalizeEnvironment(
       url.searchParams.get("environment"),
     );
+    const queryOrdersNotice = providerCode === "mercado_pago" &&
+      isMercadoPagoOrderNotice(url.searchParams, null);
+    if (queryOrdersNotice && !resolveMercadoPagoOrderNotice(req, null)) {
+      throw new WebhookAuthError("Notificação Orders sem identidade assinada.");
+    }
     await assertWebhookSignature(admin, req, providerCode, environment);
 
     const payload = await req.json().catch(() => ({}));
-    const remotePaymentId = resolveRemotePaymentId(payload, req);
-    const eventType = resolveEventType(payload, req);
-    const eventId = resolveGatewayWebhookEventId({
+    const ordersNotice = queryOrdersNotice ||
+      (providerCode === "mercado_pago" &&
+        isMercadoPagoOrderNotice(url.searchParams, payload));
+    const orderNotice = ordersNotice
+      ? resolveMercadoPagoOrderNotice(req, payload)
+      : null;
+    if (ordersNotice && !orderNotice) {
+      throw new WebhookAuthError("Notificação Orders sem identidade assinada.");
+    }
+    const remotePaymentId = orderNotice?.id ??
+      resolveRemotePaymentId(payload, req);
+    const eventType = orderNotice ? "order" : resolveEventType(payload, req);
+    const eventId = orderNotice?.eventId ?? resolveGatewayWebhookEventId({
       payload,
       requestId: req.headers.get("x-request-id"),
       eventType,
@@ -237,10 +258,10 @@ Deno.serve(async (req: Request) => {
       eventId,
       eventType,
       remotePaymentId,
-      payload,
+      payload: orderNotice ? { type: "order" } : payload,
     });
     if (!registration.shouldProcess) {
-      const processing = registration.processing === true;
+      const processing = "processing" in registration && registration.processing === true;
       return new Response(
         JSON.stringify({
           received: !processing,
@@ -259,6 +280,12 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    const claim = {
+      providerCode,
+      environment,
+      eventId,
+      leaseAt: registration.leaseAt,
+    };
     let processResult;
     try {
       processResult = await processGatewayWebhook({
@@ -269,36 +296,34 @@ Deno.serve(async (req: Request) => {
         eventId,
         payload,
         remotePaymentId,
+        ...(orderNotice ? { resourceKind: "order" as const } : {}),
       });
     } catch (processError) {
-      await admin
-        .from("payment_gateway_webhook_events")
-        .update({
-          processed: false,
-          processing_error: processError instanceof Error
-            ? processError.message
-            : String(processError),
-          processed_at: new Date().toISOString(),
-        })
-        .eq("provider_code", providerCode)
-        .eq("environment", environment)
-        .eq("event_id", eventId);
+      await finishGatewayWebhookEvent(admin, claim, {
+        processed: false,
+        processingError: processError instanceof Error
+          ? processError.message
+          : String(processError),
+      });
       throw processError;
     }
 
-    const { error: completionError } = await admin
-      .from("payment_gateway_webhook_events")
-      .update({
-        processed: true,
-        // O evento foi consumido, mas conflitos/reversoes precisam continuar
-        // consultaveis e alertaveis depois do ACK enviado ao provedor.
-        processing_error: webhookReviewMarker(processResult),
-        processed_at: new Date().toISOString(),
-      })
-      .eq("provider_code", providerCode)
-      .eq("environment", environment)
-      .eq("event_id", eventId);
-    if (completionError) throw completionError;
+    const finished = await finishGatewayWebhookEvent(admin, claim, {
+      processed: true,
+      // O evento foi consumido, mas conflitos/reversoes precisam continuar
+      // consultaveis e alertaveis depois do ACK enviado ao provedor.
+      processingError: webhookReviewMarker(processResult),
+    });
+    if (!finished) {
+      return new Response(JSON.stringify({ received: false, retry: true }), {
+        status: 503,
+        headers: {
+          ...corsHeadersForRequest,
+          "Content-Type": "application/json",
+          "Retry-After": "15",
+        },
+      });
+    }
 
     return new Response(JSON.stringify({ received: true, ...processResult }), {
       status: 200,
@@ -307,7 +332,8 @@ Deno.serve(async (req: Request) => {
   } catch (error) {
     console.error("Erro no webhook bancario:", error);
     const status = error instanceof WebhookAuthError ||
-        error instanceof WebhookUnsupportedError
+        error instanceof WebhookUnsupportedError ||
+        error instanceof MercadoPagoOrderRetryError
       ? error.statusCode
       : 400;
     return new Response(

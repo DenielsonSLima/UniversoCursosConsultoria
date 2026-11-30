@@ -3,6 +3,7 @@ import {
   syncOnlineInscriptionPayment,
 } from "../domain/ead-enrollment.ts";
 import type { GatewayWebhookContext } from "../types.ts";
+import { MERCADO_PAGO_ORDER_ID } from "../mercado-pago-order-notice.ts";
 import {
   fetchMercadoPagoPayment,
   unsupportedMercadoPagoEventReason,
@@ -74,6 +75,19 @@ export const processMercadoPagoWebhook = async (
   const receivable = await findMercadoPagoReceivable(context, payment);
   if (!receivable) {
     return { processed: true, ignored: true, reason: "receivable_not_found" };
+  }
+  if (
+    MERCADO_PAGO_ORDER_ID.test(firstString(receivable.gateway_payment_id)) ||
+    (receivable.gateway_provider === MERCADO_PAGO_WEBHOOK_PROVIDER_CODE &&
+      receivable.gateway_payment_method === "CREDIT_CARD" &&
+      receivable.gateway_submission_channel === "API" &&
+      receivable.gateway_status === "CREATING")
+  ) {
+    return {
+      processed: true,
+      ignored: true,
+      reason: "requires_orders_confirmation",
+    };
   }
 
   const merchantId = await configuredMercadoPagoMerchantId(context);

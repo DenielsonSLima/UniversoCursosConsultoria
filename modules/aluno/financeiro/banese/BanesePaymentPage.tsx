@@ -31,11 +31,12 @@ import {
 interface BanesePaymentPageProps {
   installment: BanesePaymentRecord;
   installments: BanesePaymentRecord[];
+  presentation?: 'PIX' | 'BOLETO';
   onBack: () => void;
   onRefresh?: () => Promise<void> | void;
 }
 
-const BanesePaymentPage = ({ installment, installments, onBack, onRefresh }: BanesePaymentPageProps) => {
+const BanesePaymentPage = ({ installment, installments, presentation, onBack, onRefresh }: BanesePaymentPageProps) => {
   const [selectedId, setSelectedId] = useState(installment.id);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshMessage, setRefreshMessage] = useState('');
@@ -166,7 +167,7 @@ const BanesePaymentPage = ({ installment, installments, onBack, onRefresh }: Ban
           </div>
 
           <aside className="order-1 min-w-0 space-y-3 lg:sticky lg:top-5 lg:order-2">
-            <BanesePixPanel pix={pix} disabled={paymentClosed} />
+            {presentation !== 'BOLETO' && <BanesePixPanel pix={pix} disabled={paymentClosed} />}
             <BaneseBoletoPanel
               record={record}
               disabled={paymentClosed}
@@ -176,6 +177,7 @@ const BanesePaymentPage = ({ installment, installments, onBack, onRefresh }: Ban
               onDownloadDocument={boletoDocument.download}
               onRetryDocument={() => void boletoDocument.retry()}
             />
+            {presentation === 'BOLETO' && <BanesePixPanel pix={pix} disabled={paymentClosed} />}
             <details className="group rounded-xl border border-slate-200 bg-white p-4">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[13px] font-medium text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">Detalhes da cobrança <ChevronDown size={16} className="transition-transform group-open:rotate-180" /></summary>
               <BaneseChargeSummary record={record} pix={pix} />

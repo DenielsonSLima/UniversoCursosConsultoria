@@ -42,6 +42,8 @@ import {
   testProvider,
   updateAsaasLegacyConfig,
 } from "./credentials.ts";
+import { loadMercadoPagoOrdersKeys } from "./mercado-pago-orders-credentials.ts";
+import { manageMercadoPagoCredentials, MercadoPagoConfigurationConflict, saveMercadoPagoCardRoute } from "./mercado-pago-orders-admin.ts";
 import { reconcileBaneseReceivable } from "./banese.ts";
 import { syncRouteAwareFutureInstallments } from "../../asaas/api/route-aware-future-sync.ts";
 
@@ -119,6 +121,10 @@ export const handlePaymentGatewayApi = async (
     if (action === "save-credential") {
       const providerCode = normalizeProviderCode(body.providerCode);
       assertProviderInFinancialScope(providerCode);
+      if (providerCode === "mercado_pago") {
+        if (!gestor) throw new Error("Gestor nao identificado.");
+        return respondJson(await manageMercadoPagoCredentials({ admin, actorId: gestor.id, action, body, supabaseUrl }));
+      }
       const environment = normalizeEnvironment(body.environment);
       const metadata = enforceProviderFixedMetadata(
         providerCode,
@@ -177,37 +183,14 @@ export const handlePaymentGatewayApi = async (
           ? enforceProviderFixedMetadata(providerCode, {}, environment)
           : {}),
       };
-      // O merchantId do Mercado Pago vem do proprio /users/me. Por isso a
-      // conexao precisa ser testada assim que os segredos estiverem completos,
-      // antes de calcular a prontidao final da rota.
-      const providerSecretsReady = providerCode === "mercado_pago"
-        ? nextFlags.access_token_configured === true &&
-          nextFlags.public_key_configured === true &&
-          nextFlags.webhook_secret_configured === true
-        : isCredentialConfiguredForProvider(providerCode, {
-          ...nextFlags,
-          metadata: nextMetadata,
-        });
+      const providerSecretsReady = isCredentialConfiguredForProvider(providerCode, { ...nextFlags, metadata: nextMetadata });
 
-      const testResult = providerSecretsReady
-        ? await testProvider(
-          admin,
-          providerCode,
-          environment,
-          secrets,
-          nextMetadata,
-        )
-        : { status: "PENDING", message: "Credenciais salvas parcialmente." };
-      const testedMerchantId = providerCode === "mercado_pago" &&
-          "merchantId" in testResult
-        ? String(testResult.merchantId || "").trim()
-        : "";
-      const testedMetadata = testedMerchantId
-        ? { ...nextMetadata, merchantId: testedMerchantId }
-        : nextMetadata;
+      const testResult = !providerSecretsReady
+        ? { status: "PENDING", message: "Credenciais salvas parcialmente." }
+        : await testProvider(admin, providerCode, environment, secrets, nextMetadata);
       const configured = isCredentialConfiguredForProvider(providerCode, {
         ...nextFlags,
-        metadata: testedMetadata,
+        metadata: nextMetadata,
       });
 
       for (const [kind, value] of Object.entries(secrets)) {
@@ -242,7 +225,7 @@ export const handlePaymentGatewayApi = async (
             ? null
             : body.webhookUrl ||
               credentialWebhookUrlFor(supabaseUrl, providerCode, environment),
-          metadata: testedMetadata,
+          metadata: nextMetadata,
           last_test_at: new Date().toISOString(),
           last_test_status: testResult.status,
           last_test_message: testResult.message,
@@ -275,6 +258,9 @@ export const handlePaymentGatewayApi = async (
     if (action === "save-route") {
       const providerCode = normalizeProviderCode(body.providerCode);
       const environment = normalizeEnvironment(body.environment);
+      if (providerCode === "mercado_pago" && body.environment !== environment) {
+        throw new Error("Selecione explicitamente o ambiente da rota Mercado Pago.");
+      }
       const modalidade = normalizeModalidade(body.modalidade);
       const paymentMethod = normalizeMethod(body.paymentMethod);
       const routeEnabled = body.enabled !== false;
@@ -330,13 +316,24 @@ export const handlePaymentGatewayApi = async (
           paymentMethod,
           configuredCredential,
         );
-        if (!configuredCredential?.id || !credentialConfigured) {
+        if (!configuredCredential?.id || !credentialConfigured ||
+          (providerCode === 'mercado_pago' && configuredCredential.last_test_status !== 'OK')) {
           throw new Error(
             "Cadastre as chaves deste provedor e ambiente antes de ativar a rota.",
           );
         }
+        if (providerCode === "mercado_pago") {
+          const { accessToken, publicKey, webhookSecret } = await loadMercadoPagoOrdersKeys(admin, environment);
+          if (!accessToken || !publicKey || !webhookSecret) throw new Error("Cadastre as chaves completas do Mercado Pago antes de ativar a rota.");
+        }
       }
 
+      if (providerCode === "mercado_pago") {
+        const route = await saveMercadoPagoCardRoute({ admin, environment, modalidade,
+          credential: configuredCredential, enabled: routeEnabled, notes: body.notes || null,
+        });
+        return respondJson({ success: true, route });
+      }
       const { data, error } = await admin
         .from("payment_gateway_routes")
         .upsert({
@@ -360,32 +357,21 @@ export const handlePaymentGatewayApi = async (
     if (action === "test-connection") {
       const providerCode = normalizeProviderCode(body.providerCode);
       assertProviderInFinancialScope(providerCode);
+      if (providerCode === "mercado_pago") {
+        if (!gestor) throw new Error("Gestor nao identificado.");
+        return respondJson(await manageMercadoPagoCredentials({ admin, actorId: gestor.id, action, body, supabaseUrl }));
+      }
       const environment = normalizeEnvironment(body.environment);
       const secrets = extractSecretInput(body);
-      const result = await testProvider(
-        admin,
-        providerCode,
-        environment,
-        secrets,
-      );
+      const result = await testProvider(admin, providerCode, environment, secrets);
       const current = await getCredential(admin, providerCode, environment);
       if (current?.id) {
-        const testedMerchantId = providerCode === "mercado_pago" &&
-            "merchantId" in result
-          ? String(result.merchantId || "").trim()
-          : "";
-        const testedMetadata = testedMerchantId
-          ? { ...(current.metadata || {}), merchantId: testedMerchantId }
-          : current.metadata;
-        const configured = isCredentialConfiguredForProvider(providerCode, {
-          ...current,
-          metadata: testedMetadata,
-        });
+        const configured = isCredentialConfiguredForProvider(providerCode, current);
         const { error } = await admin
           .from("payment_gateway_credentials")
           .update({
             configured,
-            metadata: testedMetadata,
+            metadata: current.metadata,
             last_test_at: new Date().toISOString(),
             last_test_status: result.status,
             last_test_message: result.message,
@@ -423,7 +409,7 @@ export const handlePaymentGatewayApi = async (
     const message = error instanceof Error ? error.message : "Erro interno.";
     return respondJson({
       error: message,
-    }, authorizationErrorHttpStatus(message) || 400);
+    }, error instanceof MercadoPagoConfigurationConflict ? 409 : authorizationErrorHttpStatus(message) || 400);
   }
 };
 

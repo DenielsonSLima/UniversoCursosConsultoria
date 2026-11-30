@@ -1,4 +1,5 @@
 import React from 'react';
+import { bankingRouteBlockedReason } from './integracao-bancaria.policy';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -96,6 +97,11 @@ const RotasBancariasPanel: React.FC<RotasBancariasPanelProps> = ({
 }) => {
   const brand = PROVIDER_BRANDS[routeProviderCode];
   const modalidadeConfig = MODALIDADES.find((item) => item.value === modalidade);
+  const cardBlockedInEnvironment = (provider: GatewayProvider | undefined, method: GatewayPaymentMethod) => (
+    method === 'CREDIT_CARD' && provider?.code === 'mercado_pago'
+    && Boolean(bankingRouteBlockedReason(modalidade, method, provider.code, routeEnvironment, provider.metadata))
+  );
+  const selectedActive = selectedRoute?.enabled === true && !cardBlockedInEnvironment(routedProvider, paymentMethod);
 
   return (
     <div className="space-y-5">
@@ -143,6 +149,7 @@ const RotasBancariasPanel: React.FC<RotasBancariasPanelProps> = ({
             const provider = providers.find((item) => item.code === route?.providerCode);
             const credential = route?.providerCode ? getCredential(route.providerCode, routeEnvironment) : undefined;
             const routeCredentialReady = credentialReadyForRoute(route?.providerCode, credential, method.value);
+            const blocked = cardBlockedInEnvironment(provider, method.value);
             const active = paymentMethod === method.value;
 
             return (
@@ -173,7 +180,7 @@ const RotasBancariasPanel: React.FC<RotasBancariasPanelProps> = ({
                   {provider ? `Hoje usa ${provider.name}.` : 'Ainda sem banco definido.'}
                 </span>
                 <div className="mt-3 flex flex-wrap gap-1.5">
-                  <StatusPill active={route?.enabled === true} label={route?.enabled ? 'Ativa' : 'Off'} />
+                  <StatusPill active={route?.enabled === true && !blocked} label={blocked ? 'Bloqueada' : route?.enabled ? 'Ativa' : 'Off'} />
                   <StatusPill active={routeCredentialReady} label={routeCredentialReady ? 'Chave ok' : 'Sem chave'} />
                 </div>
               </button>
@@ -272,7 +279,7 @@ const RotasBancariasPanel: React.FC<RotasBancariasPanelProps> = ({
                 {modalidadeLabel(modalidade)} · {environmentLabel(routeEnvironment)}
               </h4>
             </div>
-            <StatusPill active={selectedRoute?.enabled === true} label={selectedRoute?.enabled ? 'Rota ativa' : 'Sem rota'} />
+            <StatusPill active={selectedActive} label={selectedActive ? 'Rota ativa' : selectedRoute?.enabled ? 'Rota bloqueada' : 'Sem rota'} />
           </div>
 
           <div className="grid gap-3">
@@ -282,6 +289,7 @@ const RotasBancariasPanel: React.FC<RotasBancariasPanelProps> = ({
               const routeBrand = provider ? PROVIDER_BRANDS[provider.code] : undefined;
               const credential = route?.providerCode ? getCredential(route.providerCode, routeEnvironment) : undefined;
               const routeCredentialReady = credentialReadyForRoute(route?.providerCode, credential, method.value);
+              const blocked = cardBlockedInEnvironment(provider, method.value);
               const active = paymentMethod === method.value;
 
               return (
@@ -318,7 +326,7 @@ const RotasBancariasPanel: React.FC<RotasBancariasPanelProps> = ({
                       )}
                     </div>
                     <p className="text-xs font-semibold text-slate-500">
-                      {route?.enabled ? 'Ativa para esta modalidade.' : 'Rota ainda desligada.'}
+                      {blocked ? 'Cartão indisponível neste ambiente.' : route?.enabled ? 'Ativa para esta modalidade.' : 'Rota ainda desligada.'}
                     </p>
                   </div>
                   <span className="min-w-0 max-w-[34%] shrink-0">

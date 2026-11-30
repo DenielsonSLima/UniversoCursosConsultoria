@@ -114,6 +114,20 @@ test('banking controls retain the selected scope and environment while blocking 
     await act(async () => { f.channels[0].status('CHANNEL_ERROR'); f.channels[0].status('SUBSCRIBED'); }); await wait(180); await wait();
     assert(document.querySelector('[aria-label="Ativar integração bancária"]'), 'Reconnection catches the lost event interval');
     assert.equal(f.runtimeWrites.length, runtimeCount, 'Realtime receives configuration without writing it');
+
+    const mercadoPago = f.overview.providers.find(provider => provider.code === 'mercado_pago');
+    mercadoPago.metadata = { checkout_blocked: false, orders_checkout_enabled: true,
+      orders_checkout_environments: { sandbox: true, production: false } };
+    for (const credential of f.overview.credentials.filter(item => item.providerCode === 'mercado_pago')) {
+      credential.lastTestStatus = 'OK';
+    }
+    await act(async () => { await client.invalidateQueries({ queryKey: ['integracao_bancaria'] }); }); await wait();
+    assert(document.querySelector('[aria-label="Ativar Cartão"]').disabled, 'Production summary honors the environment gate');
+    await click('Técnico'); await method('Cartão');
+    assert(exact('Ativar rota').disabled, 'The overall readiness cannot unlock production');
+    await click('Sandbox teste');
+    assert(!exact('Ativar rota').disabled, 'An independently enabled sandbox can be configured');
+    assert.equal(f.runtimeWrites.length, runtimeCount, 'Reading the card readiness keeps the global environment');
   } finally {
     if (root) await act(async () => root.unmount()); client?.clear(); dom.window.close(); await rm(temp, { recursive: true, force: true });
     for (const [key, descriptor] of previous) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }

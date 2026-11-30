@@ -13,6 +13,7 @@ import { academicLifecycleService } from '../academic-lifecycle.service';
 import { invalidateTechnicalLandingQueries } from '../../../../../public/landing-pages/cursos-tecnicos/technicalLanding.keys';
 import { getInitialTechnicalStatus } from '../../technicalClassDates';
 import TechnicalConditionCodeSettings from './financeiro/TechnicalConditionCodeSettings';
+import TurmaCartaoCheckoutSettings from '../../../components/TurmaCartaoCheckoutSettings';
 
 interface TurmaConfiguracoesProps {
   turma: Turma;
@@ -204,7 +205,8 @@ const TurmaConfiguracoes: React.FC<TurmaConfiguracoesProps> = ({ turma, onTurmaU
         </div>
 
         {canManageFinanceiro ? (
-          <div className="md:col-span-2">
+          <div className="space-y-4 md:col-span-2">
+            <TurmaCartaoCheckoutSettings turmaId={turma.id} />
             <TechnicalConditionCodeSettings turmaId={turma.id} />
           </div>
         ) : null}
