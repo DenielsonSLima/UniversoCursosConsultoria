@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 
 import FinanceiroCardItem from './FinanceiroCardItem';
+import { mayOpenStudentPaymentOptions, usesRegisteredStudentPaymentChoices } from './alunoEadPaymentOptions';
 import { getBanesePaymentActionLabel, hasRegisteredBaneseBoleto } from './banese/banese-payment.utils';
 import {
   formatAlunoFinancialCurrency,
@@ -57,13 +58,14 @@ const ItemActions: React.FC<{
 }> = ({ item, onCopyLink, onOpenReceipt, onPayEad, onOpenBanese }) => {
   if (item.statusCode === 'ABERTO' || item.statusCode === 'ATRASADO') {
     if (hasRegisteredBaneseBoleto(item)) {
+      const usesChoices = usesRegisteredStudentPaymentChoices(item.modalidade);
       return (
-        <button type="button" onClick={() => onOpenBanese(item)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 hover:bg-emerald-100">
-          <FileText size={12} /> {getBanesePaymentActionLabel(item)}
+        <button type="button" onClick={() => usesChoices ? onPayEad(item) : onOpenBanese(item)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 hover:bg-emerald-100">
+          <FileText size={12} /> {usesChoices ? 'Pagar agora' : getBanesePaymentActionLabel(item)}
         </button>
       );
     }
-    if (item.modalidade === 'EAD') {
+    if (mayOpenStudentPaymentOptions(item)) {
       return (
         <div className="flex justify-start gap-2">
           <button type="button" onClick={() => onPayEad(item)} className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-blue-600 hover:bg-blue-100">

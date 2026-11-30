@@ -388,6 +388,7 @@ export const credentialReadyForRoute = (
   method: GatewayPaymentMethod,
 ) => {
   if (!providerCode || !credential) return false;
+  if (providerCode === 'mercado_pago' && credential.lastTestStatus !== 'OK') return false;
   return requiredFieldsForRoute(providerCode, credential, method).every((field) => field.configured);
 };
 

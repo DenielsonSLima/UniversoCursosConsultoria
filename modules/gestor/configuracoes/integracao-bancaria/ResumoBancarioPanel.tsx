@@ -113,6 +113,11 @@ const ResumoBancarioPanel: React.FC<ResumoBancarioPanelProps> = ({
   const boletoReady = credentialReadyForRoute('banese_card', boletoCredential, 'BOLETO');
   const isSandbox = routeEnvironment === 'sandbox';
   const boletoBlockedReason = bankingRouteBlockedReason(controlModalidade, 'BOLETO', 'banese_card', routeEnvironment);
+  const cardProvider = overview?.providers.find(provider => provider.code === 'mercado_pago');
+  const cardBlockedReason = bankingRouteBlockedReason(controlModalidade, 'CREDIT_CARD', 'mercado_pago', routeEnvironment,
+    cardProvider?.metadata);
+  const cardCredential = getCredential('mercado_pago', routeEnvironment);
+  const cardReady = credentialReadyForRoute('mercado_pago', cardCredential, 'CREDIT_CARD');
 
   const methodCards = [
     {
@@ -151,12 +156,12 @@ const ResumoBancarioPanel: React.FC<ResumoBancarioPanelProps> = ({
       title: 'Cartão',
       icon: CreditCard,
       route: cardRoute,
-      ready: false,
-      disabled: true,
+      ready: cardReady,
+      disabled: Boolean(cardBlockedReason) || !cardReady,
       tone: 'border-rose-200 bg-rose-50/60',
       iconTone: 'bg-rose-100 text-rose-700',
-      description: 'Mercado Pago permanece sem cobrança real até concluir webhook, idempotência e recuperação de criação ambígua.',
-      status: 'Homologação pendente',
+      description: 'Checkout Transparente do Mercado Pago. As condições de parcelamento vêm do curso ou da turma.',
+      status: cardBlockedReason || bankingCredentialStatus(cardCredential, cardReady),
     },
   ];
 
@@ -280,6 +285,7 @@ const ResumoBancarioPanel: React.FC<ResumoBancarioPanelProps> = ({
           {methodCards.map((item) => {
             const Icon = item.icon;
             const enabled = item.route?.enabled === true;
+            const liveRoute = enabled && (item.method !== 'CREDIT_CARD' || !item.disabled);
             return (
               <article key={item.method} className={`flex min-h-[300px] flex-col rounded-xl border p-5 ${item.tone}`}>
                 <div className="flex items-start justify-between gap-3">
@@ -315,14 +321,14 @@ const ResumoBancarioPanel: React.FC<ResumoBancarioPanelProps> = ({
 
                 <div className="mt-auto pt-5">
                   <div className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-black ${
-                    enabled
+                    liveRoute
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                       : item.disabled
                         ? 'border-amber-200 bg-amber-50 text-amber-700'
                         : 'border-slate-200 bg-white text-slate-600'
                   }`}>
-                    {enabled ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
-                    <span>{enabled ? `Ativo · ${item.status}` : item.status}</span>
+                    {liveRoute ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+                    <span>{liveRoute ? `Ativo · ${item.status}` : item.status}</span>
                   </div>
                 </div>
               </article>

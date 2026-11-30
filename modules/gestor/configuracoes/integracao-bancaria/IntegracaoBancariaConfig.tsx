@@ -79,7 +79,8 @@ const IntegracaoBancariaConfig: React.FC = () => {
   const editCredential = getCredential(credentialProviderCode, keysEnvironment);
   const routedProvider = providers.find((item) => item.code === selectedRoute?.providerCode);
   const selectedProviderSupportsMethod = supportsMethod(routeProvider, paymentMethod);
-  const selectedRouteBlockedReason = bankingRouteBlockedReason(modalidade, paymentMethod, routeProviderCode, routeEnvironment)
+  const selectedRouteBlockedReason = bankingRouteBlockedReason(modalidade, paymentMethod, routeProviderCode, routeEnvironment,
+    routeProvider?.metadata)
     || (routeProvider?.metadata?.checkout_blocked === true
       ? String(routeProvider.metadata.checkout_block_reason || 'Rota bloqueada até concluir a homologação segura deste provedor.')
       : null);
@@ -232,8 +233,9 @@ const IntegracaoBancariaConfig: React.FC = () => {
   };
 
   const copyWebhookUrl = () => {
-    if (credentialProviderCode === 'banco_inter') return;
-    const url = editCredential?.webhookUrl || overview?.webhookUrls?.[credentialProviderCode] || '';
+    if (credentialProviderCode !== 'mercado_pago') return;
+    const baseUrl = overview?.webhookUrls?.mercado_pago;
+    const url = editCredential?.webhookUrl || (baseUrl ? `${baseUrl}?environment=${keysEnvironment}` : '');
     if (!url) return;
     navigator.clipboard.writeText(url);
     toast.info('Webhook copiado', url);

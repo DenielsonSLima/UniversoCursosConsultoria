@@ -1,3 +1,5 @@
+import { mercadoPagoOrdersCheckoutEnabled } from './mercado-pago-orders-readiness.ts';
+
 export type Environment = "sandbox" | "production";
 export type PaymentMethod = "PIX" | "BOLETO" | "CREDIT_CARD";
 export type Modalidade =
@@ -84,8 +86,9 @@ export const assertProviderAdapterReady = (
 ) => {
   assertProviderMethodInFinancialScope(providerCode, paymentMethod);
   if (providerCode === "mercado_pago") {
+    if (environment && mercadoPagoOrdersCheckoutEnabled(environment)) return;
     throw new Error(
-      "A rota Mercado Pago permanece bloqueada ate homologar a recuperacao de criacao ambigua de preferencias, sem risco de gerar dois links pagaveis.",
+      "A rota Mercado Pago permanece bloqueada até habilitar o Checkout Transparente via Orders.",
     );
   }
   if (providerCode !== "banese_card") return;
@@ -107,6 +110,8 @@ export const assertHomologationStageRoute = (
   providerCode: ProviderCode,
   environment: Environment,
 ) => {
+  if (providerCode === 'mercado_pago' && paymentMethod === 'CREDIT_CARD'
+    && modalidade !== 'OUTROS_CREDITOS' && mercadoPagoOrdersCheckoutEnabled(environment)) return;
   if (
     (modalidade === "EAD" ||
       (["TECNICO", "OUTROS_CREDITOS"].includes(modalidade) && environment === "production")) &&
@@ -310,19 +315,24 @@ export const enforceProviderFixedMetadata = (
 
 export const providerOverviewRow = (provider: any) => {
   if (provider?.code === "mercado_pago") {
+    const checkoutEnvironments = {
+      sandbox: mercadoPagoOrdersCheckoutEnabled('sandbox'),
+      production: mercadoPagoOrdersCheckoutEnabled('production'),
+    };
+    const enabled = checkoutEnvironments.sandbox || checkoutEnvironments.production;
     return {
       ...provider,
-      description:
-        "Checkout Pro para cartao; rota bloqueada ate homologar a recuperacao idempotente de preferencias.",
+      description: "Cartão de crédito pelo Checkout Transparente com Orders.",
       supports_pix: false,
       supports_boleto: false,
       supports_credit_card: true,
       metadata: {
         ...(provider?.metadata || {}),
         intended_role: "credit_card",
-        checkout_blocked: true,
-        checkout_block_reason:
-          "Aguardando homologacao da recuperacao de tentativas ambiguas na criacao de preferencias Mercado Pago.",
+        checkout_blocked: !enabled,
+        orders_checkout_enabled: enabled,
+        orders_checkout_environments: checkoutEnvironments,
+        checkout_block_reason: enabled ? null : 'Checkout Transparente aguardando homologação.',
       },
     };
   }

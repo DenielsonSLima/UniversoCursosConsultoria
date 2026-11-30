@@ -44,3 +44,15 @@ export const matchesAlunoEadCheckoutReceivable = (
   returnedReceivableId: unknown,
 ) => Boolean(expectedReceivableId)
   && String(returnedReceivableId || '') === String(expectedReceivableId);
+export const usesRegisteredStudentPaymentChoices = (modality?: string) => modality === 'TECNICO' || modality === 'EAD';
+
+export function mayOpenStudentPaymentOptions(item: {
+  modalidade?: string;
+  asaas_invoice_url?: string | null;
+  gateway_invoice_url?: string | null;
+  gateway_bank_slip_url?: string | null;
+}) {
+  if (item.modalidade === 'EAD') return true;
+  return ['TECNICO', 'LIVRE', 'ESPECIALIZACAO'].includes(item.modalidade || '')
+    && !item.asaas_invoice_url && !item.gateway_invoice_url && !item.gateway_bank_slip_url;
+}

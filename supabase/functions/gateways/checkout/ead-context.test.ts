@@ -257,7 +257,7 @@ Deno.test("rota Mercado Pago antiga e habilitada falha fechada no runtime", asyn
         "CREDIT_CARD",
         "sandbox",
       ),
-    /criacao ambigua de preferencias/i,
+    /Checkout Transparente via Orders/i,
   );
 });
 

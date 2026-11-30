@@ -17,14 +17,15 @@ import {
 } from 'lucide-react';
 import EadPaymentModal from '../../../ead/components/EadPaymentModal';
 import CourseCatalogGrid from './CourseCatalogGrid';
-import EadCheckoutReviewModal from './EadCheckoutReviewModal';
+import EadOperationalCheckoutReview from './EadOperationalCheckoutReview';
 import { getPoloLabel } from '../cursosPage.utils';
 
 interface CourseCatalogViewProps {
   view: any;
+  alunoId?: string;
 }
 
-const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({ view }) => {
+const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({ view, alunoId }) => {
   const {
     searchTerm,
     setSearchTerm,
@@ -312,7 +313,7 @@ const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({ view }) => {
         </div>
       ), document.body)}
 
-      {eadCheckoutReview && <EadCheckoutReviewModal view={view} />}
+      {eadCheckoutReview && <EadOperationalCheckoutReview view={view} alunoId={alunoId} />}
 
       {isLoading ? (
         <div className="flex justify-center items-center py-20">

@@ -7,16 +7,17 @@ import {
   enforceProviderFixedMetadata,
   normalizeBancoInterScopes,
   normalizeBaneseEdi7Code,
+  providerOverviewRow,
 } from "./config.ts";
 
-Deno.test("mantem Mercado Pago bloqueado ate recuperar criacao ambigua", () => {
+Deno.test("preserva as guardas dos meios bancários sem ambiente explícito", () => {
   assert.throws(
     () => assertProviderAdapterReady("mercado_pago", "CREDIT_CARD"),
-    /criacao ambigua de preferencias/i,
+    /Checkout Transparente via Orders/i,
   );
   assert.throws(
     () => assertStoredProviderAdapterReady("mercado_pago", "CREDIT_CARD"),
-    /criacao ambigua de preferencias/i,
+    /Checkout Transparente via Orders/i,
   );
   assert.throws(
     () => assertStoredProviderAdapterReady("banco_inter", "BOLETO"),
@@ -52,6 +53,48 @@ Deno.test("mantem Mercado Pago bloqueado ate recuperar criacao ambigua", () => {
     () => assertProviderAdapterReady("mercado_pago", "BOLETO", "sandbox"),
     /boleto e Pix devem usar Banese/i,
   );
+});
+
+Deno.test('a prontidão de Orders permite somente cartão nas quatro modalidades e exige ambiente', () => {
+  const legacy = 'MERCADO_PAGO_ORDERS_CHECKOUT_ENABLED';
+  const sandbox = 'MERCADO_PAGO_ORDERS_SANDBOX_ENABLED';
+  const isolated = 'MERCADO_PAGO_ORDERS_SANDBOX_ISOLATED_INSTANCE';
+  const declaredUrl = 'MERCADO_PAGO_ORDERS_SANDBOX_SUPABASE_URL';
+  const production = 'MERCADO_PAGO_ORDERS_PRODUCTION_ENABLED';
+  const variables = [legacy, sandbox, isolated, declaredUrl, production, 'SUPABASE_URL'];
+  const previous = variables.map((name) => [name, Deno.env.get(name)] as const);
+  try {
+    for (const name of variables) Deno.env.delete(name);
+    Deno.env.set(legacy, 'true');
+    Deno.env.set(sandbox, 'true');
+    assert.equal(providerOverviewRow({ code: 'mercado_pago' }).metadata.checkout_blocked, true);
+    assert.throws(() => assertHomologationStageRoute('EAD', 'CREDIT_CARD', 'mercado_pago', 'sandbox'));
+    assert.throws(() => assertHomologationStageRoute('EAD', 'CREDIT_CARD', 'mercado_pago', 'production'));
+    Deno.env.set(isolated, 'true');
+    Deno.env.set('SUPABASE_URL', 'http://supabase-fixture:54321');
+    Deno.env.set(declaredUrl, 'http://other-project-fixture:54321');
+    assert.throws(() => assertStoredProviderAdapterReady('mercado_pago', 'CREDIT_CARD', 'sandbox'));
+    Deno.env.set(declaredUrl, 'http://supabase-fixture:54321/');
+    Deno.env.set(production, 'true');
+    for (const modality of ['EAD', 'TECNICO', 'LIVRE', 'ESPECIALIZACAO'] as const) {
+      assert.doesNotThrow(() => assertHomologationStageRoute(modality, 'CREDIT_CARD', 'mercado_pago', 'sandbox'));
+      assert.throws(() => assertHomologationStageRoute(modality, 'CREDIT_CARD', 'mercado_pago', 'production'));
+    }
+    assert.doesNotThrow(() => assertStoredProviderAdapterReady('mercado_pago', 'CREDIT_CARD', 'sandbox'));
+    assert.throws(() => assertHomologationStageRoute('OUTROS_CREDITOS', 'CREDIT_CARD', 'mercado_pago', 'sandbox'));
+    assert.throws(() => assertProviderAdapterReady('mercado_pago', 'PIX', 'sandbox'));
+    assert.deepEqual(providerOverviewRow({ code: 'mercado_pago' }).metadata.orders_checkout_environments, {
+      sandbox: true, production: false,
+    });
+    Deno.env.delete(isolated);
+    assert.doesNotThrow(() => assertStoredProviderAdapterReady('mercado_pago', 'CREDIT_CARD', 'production'));
+    assert.throws(() => assertStoredProviderAdapterReady('mercado_pago', 'CREDIT_CARD', 'sandbox'));
+  } finally {
+    for (const [name, value] of previous) {
+      if (value === undefined) Deno.env.delete(name);
+      else Deno.env.set(name, value);
+    }
+  }
 });
 
 Deno.test("etapa ativa boleto Banese EAD em sandbox e producao", () => {

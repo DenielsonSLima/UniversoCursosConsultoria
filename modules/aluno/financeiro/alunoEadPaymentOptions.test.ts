@@ -93,7 +93,7 @@ test('checkout aceita somente o mesmo titulo escolhido pelo aluno', () => {
   assert.equal(matchesAlunoEadCheckoutReceivable(selectedId, null), false);
 });
 
-test('modal financeiro renderiza somente as opcoes recebidas do backend', () => {
+test('modal financeiro apresenta os três meios e só inicia meios bancários liberados', () => {
   const modalSource = readFileSync(
     'modules/aluno/financeiro/AlunoEadPaymentChoiceModal.tsx',
     'utf8',
@@ -111,10 +111,10 @@ test('modal financeiro renderiza somente as opcoes recebidas do backend', () => 
     'utf8',
   );
 
-  assert.match(modalSource, /options\.map\(/);
-  assert.doesNotMatch(modalSource, /const paymentMethods\s*=/);
+  assert.match(modalSource, /AlunoPaymentMethodChoices reasons=\{disabledReasons\}/);
   assert.match(hookSource, /getStudentEadPaymentOptions/);
   assert.match(hookSource, /buildAlunoEadCheckoutSelection/);
+  assert.match(hookSource, /openRegisteredBanese\(registeredSummary, currentMethod\)/);
   assert.match(hookSource, /paymentSelection,\s*selectedPayment\.id/);
   assert.match(hookSource, /isAlunoEadBolePixFallback/);
   assert.match(hookSource, /presentation:\s*'BOLETO'/);

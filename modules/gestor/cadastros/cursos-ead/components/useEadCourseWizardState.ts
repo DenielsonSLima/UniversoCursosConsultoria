@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { EadAtividade, EadCronogramaItem, EadConteudoItem, EadProva } from '../../cadastros.types';
 import { DEFAULT_EAD_RETRY_HOURS } from './eadCourseWizard.helpers';
+import { readEadCourseCardSettings } from './eadCourseCardSettings';
 
 export const useEadCourseWizardState = () => {
   const [currentStep, setCurrentStep] = useState(1);
@@ -11,6 +12,7 @@ export const useEadCourseWizardState = () => {
   const [area, setArea] = useState('Outros');
   const [cargaHoraria, setCargaHoraria] = useState('');
   const [valorText, setValorText] = useState('');
+  const [cardSettings, setCardSettings] = useState(readEadCourseCardSettings);
   const [descricao, setDescricao] = useState('');
   const [imagemUrl, setImagemUrl] = useState('');
   const [versao, setVersao] = useState('1.0');
@@ -99,6 +101,8 @@ export const useEadCourseWizardState = () => {
     setCargaHoraria,
     valorText,
     setValorText,
+    cardSettings,
+    setCardSettings,
     descricao,
     setDescricao,
     imagemUrl,

@@ -12,14 +12,14 @@ import { useNavigate, useSearchParams } from 'react-router';
 
 import EadPaymentModal from '../../ead/components/EadPaymentModal';
 import { invalidateAlunoCourseAccessQueries } from '../shared/aluno-course-access.queries';
+import OperationalCardCheckout from '../shared/OperationalCardCheckout';
 import AlunoEadPaymentChoiceModal from './AlunoEadPaymentChoiceModal';
 import AlunoFinanceiroFilters from './AlunoFinanceiroFilters';
 import AlunoFinanceiroList from './AlunoFinanceiroList';
 import AlunoFinanceiroReceiptModal from './AlunoFinanceiroReceiptModal';
 import AlunoFinanceiroSummary from './AlunoFinanceiroSummary';
 import BanesePaymentStatePage from './banese/BanesePaymentStatePage';
-import type { BanesePaymentRecord } from './banese/banese-payment.types';
-import { hasRegisteredBaneseBoleto } from './banese/banese-payment.utils';
+import { hasRegisteredBaneseBoleto, hasSameRegisteredBaneseTitle } from './banese/banese-payment.utils';
 import useBanesePaymentDetails from './banese/hooks/useBanesePaymentDetails';
 import { alunoFinancialErrorMessage, isAlunoPaidThroughAsaas } from './financeiro.presentation';
 import {
@@ -41,18 +41,6 @@ const PAGE_SIZE = 8;
 interface FinanceiroPageProps {
   alunoId: string;
 }
-
-const onlyDigits = (value?: string | null) => String(value || '').replace(/\D/g, '');
-
-const hasSameBankTitle = (
-  summary: AlunoFinancialItem,
-  detail: BanesePaymentRecord,
-) => (
-  onlyDigits(summary.gateway_boleto_linha_digitavel)
-    === onlyDigits(detail.gateway_boleto_linha_digitavel)
-  && onlyDigits(summary.gateway_boleto_codigo_barras)
-    === onlyDigits(detail.gateway_boleto_codigo_barras)
-);
 
 const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
   const queryClient = useQueryClient();
@@ -93,15 +81,11 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
     invalidateAlunoCourseAccessQueries(queryClient, alunoId);
   }, [alunoId, queryClient]);
 
-  const eadPayment = useAlunoEadPayment({
-    alunoId,
-    queryClient,
-    invalidateFinance,
-    showNotice,
-  });
-
   const selectedBaneseId = searchParams.get('banesePayment')
     || searchParams.get('baneseBoleto');
+  const requestedBanesePresentation = searchParams.get('baneseView');
+  const banesePresentation = requestedBanesePresentation === 'PIX' || requestedBanesePresentation === 'BOLETO'
+    ? requestedBanesePresentation : undefined;
   const focusedPaymentQuery = useQuery(alunoFinanceiroPaymentOptions(
     alunoId,
     selectedBaneseId || '',
@@ -118,7 +102,7 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
     ? (baneseDetailsQuery.data || []).find((item) => item.id === selectedBaneseId) || null
     : null;
   const selectedBanesePayment = registeredBaneseSummary && selectedBaneseDetail
-    && hasSameBankTitle(registeredBaneseSummary, selectedBaneseDetail)
+    && hasSameRegisteredBaneseTitle(registeredBaneseSummary, selectedBaneseDetail)
     ? {
       ...selectedBaneseDetail,
       status: registeredBaneseSummary.status,
@@ -145,6 +129,7 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
     if (!legacyId || searchParams.get('banesePayment')) return;
     const next = new URLSearchParams(searchParams);
     next.delete('baneseBoleto');
+    next.delete('baneseView');
     next.set('banesePayment', legacyId);
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
@@ -169,19 +154,26 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
     const next = new URLSearchParams(window.location.search);
     next.delete('banesePayment');
     next.delete('baneseBoleto');
+    next.delete('baneseView');
     next.set('module', 'financeiro');
     setSearchParams(next, { replace: true });
   }, [navigate, setSearchParams]);
 
-  const openBanese = useCallback((item: AlunoFinancialItem) => {
+  const openBanese = useCallback((item: AlunoFinancialItem, presentation?: 'PIX' | 'BOLETO') => {
     if (!hasRegisteredBaneseBoleto(item)) return;
     openedBaneseFromList.current = true;
     const next = new URLSearchParams(window.location.search);
     next.set('module', 'financeiro');
     next.set('banesePayment', item.id);
     next.delete('baneseBoleto');
+    if (presentation) next.set('baneseView', presentation);
+    else next.delete('baneseView');
     setSearchParams(next);
   }, [setSearchParams]);
+
+  const eadPayment = useAlunoEadPayment({
+    alunoId, queryClient, invalidateFinance, showNotice, openRegisteredBanese: openBanese,
+  });
 
   const refreshBanese = useCallback(async () => {
     const [summaryResult, detailsResult] = await Promise.all([
@@ -239,6 +231,7 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
         <BanesePaymentPage
           installment={selectedBanesePayment}
           installments={baneseInstallments}
+          presentation={banesePresentation}
           onBack={closeBanese}
           onRefresh={refreshBanese}
         />
@@ -333,14 +326,19 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
         <AlunoEadPaymentChoiceModal
           item={eadPayment.selectedPayment}
           method={eadPayment.method}
-          options={eadPayment.paymentOptions}
-          isLoadingOptions={eadPayment.isLoadingPaymentOptions}
+          disabledReasons={eadPayment.disabledReasons}
           optionsError={eadPayment.paymentOptionsError}
           isStarting={eadPayment.isStarting}
           onMethodChange={eadPayment.setMethod}
           onClose={eadPayment.close}
           onRetryOptions={eadPayment.retryPaymentOptions}
           onStart={() => { void eadPayment.start(); }}
+          cardForm={eadPayment.cardTarget && eadPayment.card.storageKey && eadPayment.card.isAvailable
+            ? <OperationalCardCheckout target={eadPayment.cardTarget} terms={eadPayment.card.terms}
+                storageKey={eadPayment.card.storageKey} lookupStatus={eadPayment.card.lookupStatus}
+                lookupReady={eadPayment.card.lookupReady} lookupFailed={eadPayment.card.lookupFailed}
+                refreshTerms={eadPayment.card.refreshTerms} publishStatus={eadPayment.card.publishStatus}
+                onConfirmed={invalidateFinance} /> : undefined}
         />
       ) : null}
       {eadPayment.panel ? (

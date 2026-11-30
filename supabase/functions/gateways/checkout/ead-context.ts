@@ -40,7 +40,7 @@ const toDateString = (value: unknown) => {
 
 const currentIsoDate = () => new Date().toISOString().slice(0, 10);
 
-const getAvailableTurma = (turmas: any[], alunoId?: string) => {
+export const getAvailableTurma = (turmas: any[], alunoId?: string) => {
   const today = currentIsoDate();
 
   for (const turma of turmas || []) {
@@ -283,22 +283,24 @@ export const assertNonEadCheckoutRequestIsRoutable = async (
   }
 
   if (requestedMethod) {
-    await resolvePaymentGatewayRoute(
+    const { route } = await resolvePaymentGatewayRoute(
       admin,
       modalidade,
       requestedMethod,
       environment,
     );
+    if (route.providerCode === "mercado_pago") throw new Error("Selecione o formulário de cartão da cobrança.");
     return;
   }
 
   if (configuredMethods.length === 1) {
-    await resolvePaymentGatewayRoute(
+    const { route } = await resolvePaymentGatewayRoute(
       admin,
       modalidade,
       configuredMethods[0],
       environment,
     );
+    if (route.providerCode === "mercado_pago") throw new Error("Selecione o formulário de cartão da cobrança.");
   }
 };
 
@@ -380,6 +382,9 @@ export const buildEadCheckoutContext = async (
     preliminaryCharge.method,
     gatewayEnvironment,
   );
+  if (route.providerCode === "mercado_pago") {
+    throw new Error("A rota do curso exige o formulário correspondente à forma de pagamento.");
+  }
   const configuredCharge = resolveEadCharge(
     chargeCourse,
     paymentInput,

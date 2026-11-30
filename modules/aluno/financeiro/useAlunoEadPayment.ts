@@ -4,6 +4,9 @@ import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { paymentCheckoutService } from '../../asaas/asaas.service';
 import type { EadPaymentPanelData } from '../../ead/components/EadPaymentModal';
 import { useEadPaymentConfirmationWatcher } from '../../ead/hooks/useEadPaymentConfirmationWatcher';
+import useOperationalCardTerms from '../shared/useOperationalCardTerms';
+import { studentPaymentMethods, type PaymentMethodReasons } from '../shared/AlunoPaymentMethodChoices';
+import type { StudentEadPaymentOption } from '../../asaas/asaas.service';
 import { fetchBaneseBoletoDocument } from '../shared/baneseBoletoDocument';
 import {
   preparePaymentWindow,
@@ -20,6 +23,8 @@ import {
   isInlineAlunoBolePix,
   matchesAlunoEadCheckoutReceivable,
 } from './alunoEadPaymentOptions';
+import { canPayBaneseRecord, getBanesePixPresentation, hasRegisteredBaneseBoleto, hasSameRegisteredBaneseTitle, isBanesePayment } from './banese/banese-payment.utils';
+import useBanesePaymentDetails from './banese/hooks/useBanesePaymentDetails';
 import type {
   AlunoEadPaymentMethod,
   AlunoFinancialItem,
@@ -30,6 +35,7 @@ interface UseAlunoEadPaymentOptions {
   queryClient: QueryClient;
   invalidateFinance: () => void;
   showNotice: (message: string, duration?: number) => void;
+  openRegisteredBanese: (item: AlunoFinancialItem, presentation: 'PIX' | 'BOLETO') => void;
 }
 
 const useAlunoEadPayment = ({
@@ -37,11 +43,20 @@ const useAlunoEadPayment = ({
   queryClient,
   invalidateFinance,
   showNotice,
+  openRegisteredBanese,
 }: UseAlunoEadPaymentOptions) => {
   const [selectedPayment, setSelectedPayment] = useState<AlunoFinancialItem | null>(null);
   const [method, setMethod] = useState<AlunoEadPaymentMethod>('PIX');
   const [isStarting, setIsStarting] = useState(false);
   const [panel, setPanel] = useState<EadPaymentPanelData | null>(null);
+  const isEad = selectedPayment?.modalidade === 'EAD';
+  const receivableId = selectedPayment?.id;
+  const cardTarget = React.useMemo(() => receivableId ? { receivableId } : null, [receivableId]);
+  const bankTitleOnly = selectedPayment?.modalidade !== 'TECNICO' && isBanesePayment(selectedPayment);
+  const card = useOperationalCardTerms(alunoId, cardTarget, !bankTitleOnly);
+  const registeredSummary = selectedPayment && hasRegisteredBaneseBoleto(selectedPayment) ? selectedPayment : null;
+  const bankDetails = useBanesePaymentDetails({ alunoId, paymentId: receivableId ?? null, summary: registeredSummary });
+  const officialTitle = registeredSummary && bankDetails.data?.find(item => hasSameRegisteredBaneseTitle(registeredSummary, item));
   const paymentOptionsQuery = useQuery({
     queryKey: [
       'aluno-ead-payment-options',
@@ -51,21 +66,40 @@ const useAlunoEadPayment = ({
     queryFn: () => paymentCheckoutService.getStudentEadPaymentOptions(
       String(selectedPayment?.id || ''),
     ),
-    enabled: Boolean(alunoId && selectedPayment?.id),
+    enabled: Boolean(alunoId && selectedPayment?.id && isEad && !registeredSummary),
     staleTime: 15_000,
     retry: 1,
   });
-  const paymentOptions = React.useMemo(
-    () => paymentOptionsQuery.data?.options || [],
-    [paymentOptionsQuery.data],
-  );
-
-  React.useEffect(() => {
-    if (!selectedPayment || paymentOptions.length === 0) return;
-    if (!paymentOptions.some((option) => option.id === method)) {
-      setMethod(paymentOptions[0].id);
+  const paymentOptions = paymentOptionsQuery.data?.options || [];
+  const bankMethodReason = (presentation: 'PIX' | 'BOLETO') => {
+    if (card.bankBlockReason) return card.bankBlockReason;
+    if (registeredSummary) {
+      if (bankDetails.isPending) return 'Consultando o título Banese.';
+      if (bankDetails.isError || !officialTitle) return 'Dados oficiais do título indisponíveis.';
+      if (!canPayBaneseRecord(officialTitle)) return 'O título Banese está indisponível para pagamento.';
+      if (presentation === 'BOLETO') return null;
+      const pix = getBanesePixPresentation(officialTitle);
+      return pix.state === 'available' ? null : pix.state === 'sandbox-unavailable'
+        ? 'Pix indisponível neste ambiente.' : 'O Banese ainda não disponibilizou o Pix deste boleto.';
     }
-  }, [method, paymentOptions, selectedPayment]);
+    if (!isEad) return 'O título Banese ainda não está disponível.';
+    if (paymentOptionsQuery.isPending) return 'Consultando as opções do curso.';
+    if (paymentOptionsQuery.isError) return 'Não foi possível consultar esta opção.';
+    return paymentOptions.some(option => option.id === presentation && option.checkoutMethod === 'BOLETO')
+      ? null : 'Esta opção está indisponível para a cobrança.';
+  };
+  const trackingCard = card.hasOpenAttempt || card.settled;
+  const disabledReasons: PaymentMethodReasons = {
+    PIX: bankMethodReason('PIX'),
+    BOLETO: bankMethodReason('BOLETO'),
+    CREDIT_CARD: trackingCard ? null : bankTitleOnly ? 'Esta cobrança tem um boleto Banese vinculado.' : card.lookupFailed ? card.bankBlockReason
+      : card.termsPending || !card.lookupReady ? 'Consultando condições do cartão.'
+      : card.termsFailed ? 'Não foi possível consultar o cartão.'
+      : card.terms ? null : selectedPayment?.modalidade === 'TECNICO' && !registeredSummary
+        ? 'Cartão disponível após o registro do boleto Banese.' : 'Cartão indisponível para esta cobrança.',
+  };
+  const preferred = trackingCard ? 'CREDIT_CARD' : method;
+  const currentMethod = disabledReasons[preferred] ? studentPaymentMethods.find(option => !disabledReasons[option]) : preferred;
 
   const confirmPayment = React.useCallback(() => {
     setPanel(null);
@@ -81,7 +115,7 @@ const useAlunoEadPayment = ({
   });
 
   const open = (item: AlunoFinancialItem) => {
-    if (!item.cursoId) {
+    if (item.modalidade === 'EAD' && !item.cursoId) {
       showNotice('Não foi possível localizar o curso desta cobrança EAD. Fale com a secretaria.', 4500);
       return;
     }
@@ -94,8 +128,16 @@ const useAlunoEadPayment = ({
   };
 
   const start = async () => {
-    if (!selectedPayment?.cursoId) return;
-    const selectedOption = paymentOptions.find((option) => option.id === method);
+    if (!selectedPayment || !currentMethod || currentMethod === 'CREDIT_CARD' || disabledReasons[currentMethod]) return;
+    if (registeredSummary) {
+      setSelectedPayment(null);
+      openRegisteredBanese(registeredSummary, currentMethod);
+      return;
+    }
+    if (!selectedPayment.cursoId || !isEad) return;
+    const selectedOption: StudentEadPaymentOption | undefined = paymentOptions.find(
+      option => option.id === currentMethod && option.checkoutMethod === 'BOLETO',
+    );
     if (!selectedOption) {
       showNotice('Nenhuma forma de pagamento está disponível para esta cobrança EAD.', 4500);
       return;
@@ -146,6 +188,9 @@ const useAlunoEadPayment = ({
         showNotice('Este pagamento já foi confirmado.', 4000);
         return;
       }
+      if (provider !== 'banese_card' || returnedMethod !== 'BOLETO') {
+        throw new Error('O servidor ainda não confirmou o boleto Banese desta cobrança.');
+      }
       const bolePixFallback = isAlunoEadBolePixFallback(
         selectedOption,
         returnedMethod,
@@ -187,17 +232,6 @@ const useAlunoEadPayment = ({
         );
         return;
       }
-      if (selectedOption.checkoutMethod === 'CREDIT_CARD') {
-        if (!checkoutUrl) throw new Error('O gateway não retornou o link do checkout do cartão.');
-        if (provider === 'mercado_pago') {
-          invalidateFinance();
-          window.location.assign(checkoutUrl);
-        } else {
-          window.open(checkoutUrl, '_blank', 'noopener,noreferrer');
-        }
-        setSelectedPayment(null);
-        return;
-      }
       if (paymentSelection.presentation === 'BOLETO' && !checkoutUrl) {
         throw new Error('O Banese registrou a cobrança, mas não retornou a rota autenticada do boleto.');
       }
@@ -217,12 +251,6 @@ const useAlunoEadPayment = ({
         }
         return;
       }
-      if ((provider === 'mercado_pago' || String(checkoutUrl || '').includes('mercadopago.com'))
-          && checkoutUrl) {
-        window.open(checkoutUrl, '_blank', 'noopener,noreferrer');
-        setSelectedPayment(null);
-        return;
-      }
       setSelectedPayment(null);
       setPanel(result as EadPaymentPanelData);
     } catch (error) {
@@ -236,10 +264,11 @@ const useAlunoEadPayment = ({
 
   return {
     selectedPayment,
-    method,
-    paymentOptions,
-    isLoadingPaymentOptions: paymentOptionsQuery.isPending,
-    paymentOptionsError: paymentOptionsQuery.isError
+    method: currentMethod,
+    disabledReasons,
+    card,
+    cardTarget,
+    paymentOptionsError: isEad && !registeredSummary && paymentOptionsQuery.isError
       ? alunoEadPaymentErrorMessage(paymentOptionsQuery.error, 'CHECKOUT')
       : null,
     isStarting,

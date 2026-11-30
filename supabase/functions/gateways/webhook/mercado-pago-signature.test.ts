@@ -1,11 +1,32 @@
 import assert from "node:assert/strict";
 import {
+  isMercadoPagoSignatureDigest,
   isMercadoPagoSignatureTimestampFresh,
   MERCADO_PAGO_SIGNATURE_TOLERANCE_MS,
+  parseMercadoPagoSignature,
   parseMercadoPagoSignatureTimestamp,
 } from "./mercado-pago-signature.ts";
 
 const NOW_MS = Date.UTC(2026, 6, 21, 12, 0, 0);
+
+Deno.test("assinatura ambígua ou digest malformado falha na pré-validação", () => {
+  const digest = "a0".repeat(32);
+  assert.deepEqual(
+    parseMercadoPagoSignature(`ts=${NOW_MS},v1=${digest}`),
+    { ts: String(NOW_MS), v1: digest },
+  );
+  for (
+    const ambiguous of [
+      `ts=${NOW_MS},ts=${NOW_MS},v1=${digest}`,
+      `ts=${NOW_MS},v1=,v1=${digest}`,
+    ]
+  ) {
+    assert.deepEqual(parseMercadoPagoSignature(ambiguous), { ts: "", v1: "" });
+  }
+  assert.equal(isMercadoPagoSignatureDigest(digest), true);
+  assert.equal(isMercadoPagoSignatureDigest(digest.slice(2)), false);
+  assert.equal(isMercadoPagoSignatureDigest("g".repeat(64)), false);
+});
 
 Deno.test("interpreta timestamp Mercado Pago em segundos", () => {
   assert.equal(
