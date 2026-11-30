@@ -47,7 +47,11 @@ const DiarioFrequenciaTab: React.FC<DiarioFrequenciaTabProps> = (props) => {
       </div>
     ) : (
       <div
-        className="relative min-h-[320px] max-h-[calc(100dvh-18rem)] overflow-auto bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 [scrollbar-color:#94a3b8_#e2e8f0] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-400 [&::-webkit-scrollbar-thumb:hover]:bg-slate-500 [&::-webkit-scrollbar-track]:bg-slate-100"
+        className={`relative bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 [scrollbar-color:#94a3b8_#e2e8f0] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-400 [&::-webkit-scrollbar-thumb:hover]:bg-slate-500 [&::-webkit-scrollbar-track]:bg-slate-100 ${
+          mobileLayout
+            ? 'min-h-[320px] max-h-[calc(100dvh-18rem)] overflow-auto [&::-webkit-scrollbar]:w-2'
+            : 'overflow-x-auto overflow-y-hidden'
+        }`}
         tabIndex={0}
         aria-label="Frequência dos alunos por aula"
       >
