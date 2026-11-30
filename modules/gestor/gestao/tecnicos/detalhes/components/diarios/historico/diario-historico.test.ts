@@ -259,3 +259,27 @@ test('aluno sem fonte no diário documental não herda P canônica em coluna doc
   assert.deepEqual(cells.slice(2, 4), ['—', '—']);
   assert.doesNotMatch(body, />9<|value="9"/);
 });
+
+test('frequência do gestor cresce com os alunos e só rola na horizontal', () => {
+  const props: import('../DiarioFrequenciaTab').DiarioFrequenciaTabProps = {
+    students: Array.from({ length: 30 }, (_, index) => ({
+      id: `student-${index}`, nome: `Aluno sintético ${index + 1}`, matricula: `M${index}`, status: 'CURSANDO',
+    })),
+    aulas: [{
+      id: 'aula-a', data: '2026-01-02', dataLabel: '02/01', titulo: 'Aula sintética', cargaHoraria: 4,
+      sessoes: [{ id: 's-a', periodo: 'M', cargaHoraria: 4 }],
+    } as import('../diario-classe.service').DiarioAula],
+    attendanceMap: {}, isReadOnly: true, onToggleAttendance() {},
+    getStats: () => ({ mediaParcial: null, mediaFinal: null, faltas: 0, frequencia: null, resultado: 'EM_CURSO' }),
+  };
+  const tableWrapper = (mobileLayout: boolean) => {
+    const html = renderToStaticMarkup(createElement(DiarioFrequenciaTab, { ...props, mobileLayout }));
+    assert.match(html, /Aluno sintético 30/);
+    const wrapper = html.match(/<div class="([^"]*)" tabindex="0" aria-label="Frequência dos alunos por aula">/i);
+    assert.ok(wrapper);
+    return wrapper[1];
+  };
+  assert.match(tableWrapper(false), /\boverflow-x-auto overflow-y-hidden\b/);
+  assert.doesNotMatch(tableWrapper(false), /max-h-|\boverflow-auto\b/);
+  assert.match(tableWrapper(true), /max-h-\[calc\(100dvh-18rem\)\] overflow-auto/);
+});

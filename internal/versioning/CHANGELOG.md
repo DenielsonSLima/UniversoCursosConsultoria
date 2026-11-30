@@ -1,3 +1,9 @@
+## [4.8.381] - 2026-11-30
+
+- A lista de alunos em Frequência acompanha a rolagem vertical da página do Gestor e mantém a rolagem horizontal para as datas.
+
+Histórico 4.8.311 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-311.md).
+
 ## [4.8.380] - 2026-11-29
 
 - Padroniza a exibição do CPF na lista de certificados da Secretaria.
@@ -492,9 +498,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - Emissão em lote com linhas compactas, dados expansíveis e progresso do retorno fiscal.
 - Reconciliação limitada e automática da mesma DPS, sem repetir emissão incerta, acompanhada por Realtime e eventos de retomada.
 - Mensagens específicas para regras conhecidas, sem expor conteúdo sensível ou afirmar autorização sem prova fiscal.
-
-## [4.8.311] - 2026-11-12
-
-- Cadastro de aluno normaliza número ausente para S/N conforme orientação expressa, sem alterar números reais informados.
-- Substituição auditada somente dos 00 provisórios ainda intocados; notas emitidas preservadas.
-- Regressão cobre prévias não assinadas passando de 00 ou ausência para S/N, com identidade e histórico fiscal preservados.
