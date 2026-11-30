@@ -1,8 +1,8 @@
 {
-  "version": "4.8.379",
+  "version": "4.8.380",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 388,
+  "revision": 389,
   "releasedAt": "2026-11-29",
-  "summary": "Prepara o checkout de cartão pelo Mercado Pago em Cursos EAD e turmas, com cobrança real desabilitada"
+  "summary": "Padroniza a exibição do CPF na lista de certificados da Secretaria"
 }

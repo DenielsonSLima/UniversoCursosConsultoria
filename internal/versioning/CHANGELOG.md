@@ -1,3 +1,9 @@
+## [4.8.380] - 2026-11-29
+
+- Padroniza a exibição do CPF na lista de certificados da Secretaria.
+
+Histórico 4.8.310 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-310.md).
+
 ## [4.8.379] - 2026-11-29
 
 - Prepara o checkout de cartão pelo Mercado Pago em Cursos EAD e turmas, com cobrança real desabilitada.
@@ -492,9 +498,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - Cadastro de aluno normaliza número ausente para S/N conforme orientação expressa, sem alterar números reais informados.
 - Substituição auditada somente dos 00 provisórios ainda intocados; notas emitidas preservadas.
 - Regressão cobre prévias não assinadas passando de 00 ou ausência para S/N, com identidade e histórico fiscal preservados.
-
-## [4.8.310] - 2026-11-12
-
-- Cadastro de aluno exige número; regularização auditada de números ausentes com 00 provisório, sem alterar os existentes.
-- NFS-e identifica lacunas do endereço e distingue preparação, dados ausentes e nota pronta; sem revisão manual artificial.
-- Prévia ainda não assinada pode atualizar somente o número do endereço, preservando operação, DPS e histórico fiscal; demais mudanças exigem novo fluxo.

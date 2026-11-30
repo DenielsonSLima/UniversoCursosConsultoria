@@ -1,6 +1,7 @@
 import InstitutionalSelect from '../../../shared/components/InstitutionalSelect';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { formatCpfCnpj } from '../../../../lib/documentFormatters';
 import {
   Award, BookOpen, CheckCircle2, Eye, Filter, GraduationCap,
   Download, Loader2, MonitorPlay, Printer, Search, Settings2, X, Zap,
@@ -362,7 +363,10 @@ const SecretariaCertificadosPage: React.FC = () => {
                   const period = isEad ? getEadScheduledPeriod(item.data_inscricao) : null;
                   return (
                     <tr key={item.id} className="text-xs text-slate-600 hover:bg-slate-50/60">
-                      <td className="p-4"><b className="block text-[#001a33]">{item.aluno.nome}</b><span>{item.aluno.cpf_cnpj}</span></td>
+                      <td className="p-4">
+                        <b className="block text-[#001a33]">{item.aluno.nome}</b>
+                        <span>{formatCpfCnpj(item.aluno.cpf_cnpj)}</span>
+                      </td>
                       <td>{isEad ? period?.enrollmentDate ?? '—' : formatDate(item.data_inscricao)}</td>
                       <td>{isEad ? period?.scheduledEndDate ?? '—' : formatDate(item.data_conclusao)}</td>
                       <td className="font-black">{item.nota_final !== null ? item.nota_final.toFixed(1) : '—'}</td>

@@ -105,12 +105,15 @@ test('EAD defaults to finalized; pending records remain visible without technica
     await page.getByRole('button', { name: 'EAD / Online', exact: true }).click();
     const row = page.getByRole('row').filter({ hasText: 'Aluno sintético ead-finalizado' });
     await row.waitFor();
+    assert.equal(await row.getByText('012.345.678-90', { exact: true }).count(), 1);
     assert.equal(await page.getByRole('columnheader', { name: 'Matrícula' }).count(), 1);
     assert.equal(await page.getByRole('columnheader', { name: 'Fim previsto' }).count(), 1);
     assert.deepEqual((await row.getByRole('cell').allTextContents()).slice(1, 3), ['01/09/2026', '08/09/2026']);
     assert.equal(await page.getByRole('button', { name: 'Preparar', exact: true }).count(), 0);
     await page.getByRole('button', { name: 'Pendentes', exact: true }).click();
-    await page.getByText('Aluno sintético ead-pendente', { exact: true }).waitFor();
+    const pendingRow = page.getByRole('row').filter({ hasText: 'Aluno sintético ead-pendente' });
+    await pendingRow.waitFor();
+    assert.equal(await pendingRow.getByText('098.765.432-10', { exact: true }).count(), 1);
     assert.equal(await page.getByText('Aguardando liberação automática', { exact: true }).count(), 1);
     assert.equal(await page.getByRole('button', { name: 'Preparar', exact: true }).count(), 0);
     assert.equal(await page.getByPlaceholder('Livro', { exact: true }).count(), 0);

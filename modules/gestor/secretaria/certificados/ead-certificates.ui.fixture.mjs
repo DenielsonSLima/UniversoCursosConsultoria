@@ -1,4 +1,4 @@
-export const certificate = (id, modalidade, status) => ({
+export const certificate = (id, modalidade, status, cpf = null) => ({
   id, modalidade, status,
   matricula_id: `enrollment-${id}`, aluno_id: `student-${id}`,
   turma_id: 'class-fixture', curso_id: 'course-fixture', polo_id: null,
@@ -6,7 +6,7 @@ export const certificate = (id, modalidade, status) => ({
   certificado_numero: null, pagina_livro: null, livro_registro: null,
   validacao_sistec: null, codigo_validacao: status === 'FINALIZADO' ? `CODE-${id}` : null,
   emitido_em: status === 'FINALIZADO' ? '2026-10-08T12:00:00Z' : null,
-  aluno: { nome: `Aluno sintético ${id}`, cpf_cnpj: null },
+  aluno: { nome: `Aluno sintético ${id}`, cpf_cnpj: cpf },
   turma: { nome: 'Turma sintética', codigo: 'TESTE' },
   curso: { nome: 'Curso sintético', carga_horaria: 40 },
   polo: null,
@@ -14,8 +14,8 @@ export const certificate = (id, modalidade, status) => ({
 
 const rows = [
   certificate('tecnico', 'TECNICO', 'PENDENTE'),
-  certificate('ead-finalizado', 'EAD', 'FINALIZADO'),
-  certificate('ead-pendente', 'EAD', 'PENDENTE'),
+  certificate('ead-finalizado', 'EAD', 'FINALIZADO', '01234567890'),
+  certificate('ead-pendente', 'EAD', 'PENDENTE', '098.765.432-10'),
   certificate('livre', 'LIVRE', 'PENDENTE'),
 ];
 

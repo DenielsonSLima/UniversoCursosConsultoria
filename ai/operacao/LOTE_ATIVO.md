@@ -1,10 +1,10 @@
 # Lote ativo
 
-## Lote: 2026-11-29-checkout-mercado-pago-orders
+## Lote: 2026-11-29-certificados-ead-formatacao-cpf
 
-Objetivo: publicar o checkout de cartão e seus controles por curso e turma, com as rotas reais desativadas.
-Status: publicação em produção autorizada.
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-11-29-checkout-mercado-pago-orders.md`.
-Aceite: regras de Integrações Bancárias respeitadas, limite de parcelamento no checkout, alternativas Pix e boleto preservadas e nenhuma cobrança real de cartão habilitada.
-Base remota: 4.8.378, commit 1ba66159896d2419aef53f240dd12810aca2b781.
-Validação: contratos de checkout, testes de interação e SQL sintético, build de prévia e conferência das rotas em produção.
+Objetivo: padronizar a exibição do CPF na lista de certificados da Secretaria.
+Status: publicação em produção autorizada para a versão 4.8.380.
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-11-29-certificados-ead-formatacao-cpf.md`.
+Aceite: CPFs com 11 dígitos aparecem como 000.000.000-00 tanto quando chegam só com dígitos quanto quando já vêm formatados, preservando zeros à esquerda.
+Base remota: 4.8.379, commit 5225f6dc81f5dd180bb8ac3aa8fabba845e4483f.
+Validação: A tabela foi exercitada com dados sintéticos em Finalizados e Pendentes, cobrindo CPF só com dígitos, zero inicial e CPF já formatado. A automação do Safari ficou indisponível para conferir o fluxo autenticado em produção.
