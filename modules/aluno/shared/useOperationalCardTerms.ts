@@ -47,7 +47,7 @@ export function clearCardRequest(storageKey: string, requestId: string) {
   }
 }
 
-export default function useOperationalCardTerms(alunoId: string | undefined, target: CardCheckoutTarget | null, allowQuote = true) {
+export default function useOperationalCardTerms(alunoId: string | undefined, target: CardCheckoutTarget | null, allowQuote = true, blockBankWhileChecking = true) {
   const client = useQueryClient();
   const storageKey = cardCheckoutStorageKey(alunoId, target);
   const query = useQuery({
@@ -84,10 +84,11 @@ export default function useOperationalCardTerms(alunoId: string | undefined, tar
   const hasOpenAttempt = Boolean(active || (storedId && storedId !== lookup.data?.requestId));
   const settled = !hasOpenAttempt && (lookup.data?.settled === true || lookup.data?.testConfirmed === true);
   const lookupPending = lookup.isPending || lookup.isFetching;
+  // A known attempt is still binding even when a disabled card route is not.
   const bankBlockReason = hasOpenAttempt ? 'Aguarde a conferência do cartão.'
     : settled ? 'Pagamento já confirmado.'
-    : lookupPending ? 'Conferindo tentativas anteriores.'
-    : lookup.isError ? 'A consulta de pagamentos está indisponível.' : null;
+    : blockBankWhileChecking && lookupPending ? 'Conferindo tentativas anteriores.'
+    : blockBankWhileChecking && lookup.isError ? 'A consulta de pagamentos está indisponível.' : null;
   return {
     terms, storageKey,
     lookupStatus: lookup.data ?? null,

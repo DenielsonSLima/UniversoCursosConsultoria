@@ -200,7 +200,9 @@ export const handleGatewayCheckout = async (context: EadCheckoutContext) => {
     cliente_id: context.aluno.id,
     matricula_id: context.matricula.id,
     turma_id: context.turma.id,
-    forma_pagamento: paymentMethodForLegacyField(context.charge.method),
+    forma_pagamento: context.preserveExistingPaymentFormOnReissue && usesTargetedReceivable
+      ? receivable.forma_pagamento ?? null
+      : paymentMethodForLegacyField(context.charge.method),
     categoria: "MENSALIDADE",
     tipo_lancamento: "MATRICULA",
     origem_cronograma_id: receivable?.origem_cronograma_id || "matricula",

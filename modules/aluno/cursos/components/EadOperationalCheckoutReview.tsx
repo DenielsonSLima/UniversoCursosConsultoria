@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { paymentCheckoutService } from '../../../asaas/asaas.service';
 import { isBanesePayment } from '../../financeiro/banese/banese-payment.utils';
 import { alunoFinanceiroPaymentOptions } from '../../financeiro/financeiro.queries';
+import { EAD_CARD_CHECKOUT_TEMPORARILY_DISABLED } from '../eadCheckoutOptions';
 import EadCheckoutReviewModal from './EadCheckoutReviewModal';
 import OperationalCardCheckout from '../../shared/OperationalCardCheckout';
 import useOperationalCardTerms from '../../shared/useOperationalCardTerms';
@@ -26,8 +27,8 @@ export default function EadOperationalCheckoutReview({ view, alunoId }: { view: 
     staleTime: 15_000,
     retry: 1,
   });
-  const allowCardQuote = !purchasePaid && (!receivableId || Boolean(title.data && !bankTitleOnly));
-  const card = useOperationalCardTerms(alunoId, target, allowCardQuote);
+  const allowCardQuote = !EAD_CARD_CHECKOUT_TEMPORARILY_DISABLED && !purchasePaid && (!receivableId || Boolean(title.data && !bankTitleOnly));
+  const card = useOperationalCardTerms(alunoId, target, allowCardQuote, !EAD_CARD_CHECKOUT_TEMPORARILY_DISABLED);
   const trackingCard = card.hasOpenAttempt || card.settled;
   const cardForm = target && card.storageKey && card.isAvailable && (!hasCoupon || trackingCard) ? <OperationalCardCheckout
     target={target} terms={card.terms} storageKey={card.storageKey}
@@ -37,10 +38,11 @@ export default function EadOperationalCheckoutReview({ view, alunoId }: { view: 
   /> : null;
   const cardBlockedReason = trackingCard ? null
     : purchasePaid ? 'Pagamento já confirmado.'
+    : EAD_CARD_CHECKOUT_TEMPORARILY_DISABLED ? 'Cartão indisponível para este curso.'
     : hasCoupon ? 'O desconto do cupom está disponível pelo BolePix.'
     : bankTitleOnly ? 'Esta cobrança tem um boleto Banese vinculado.'
     : receivableId && title.isPending ? 'Consultando a cobrança.'
-    : card.lookupFailed ? card.bankBlockReason
+    : card.lookupFailed ? 'Não foi possível consultar o cartão.'
     : card.termsPending || !card.lookupReady ? 'Consultando condições do cartão.'
     : card.termsFailed ? 'A consulta do cartão está indisponível.'
     : !card.terms ? 'Cartão indisponível para este curso.' : null;

@@ -29,7 +29,7 @@ const toNumber = (value: unknown, fallback = 0) => {
 const clampInstallments = (value: number, max: number) =>
   Math.max(1, Math.min(max, Math.floor(value || 1)));
 
-const EAD_CARD_CHECKOUT_TEMPORARILY_DISABLED = true;
+export const EAD_CARD_CHECKOUT_TEMPORARILY_DISABLED = true;
 
 export const formatEadCheckoutMoney = (value: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);

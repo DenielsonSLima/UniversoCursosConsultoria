@@ -110,11 +110,13 @@ test('student payment choices preserve the same Banese title and recover after s
       setEadPaymentMethod() {}, setEadInstallments() {}, startCheckout() { bankStarts++; },
     } }));
     assert.equal(document.querySelectorAll('[aria-pressed]').length, 3);
-    assert.ok(choice('Pix').disabled);
-    assert.ok(choice('Boleto').disabled);
-    assert.ok(primary('Continuar para pagamento').disabled);
+    assert.equal(choice('Pix').disabled, false);
+    assert.equal(choice('Boleto').disabled, false);
+    assert.equal(choice('Cartão de crédito').disabled, true);
+    assert.equal(primary('Continuar para pagamento').disabled, false);
     await click(primary('Continuar para pagamento'));
-    assert.equal(bankStarts, 0);
+    assert.equal(bankStarts, 1);
+    assert.equal(fixture.calls.some(({body}) => body.action === 'mercado-pago-card-terms'), false);
     await act(async () => pendingDiscovery(statusResponse()));
     await settle();
     assert.ok(choice('Pix').disabled);
@@ -129,7 +131,7 @@ test('student payment choices preserve the same Banese title and recover after s
     assert.equal(choice('Boleto').disabled, false);
     assert.equal(choice('Cartão de crédito').disabled, true);
     await click(primary('Continuar para pagamento'));
-    assert.equal(bankStarts, 1);
+    assert.equal(bankStarts, 2);
 
     let pixAvailable = false;
     let awaitingBankCancellation = false;
@@ -155,13 +157,13 @@ test('student payment choices preserve the same Banese title and recover after s
         : unavailable(404, 'card_order_not_found');
       throw new Error('The registered title must never be issued again');
     };
-    function FinanceTest() {
+    function FinanceTest({ payment = item } = {}) {
       const finance = useFinance({ alunoId, queryClient: client, invalidateFinance() {}, showNotice() {},
         openRegisteredBanese: (title, presentation) => fixture.bank.push({ id: title.id, presentation }) });
-      useEffect(() => { finance.open(item); }, []);
+      useEffect(() => { finance.open(payment); }, []);
       if (!finance.selectedPayment) return null;
       return h(FinanceModal, {
-        item, method: finance.method, disabledReasons: finance.disabledReasons, optionsError: finance.paymentOptionsError,
+        item: payment, method: finance.method, disabledReasons: finance.disabledReasons, optionsError: finance.paymentOptionsError,
         isStarting: finance.isStarting, onMethodChange: finance.setMethod, onClose: finance.close,
         onRetryOptions: finance.retryPaymentOptions, onStart: finance.start,
         cardForm: finance.card.isAvailable && h(Card, {
@@ -197,6 +199,37 @@ test('student payment choices preserve the same Banese title and recover after s
     assert.ok(choice('Boleto').disabled);
     assert.match(document.body.textContent, /Cartão confirmado\. Aguardando a confirmação do cancelamento do BolePix\./);
     assert.doesNotMatch(document.body.textContent, /Pagamento confirmado/);
+
+    // The disabled EAD card endpoint may be unavailable, while the already
+    // registered BolePix remains valid and must open without a second issue.
+    const eadItem = { ...item, modalidade: 'EAD' };
+    await render(null);
+    client.removeQueries({ queryKey: ['aluno-card-checkout-status'] });
+    const respondForRegistered = fixture.respond;
+    const previousCalls = fixture.calls.length;
+    let finishLegacyRead;
+    let legacyReadFailed = false;
+    fixture.respond = (name, body) => body.action === 'mercado-pago-card-status'
+      ? legacyReadFailed ? unavailable(503, 'card_lookup_unavailable')
+        : new Promise(resolve => { finishLegacyRead = resolve; })
+      : respondForRegistered(name, body);
+    await render(h(FinanceTest, { payment: eadItem }));
+    assert.equal(choice('Boleto').disabled, false);
+    assert.equal(choice('Cartão de crédito').disabled, true);
+    legacyReadFailed = true;
+    await act(async () => {
+      finishLegacyRead(unavailable(503, 'card_lookup_unavailable'));
+      await new Promise(resolveWait => globalThis.setTimeout(resolveWait, 1100));
+    });
+    await settle();
+    assert.equal(client.getQueryState(['aluno-card-checkout-status', alunoId, `universo.cartao.${alunoId}.${receivableId}`])?.status, 'error');
+    assert.equal(choice('Boleto').disabled, false);
+    await click(choice('Boleto'));
+    await click(primary('Continuar pagamento'));
+    assert.deepEqual(fixture.bank.at(-1), { id: receivableId, presentation: 'BOLETO' });
+    assert.equal(fixture.calls.slice(previousCalls).some(({body}) => body.action === 'mercado-pago-card-terms'), false);
+    assert.equal(fixture.calls.some(({name, body}) => name === 'payment-checkout' && !body.action), false);
+
   } finally {
     await act(async () => root.unmount());
     client.clear();
