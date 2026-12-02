@@ -152,3 +152,12 @@ Deno.test("titulo reemitido pago exige identidade bancaria e inscricao integrais
     /REISSUED_PAID[\s\S]*banese_ead_reissued_paid_identity_valid/,
   );
 });
+
+Deno.test("reemissao conserva forma de pagamento protegida inclusive quando nula", async () => {
+  const [worker, gateway] = await Promise.all([
+    read("./ead-title-replacement.ts"),
+    read("../gateways/checkout/providers/gateway.ts"),
+  ]);
+  assert.match(worker, /preserveExistingPaymentFormOnReissue: true/);
+  assert.match(gateway, /preserveExistingPaymentFormOnReissue && usesTargetedReceivable\s*\? receivable\.forma_pagamento \?\? null\s*:\s*paymentMethodForLegacyField/);
+});

@@ -4,6 +4,7 @@ import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { paymentCheckoutService } from '../../asaas/asaas.service';
 import type { EadPaymentPanelData } from '../../ead/components/EadPaymentModal';
 import { useEadPaymentConfirmationWatcher } from '../../ead/hooks/useEadPaymentConfirmationWatcher';
+import { EAD_CARD_CHECKOUT_TEMPORARILY_DISABLED } from '../cursos/eadCheckoutOptions';
 import useOperationalCardTerms from '../shared/useOperationalCardTerms';
 import { studentPaymentMethods, type PaymentMethodReasons } from '../shared/AlunoPaymentMethodChoices';
 import type { StudentEadPaymentOption } from '../../asaas/asaas.service';
@@ -53,7 +54,8 @@ const useAlunoEadPayment = ({
   const receivableId = selectedPayment?.id;
   const cardTarget = React.useMemo(() => receivableId ? { receivableId } : null, [receivableId]);
   const bankTitleOnly = selectedPayment?.modalidade !== 'TECNICO' && isBanesePayment(selectedPayment);
-  const card = useOperationalCardTerms(alunoId, cardTarget, !bankTitleOnly);
+  const cardDisabledForEad = isEad && EAD_CARD_CHECKOUT_TEMPORARILY_DISABLED;
+  const card = useOperationalCardTerms(alunoId, cardTarget, !bankTitleOnly && !cardDisabledForEad, !cardDisabledForEad);
   const registeredSummary = selectedPayment && hasRegisteredBaneseBoleto(selectedPayment) ? selectedPayment : null;
   const bankDetails = useBanesePaymentDetails({ alunoId, paymentId: receivableId ?? null, summary: registeredSummary });
   const officialTitle = registeredSummary && bankDetails.data?.find(item => hasSameRegisteredBaneseTitle(registeredSummary, item));
@@ -92,7 +94,7 @@ const useAlunoEadPayment = ({
   const disabledReasons: PaymentMethodReasons = {
     PIX: bankMethodReason('PIX'),
     BOLETO: bankMethodReason('BOLETO'),
-    CREDIT_CARD: trackingCard ? null : bankTitleOnly ? 'Esta cobrança tem um boleto Banese vinculado.' : card.lookupFailed ? card.bankBlockReason
+    CREDIT_CARD: trackingCard ? null : cardDisabledForEad ? 'Cartão indisponível para esta cobrança.' : bankTitleOnly ? 'Esta cobrança tem um boleto Banese vinculado.' : card.lookupFailed ? card.bankBlockReason
       : card.termsPending || !card.lookupReady ? 'Consultando condições do cartão.'
       : card.termsFailed ? 'Não foi possível consultar o cartão.'
       : card.terms ? null : selectedPayment?.modalidade === 'TECNICO' && !registeredSummary

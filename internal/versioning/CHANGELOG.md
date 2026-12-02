@@ -1,3 +1,7 @@
+## [4.8.382] - 2026-12-02
+
+- Pix e boleto de EAD não aguardam uma consulta indisponível de cartão desativado, sem dispensar a proteção de tentativas de cartão conhecidas.
+
 ## [4.8.381] - 2026-11-30
 
 - A lista de alunos em Frequência acompanha a rolagem vertical da página do Gestor e mantém a rolagem horizontal para as datas.
@@ -493,8 +497,4 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - Início e Meus Cursos reconhecem acesso temporário EAD autorizado, sem exigir pagamento confirmado durante a vigência.
 - Expiração, matrícula cancelada, provas e certificados continuam sujeitos às regras canônicas, sem baixa financeira.
 
-## [4.8.312] - 2026-11-12
-
-- Emissão em lote com linhas compactas, dados expansíveis e progresso do retorno fiscal.
-- Reconciliação limitada e automática da mesma DPS, sem repetir emissão incerta, acompanhada por Realtime e eventos de retomada.
-- Mensagens específicas para regras conhecidas, sem expor conteúdo sensível ou afirmar autorização sem prova fiscal.
+Histórico 4.8.312 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-312.md).

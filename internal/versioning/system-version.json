@@ -1,8 +1,8 @@
 {
-  "version": "4.8.381",
+  "version": "4.8.382",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 390,
-  "releasedAt": "2026-11-30",
-  "summary": "Remove a rolagem vertical duplicada na Frequência do Diário de Classe"
+  "revision": 391,
+  "releasedAt": "2026-12-02",
+  "summary": "Remove o bloqueio indevido de BolePix por consulta de cartão desativado no EAD"
 }

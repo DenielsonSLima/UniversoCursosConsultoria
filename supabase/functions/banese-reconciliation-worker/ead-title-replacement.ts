@@ -239,6 +239,8 @@ const buildOfficialCheckoutContext = async (
       dueDate: String(receivable.data_vencimento).slice(0, 10),
     },
     route: routed.route,
+    // O título antigo foi arquivado; não reescreve a forma local protegida.
+    preserveExistingPaymentFormOnReissue: true,
   };
   return context;
 };

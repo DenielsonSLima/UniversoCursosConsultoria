@@ -60,4 +60,5 @@ export type EadCheckoutContext = CheckoutRuntime & {
   route: CheckoutRoute;
   checkoutAttempt?: EadCheckoutAttempt;
   managerEnrollment?: boolean;
+  preserveExistingPaymentFormOnReissue?: boolean;
 };
