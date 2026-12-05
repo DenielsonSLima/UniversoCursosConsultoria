@@ -12,6 +12,7 @@ interface TurmaAlunosTableProps {
   onRemoveEnrollment: React.Dispatch<AcademicStudent>;
   latestMovements: Map<string, AcademicMovement>;
   onOpenHistory: React.Dispatch<AcademicStudent>;
+  renderStudentAction?: (student: AcademicStudent) => React.ReactNode;
 }
 
 const getStatusStyle = (status: string) => {
@@ -60,6 +61,7 @@ const TurmaAlunosTable: React.FC<TurmaAlunosTableProps> = ({
   onRemoveEnrollment,
   latestMovements,
   onOpenHistory,
+  renderStudentAction,
 }) => {
   if (students.length === 0) {
     return (
@@ -127,6 +129,7 @@ const TurmaAlunosTable: React.FC<TurmaAlunosTableProps> = ({
               </td>
               <td className="px-6 py-5">
                 <div className="flex items-center justify-end gap-2">
+                  {renderStudentAction?.(student)}
                   <button
                     onClick={() => onOpenHistory(student)}
                     disabled={!latestMovement}

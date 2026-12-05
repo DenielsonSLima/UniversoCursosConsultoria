@@ -1,8 +1,8 @@
 {
-  "version": "4.8.384",
+  "version": "4.8.385",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 393,
+  "revision": 394,
   "releasedAt": "2026-12-05",
-  "summary": "Corrige a atualização automática dos catálogos de cursos em Cadastros e Gestão"
+  "summary": "Matrícula administrativa gratuita e conclusão por evidência em Cursos Livres"
 }

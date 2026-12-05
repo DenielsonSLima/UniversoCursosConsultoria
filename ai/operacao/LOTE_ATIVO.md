@@ -1,10 +1,9 @@
 # Lote ativo
 
-## Lote: 2026-12-05-catalogo-cursos-realtime
+## Lote 2026-12-05-matricula-administrativa-cursos-livres
 
-Objetivo: refletir alterações do catálogo de cursos nas telas abertas de Cadastros e Gestão.
-Status: correção validada localmente e publicação 4.8.384 autorizada.
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-05-catalogo-cursos-realtime.md`.
-Aceite: inclusão, edição e exclusão atualizam o catálogo, com nova leitura ao reconectar e recuperação de alterações durante a primeira consulta.
-Base remota: 4.8.383, commit 52180b13886021d36182acd78b3e1776bb3313ce.
-Validação: testes de integração simulada, lint, TypeScript e build local.
+Objetivo: matrícula gratuita por cadastro existente ou simplificado, prévia em lote e conclusão administrativa por evidência.
+Status: implementado para a versão 4.8.385.
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-05-matricula-administrativa-cursos-livres.md`.
+Base remota: `45357309e71e80382ce50b7eff2bd9d1b9eb5b4f`.
+Aceite: capacidade e polo, CPF sem duplicidade, autorização auditada, ausência de cobrança e dados acadêmicos da emissão congelados.

@@ -9,6 +9,8 @@ type PdfResult = { key: object; blob: Blob; url: string };
 
 export function useEadCertificatePdf(certificate: CertificadoAcademico | null,
   model: any, enabled: boolean, showValidationQrCode = true) {
+  const isLivre = certificate?.modalidade === 'LIVRE';
+  const title = isLivre ? 'Certificado de Curso Livre' : 'Certificado EAD';
   const sourceRef = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<PdfResult | null>(null);
   const [error, setError] = useState('');
@@ -27,7 +29,7 @@ export function useEadCertificatePdf(certificate: CertificadoAcademico | null,
     setActionError('');
     void (async () => {
       if (!sourceRef.current) throw new Error('A prévia do certificado está indisponível.');
-      const blob = await buildEadCertificatePdf(sourceRef.current);
+      const blob = await buildEadCertificatePdf(sourceRef.current, title);
       if (!active) return;
       objectUrl = URL.createObjectURL(blob);
       setResult({ key, blob, url: objectUrl });
@@ -38,16 +40,16 @@ export function useEadCertificatePdf(certificate: CertificadoAcademico | null,
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [key]);
+  }, [key, title]);
 
-  const fileName = `certificado-${certificate?.codigo_validacao || 'ead'}.pdf`;
+  const fileName = `certificado-${certificate?.codigo_validacao || (isLivre ? 'livre' : 'ead')}.pdf`;
   const download = () => { if (current) downloadPdfBlob(current.blob, fileName); };
   const print = async () => {
     if (!current || printing) return;
     setPrinting(true);
     setActionError('');
     try {
-      await printPdfBlob(current.blob, { title: 'Impressão do certificado EAD' });
+      await printPdfBlob(current.blob, { title: isLivre ? 'Impressão do certificado de curso livre' : 'Impressão do certificado EAD' });
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : 'Não foi possível imprimir o certificado.');
     } finally {
@@ -62,18 +64,18 @@ export function useEadCertificatePdf(certificate: CertificadoAcademico | null,
       pdfMode showValidationQrCode={showValidationQrCode} /></div></div>
   ) : null;
 
-  return { source, blob: current?.blob || null, url: current?.url || '', error, actionError, printing,
+  return { source, title, blob: current?.blob || null, url: current?.url || '', error, actionError, printing,
     loading: Boolean(key && !current && !error), ready: Boolean(current),
     retry: () => setRetry(value => value + 1), download, print };
 }
 
-export const EadCertificatePdfView: React.FC<{ url: string; loading: boolean; error: string; actionError?: string; retry: () => void }> = ({ url, loading, error, actionError, retry }) => (
+export const EadCertificatePdfView: React.FC<{ url: string; loading: boolean; error: string; actionError?: string; retry: () => void; title?: string }> = ({ url, loading, error, actionError, retry, title = 'Certificado EAD' }) => (
   <div data-ead-certificate-pdf-state={error ? 'error' : loading ? 'loading' : url ? 'ready' : 'idle'}>
     {actionError && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-4 text-red-800">{actionError}</p>}
     {error ? <div role="alert" className="rounded-2xl bg-red-50 p-6 text-red-800">
       <p>{error}</p><button type="button" onClick={retry} className="mt-4 rounded-xl bg-red-700 px-5 py-3 font-bold text-white">Tentar novamente</button>
     </div> : loading ? <div role="status" className="rounded-2xl bg-white p-10 text-center text-slate-600">Preparando o certificado em PDF...</div>
-      : url ? <iframe data-ead-certificate-pdf-preview title="Prévia do certificado EAD em PDF"
+      : url ? <iframe data-ead-certificate-pdf-preview title={title === 'Certificado EAD' ? 'Prévia do certificado EAD em PDF' : 'Prévia do certificado de curso livre em PDF'}
         src={url} className="w-full rounded-xl border-0 bg-white" style={{ height: '78vh', minHeight: 420 }} /> : null}
   </div>
 );

@@ -47,6 +47,20 @@ const readEadStudyStart = (certificate: CertificadoAcademico): string | null => 
   return startedOn;
 };
 
+const readLivreAcademicStart = (certificate: CertificadoAcademico): string | null => {
+  if (certificate.metadados?.origem !== 'EVIDENCIA_ADMINISTRATIVA_CURSO_LIVRE') return null;
+  const period = certificate.metadados.livreAcademicPeriod;
+  if (!period || typeof period !== 'object' || Array.isArray(period)) {
+    throw new Error('O período acadêmico do certificado Livre está indisponível.');
+  }
+  const { startedOn, completedOn } = period as Record<string, unknown>;
+  if (typeof startedOn !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(startedOn)
+    || completedOn !== certificate.data_conclusao || startedOn > certificate.data_conclusao) {
+    throw new Error('O período acadêmico do certificado Livre é inconsistente.');
+  }
+  return startedOn;
+};
+
 const formatCertificateDateLong = (date?: string | null) =>
   date
     ? new Date(date.includes('T') ? date : `${date}T12:00:00`).toLocaleDateString('pt-BR', {
@@ -88,9 +102,10 @@ const buildCertificateTemplateVars = (certificado: CertificadoAcademico) => {
   const isEad = certificado.modalidade === 'EAD';
   const scheduledPeriod = isEad ? getEadScheduledPeriod(certificado.data_inscricao) : null;
   const studyStart = isEad ? readEadStudyStart(certificado) : null;
+  const livreAcademicStart = certificado.modalidade === 'LIVRE' ? readLivreAcademicStart(certificado) : null;
   const dataInicio = isEad
     ? formatCertificateDate(studyStart) || 'A comprovar'
-    : formatCertificateDate(certificado.data_inscricao);
+    : formatCertificateDate(livreAcademicStart || certificado.data_inscricao);
   const dataFim = formatCertificateDate(certificado.data_conclusao);
   const dataFimExtenso = formatCertificateDateLong(certificado.data_conclusao);
   const identity = resolveStudentIdentityDocument(certificado.aluno);

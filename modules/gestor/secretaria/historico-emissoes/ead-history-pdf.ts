@@ -11,7 +11,7 @@ export const isEadCertificateEmission = (emission: EmissionLog | null) =>
 /** Only content rendered on the certificate belongs to the PDF cache key. */
 export const getEadHistoryPdfKey = (emission: EmissionLog, preview: PreviewResources): string => {
   if (!preview.certificate || !preview.template) {
-    throw new Error('O certificado EAD e seu modelo oficial não foram carregados.');
+    throw new Error('O certificado e seu modelo oficial não foram carregados.');
   }
   return JSON.stringify({
     code: emission.codigo,
@@ -19,6 +19,7 @@ export const getEadHistoryPdfKey = (emission: EmissionLog, preview: PreviewResou
     certificate: withCertificateEmissionSnapshot(preview.certificate, emission.dados_emissao),
     curriculum: emission.dados_emissao?.eadCurriculum ?? null,
     curriculumTable: emission.dados_emissao?.eadCurriculumTable ?? null,
+    livreCurriculum: emission.dados_emissao?.livreCurriculum ?? null,
     validationPublic: isPublicDocumentValidationEnabled(emission),
   });
 };
@@ -32,6 +33,6 @@ export const prepareEadHistoryPdf = async (
   const emissionKey = getEadHistoryPdfKey(emission, preview);
   if (cached?.emissionKey === emissionKey) return { blob: cached.blob, emissionKey };
   const container = await waitForCanonicalEmissionRender(getContainer, getEmissionRenderKey(emission));
-  // The EAD compositor waits for fonts, QR and original assets and keeps native A4 pages.
-  return { blob: await buildEadCertificatePdf(container), emissionKey };
+  const title = isEadCertificateEmission(emission) ? 'Certificado EAD' : 'Certificado de Curso Livre';
+  return { blob: await buildEadCertificatePdf(container, title), emissionKey };
 };

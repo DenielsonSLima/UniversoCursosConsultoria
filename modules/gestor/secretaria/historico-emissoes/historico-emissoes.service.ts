@@ -32,6 +32,7 @@ import {
   type PreviewCacheMode,
 } from './reissue-flow';
 import { assertCertificateAlignedWithEmission } from './certificate-emission-contract';
+import { selectLivreCertificateModel } from '../certificados/components/livre-certificate-curriculum';
 
 const certificateSelect = `
   *,
@@ -149,6 +150,10 @@ const loadTemplate = async (
     if (!emission.periodo_referencia) return fichaMatriculaDefaultTemplate;
     const model = await fichasMatriculaService.getById(emission.periodo_referencia);
     return model?.templateConfig || fichaMatriculaDefaultTemplate;
+  }
+
+  if (emission.documento === 'certificado_livre' && emission.dados_emissao?.livreCurriculum != null) {
+    return selectLivreCertificateModel(await diplomaService.getPersistedTemplates()) ?? null;
   }
 
   if (isCertificateDocument(emission.documento)) {
@@ -307,6 +312,9 @@ const loadPreviewBatch = async (
     ].includes(emission.documento);
     const templateKey = getTemplateCacheKey(emission, poloId);
     const isEad = emission.documento === 'certificado_ead';
+    const usesSnapshotLivre = emission.documento === 'certificado_livre'
+      && emission.dados_emissao?.livreCurriculum != null;
+    const usesFreshCertificateModel = isEad || usesSnapshotLivre;
     const [academicData, certificate, cachedTemplate] = await Promise.all([
       needsAcademic
         ? loadPreviewResource(
@@ -317,12 +325,12 @@ const loadPreviewBatch = async (
         : Promise.resolve(null),
       isCertificateDocument(emission.documento)
         ? loadPreviewResource(
-            isEad ? 'fresh' : cacheMode,
+            usesFreshCertificateModel ? 'fresh' : cacheMode,
             `certificate:${emission.codigo}`,
             () => fetchCertificateForEmission(emission),
           )
         : Promise.resolve(null),
-      isEad ? Promise.resolve(null) : templateKey
+      usesFreshCertificateModel ? Promise.resolve(null) : templateKey
         ? loadPreviewResource(
             cacheMode,
             templateKey,
@@ -334,7 +342,7 @@ const loadPreviewBatch = async (
     if (isCertificateDocument(emission.documento) && !certificate) {
       throw new Error('O certificado acadêmico finalizado não foi localizado para esta emissão.');
     }
-    const template = isEad
+    const template = usesFreshCertificateModel
       ? await loadTemplate(emission, poloId, academicConfigs, certificate)
       : cachedTemplate;
     const preview = {

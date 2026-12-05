@@ -34,6 +34,10 @@ import { prepareHistoryVectorPreview } from './history-vector-preview';
 import { useEmissionsListing } from './useEmissionsListing';
 
 const isContractDocument = (documento: string) => documento === 'contrato_aluno';
+const usesCertificatePdf = (emission: EmissionLog | null) => (
+  isEadCertificateEmission(emission)
+  || (emission?.documento === 'certificado_livre' && emission.dados_emissao?.livreCurriculum != null)
+);
 const getEmissionPreviewKey = (emission: EmissionLog) => (
   `${emission.documento}:${emission.codigo || emission.id}`
 );
@@ -131,7 +135,7 @@ const SecretariaHistoricoEmissoesPage: React.FC = () => {
         : await historicoEmissoesService.loadPreview(emission, context.poloId);
       if (previewLoadTokenRef.current !== loadToken) return;
       applyPreview(resources);
-      if (isEadCertificateEmission(emission)) {
+      if (usesCertificatePdf(emission)) {
         const pdf = await prepareEadHistoryPdf(emission, resources, () => printContentRef.current, null);
         if (previewLoadTokenRef.current !== loadToken) return;
         replaceVectorPreviewPdf(pdf.blob, pdf.emissionKey);
@@ -193,7 +197,7 @@ const SecretariaHistoricoEmissoesPage: React.FC = () => {
 
       setSelectedEmission(preparedEmission);
       applyPreview(resources);
-      if (isEadCertificateEmission(preparedEmission)) {
+      if (usesCertificatePdf(preparedEmission)) {
         const pdf = await prepareEadHistoryPdf(
           preparedEmission, resources, () => printContentRef.current, vectorPreviewPdfRef.current,
         );
@@ -249,7 +253,7 @@ const SecretariaHistoricoEmissoesPage: React.FC = () => {
       return { canonicalEmission: preparedEmission, container, pdfBlob };
     } catch (error) {
       if (
-        isEadCertificateEmission(emission)
+        usesCertificatePdf(emission)
         || isContractDocument(emission.documento)
         || isOfficialVectorDocument(emission.documento)
       ) {
@@ -277,7 +281,7 @@ const SecretariaHistoricoEmissoesPage: React.FC = () => {
   const handlePrint = async () => {
     const isVectorPdf = Boolean(
       selectedEmission && (
-        isEadCertificateEmission(selectedEmission)
+        usesCertificatePdf(selectedEmission)
         || isContractDocument(selectedEmission.documento)
         || isOfficialVectorDocument(selectedEmission.documento)
       )
@@ -316,7 +320,7 @@ const SecretariaHistoricoEmissoesPage: React.FC = () => {
   const handleDownload = async () => {
     const isVectorPdf = Boolean(
       selectedEmission && (
-        isEadCertificateEmission(selectedEmission)
+        usesCertificatePdf(selectedEmission)
         || isContractDocument(selectedEmission.documento)
         || isOfficialVectorDocument(selectedEmission.documento)
       )
@@ -361,7 +365,7 @@ const SecretariaHistoricoEmissoesPage: React.FC = () => {
           poloInfo={poloInfo}
           academicPreviewData={academicPreviewData}
           pdfUrl={(
-            isEadCertificateEmission(selectedEmission)
+            usesCertificatePdf(selectedEmission)
             || isContractDocument(selectedEmission.documento)
             || isOfficialVectorDocument(selectedEmission.documento)
           )
@@ -372,7 +376,7 @@ const SecretariaHistoricoEmissoesPage: React.FC = () => {
           isDownloading={isDownloading}
           isReissuing={isReissuing}
           fullscreenViewer
-          certificatePdfSource={isEadCertificateEmission(selectedEmission)}
+          certificatePdfSource={usesCertificatePdf(selectedEmission)}
           printContentRef={printContentRef}
           onIdentityUpdated={async (updated) => {
             setReloadVersion((version) => version + 1);

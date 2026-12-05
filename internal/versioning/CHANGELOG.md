@@ -1,3 +1,10 @@
+## [4.8.385] - 2026-12-05
+
+- Cursos Livres gratuitos aceitam matrícula administrativa de alunos existentes e cadastro simplificado por CPF, com prévia em lote.
+- A Secretaria pode registrar conclusão por evidência em turmas habilitadas. O verso do certificado mantém a grade registrada na emissão.
+
+Histórico 4.8.315–4.8.316 preservado em [arquivo de versões](./changelog/2026-11-12-versoes-4-8-315-a-316.md).
+
 ## [4.8.384] - 2026-12-05
 
 - Cadastros e Gestão atualizam a lista de cursos quando há alterações no banco e quando o Realtime reconecta.
@@ -485,16 +492,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - Retorno do cancelamento por XML assinado com prova fiscal validada.
 - Parceiros PJ com seleção explícita de polos e preservação das permissões.
 - Lista de notas emitidas reorganizada em três colunas compactas.
-
-## [4.8.316] - 2026-11-12
-
-### Corrigido
-- Modelos separados por origem e período selecionável nos serviços, com validações preservadas.
-- Emissão direta explícita com progresso e proteção contra reenvio incerto; serviços autorizados saem da lista pendente.
-- Lista de serviços sem atualização manual, com cache compartilhado e sincronização multiusuário; métricas sanitizadas da execução fiscal.
-
-## [4.8.315] - 2026-11-12
-
-- Usuários autorizados no mesmo polo acompanham e emitem a mesma preparação, preservando autoria, auditoria e envio único.
-- Serviços preparados sem envio mostram estado claro e podem ser removidos somente quando ainda não assinados ou enviados.
-- Falta de autorização recebe aviso específico, sem simular espera pelo retorno fiscal.

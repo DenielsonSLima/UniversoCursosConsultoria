@@ -3,6 +3,30 @@ import { resolveCanonicalPdfPhoto } from '../shared/canonical-document-vector-pd
 import { prepareEadCertificateFonts } from './ead-certificate-pdf-fonts';
 import { drawEadPdfTextNode } from './ead-certificate-pdf-text';
 
+const LIVRE_CURRICULUM_NEIGHBORS = [
+  'conteudoProgramaticoTitulo', 'versoQrcode', 'validadeNacional', 'cursosLivresLegal', 'validacaoSite',
+];
+
+const validateLivreCurriculumBounds = (
+  page: HTMLElement,
+  origin: ReturnType<HTMLElement['getBoundingClientRect']>,
+) => {
+  const table = page.querySelector<HTMLElement>('[data-livre-curriculum-table]');
+  if (!table) return;
+  const bounds = table.getBoundingClientRect();
+  if (bounds.left < origin.left || bounds.right > origin.right
+    || bounds.top < origin.top || bounds.bottom > origin.bottom) {
+    throw new Error('A tabela do conteúdo programático não cabe no verso do modelo de Cursos Livres.');
+  }
+  const overlaps = LIVRE_CURRICULUM_NEIGHBORS.some(id => {
+    const other = page.querySelector(`[data-livre-certificate-block="${id}"]`)?.getBoundingClientRect();
+    return other && other.width > 0 && other.height > 0
+      && bounds.left < other.right && bounds.right > other.left
+      && bounds.top < other.bottom && bounds.bottom > other.top;
+  });
+  if (overlaps) throw new Error('A tabela do conteúdo programático sobrepõe outro bloco do modelo de Cursos Livres.');
+};
+
 const PAGE_SELECTOR = '[data-certificate-pdf-page="true"]';
 const ASSET_TIMEOUT = 20_000;
 const number = (value: string) => Number.parseFloat(value) || 0;
@@ -177,7 +201,10 @@ function paintNode(context: PdfContext, node: Node, inheritedOpacity = 1) {
  * text/table borders remain vectors, original backgrounds remain independent assets.
  * Pages and academic values are consumed from the existing backend snapshot.
  */
-export async function buildEadCertificatePdf(root: HTMLElement): Promise<Blob> {
+export async function buildEadCertificatePdf(
+  root: HTMLElement,
+  title = 'Certificado EAD',
+): Promise<Blob> {
   await waitForCertificate(root);
   const pages = [...root.querySelectorAll<HTMLElement>(PAGE_SELECTOR)];
   const sources = new Set<string>();
@@ -192,13 +219,14 @@ export async function buildEadCertificatePdf(root: HTMLElement): Promise<Blob> {
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4',
     compress: true, putOnlyUsedFonts: true, precision: 5 });
   const fontAliases = await prepareEadCertificateFonts(pdf, root);
-  pdf.setProperties({ title: 'Certificado EAD', subject: 'Certificado acadêmico', author: 'Universo Cursos e Consultoria' });
+  pdf.setProperties({ title, subject: 'Certificado acadêmico', author: 'Universo Cursos e Consultoria' });
   pages.forEach((page, index) => {
     if (index) pdf.addPage('a4', 'landscape');
     const origin = page.getBoundingClientRect();
     if (origin.width <= 0 || Math.abs(origin.width / origin.height - 297 / 210) > 0.01) {
       throw new Error('O certificado não está na geometria A4 horizontal do modelo.');
     }
+    validateLivreCurriculumBounds(page, origin);
     paintNode({ pdf, GState: GState as unknown as PdfState, origin, factor: 297 / origin.width, images, fontAliases }, page);
   });
   // jsPDF exposes opacity but not PDF blend modes. Preserve the editor's
