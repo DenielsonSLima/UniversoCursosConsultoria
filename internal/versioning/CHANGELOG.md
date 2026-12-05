@@ -1,3 +1,7 @@
+## [4.8.386] - 2026-12-05
+
+- O validador de Curso Livre ativo exibe nome completo, CPF mascarado e período acadêmico em certificados com consulta detalhada autorizada.
+
 ## [4.8.385] - 2026-12-05
 
 - Cursos Livres gratuitos aceitam matrícula administrativa de alunos existentes e cadastro simplificado por CPF, com prévia em lote.

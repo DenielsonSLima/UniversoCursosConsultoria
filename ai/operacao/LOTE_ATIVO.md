@@ -1,9 +1,7 @@
 # Lote ativo
 
-## Lote 2026-12-05-matricula-administrativa-cursos-livres
+## Lote: 2026-12-05-validador-publico-curso-livre
 
-Objetivo: matrícula gratuita por cadastro existente ou simplificado, prévia em lote e conclusão administrativa por evidência.
-Status: implementado para a versão 4.8.385.
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-05-matricula-administrativa-cursos-livres.md`.
-Base remota: `45357309e71e80382ce50b7eff2bd9d1b9eb5b4f`.
-Aceite: capacidade e polo, CPF sem duplicidade, autorização auditada, ausência de cobrança e dados acadêmicos da emissão congelados.
+A versão 4.8.386 mostra nome completo, CPF mascarado e período dos certificados autorizados. O aceite cobre os 65 certificados da Velho Chico Run, preservação dos códigos e da emissão e teste no Safari. Base remota `8d5b5d04f2c7a147f2d52d6ddb78b12eb955b084`.
+
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-05-validador-publico-curso-livre.md`.
