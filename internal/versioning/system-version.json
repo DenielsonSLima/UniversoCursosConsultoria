@@ -1,8 +1,8 @@
 {
-  "version": "4.8.383",
+  "version": "4.8.384",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 392,
+  "revision": 393,
   "releasedAt": "2026-12-05",
-  "summary": "Permite concluir lotes de contratos com relatório de responsáveis legais pendentes"
+  "summary": "Corrige a atualização automática dos catálogos de cursos em Cadastros e Gestão"
 }

@@ -1,3 +1,9 @@
+## [4.8.384] - 2026-12-05
+
+- Cadastros e Gestão atualizam a lista de cursos quando há alterações no banco e quando o Realtime reconecta.
+
+Histórico 4.8.314 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-314.md).
+
 ## [4.8.383] - 2026-12-05
 
 - Emissão em lote continua para contratos aptos e entrega a lista de menores com responsável pendente.
@@ -492,8 +498,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - Usuários autorizados no mesmo polo acompanham e emitem a mesma preparação, preservando autoria, auditoria e envio único.
 - Serviços preparados sem envio mostram estado claro e podem ser removidos somente quando ainda não assinados ou enviados.
 - Falta de autorização recebe aviso específico, sem simular espera pelo retorno fiscal.
-
-## [4.8.314] - 2026-11-12
-
-- Contrato público fiscal validado reutilizado por até 60 segundos, com autorização e certificado revalidados em cada solicitação.
-- Acompanhamento da mesma DPS limitado por tempo real, preservando consultas em andamento e respostas tardias sem duplicar emissão.
