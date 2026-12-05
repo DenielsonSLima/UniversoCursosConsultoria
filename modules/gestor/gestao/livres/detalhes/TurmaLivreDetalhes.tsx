@@ -54,7 +54,11 @@ const TurmaLivreDetalhes: React.FC<TurmaLivreDetalhesProps> = ({ turma, onBack, 
     if (!tabs.some((tab) => tab.id === activeTab)) return null;
     switch (activeTab) {
       case 'resumo': return <TurmaResumo turma={turma} canViewFinanceiro={canViewFinanceiro} canViewAulas={canViewAulas} />;
-      case 'alunos': return <TurmaAlunos turma={turma} canManageFinanceiro={canViewFinanceiro} />;
+      case 'alunos': return (
+        <div key={gestorContextId + ':' + turma.id}>
+          <TurmaAlunos turma={turma} canManageFinanceiro={canViewFinanceiro} gestorContextId={gestorContextId} />
+        </div>
+      );
       case 'grade': return <TurmaGrade turma={turma} singleProfessor={true} colorTheme="amber" />;
       case 'diarios': return <TurmaDiarios turma={turma} gestorContextId={gestorContextId} />;
       case 'financeiro': return <TurmaFinanceiro turma={turma} />;

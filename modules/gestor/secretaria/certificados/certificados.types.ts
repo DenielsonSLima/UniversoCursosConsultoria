@@ -27,6 +27,14 @@ export interface EadCertificatePage {
   rows?: EadCertificateCurriculumRow[];
 }
 
+export interface LivreCertificateCurriculum {
+  version: 1;
+  courseId: string;
+  fingerprint: string;
+  totalHours: number;
+  rows: Array<{ encontro: number; titulo: string; cargaHoraria: number }>;
+}
+
 export interface CertificadoAcademico {
   id: string;
   matricula_id: string;
@@ -51,6 +59,7 @@ export interface CertificadoAcademico {
   metadados?: {
     eadCurriculum?: EadCertificateCurriculum;
     eadCurriculumTable?: EadCertificateCurriculumTable;
+    livreCurriculum?: LivreCertificateCurriculum;
     programContent?: string;
     [key: string]: unknown;
   } | null;

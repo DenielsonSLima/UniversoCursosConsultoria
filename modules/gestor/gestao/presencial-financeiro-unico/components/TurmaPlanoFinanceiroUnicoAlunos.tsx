@@ -42,6 +42,9 @@ import PlanoFinanceiroUnicoStateModal from './PlanoFinanceiroUnicoStateModal';
 interface TurmaPlanoFinanceiroUnicoAlunosProps {
   turma: Turma;
   canManageFinanceiro?: boolean;
+  enrollmentAction?: React.ReactNode;
+  beforeStudents?: React.ReactNode;
+  renderStudentAction?: (student: AcademicStudent) => React.ReactNode;
 }
 
 const ENROLLMENT_PHASES = new Set(['PLANEJADA', 'INSCRICOES_ABERTAS', 'EM_ANDAMENTO']);
@@ -49,7 +52,11 @@ const ENROLLMENT_PHASES = new Set(['PLANEJADA', 'INSCRICOES_ABERTAS', 'EM_ANDAME
 const TurmaPlanoFinanceiroUnicoAlunos: React.FC<TurmaPlanoFinanceiroUnicoAlunosProps> = ({
   turma,
   canManageFinanceiro = false,
+  enrollmentAction,
+  beforeStudents,
+  renderStudentAction,
 }) => {
+  const usesAdministrativeEnrollment = enrollmentAction !== undefined;
   const { toasts, removeToast, toast } = useToast();
   const queryClient = useQueryClient();
   const [showMatricularModal, setShowMatricularModal] = useState(false);
@@ -86,16 +93,16 @@ const TurmaPlanoFinanceiroUnicoAlunos: React.FC<TurmaPlanoFinanceiroUnicoAlunosP
   });
   const availableStudentsQuery = useAlunosDisponiveisPlanoFinanceiroUnico(
     turma.id,
-    showMatricularModal,
+    showMatricularModal && !usesAdministrativeEnrollment,
     searchTerm,
   );
   const planQuery = usePlanoFinanceiroUnicoWorkspace(
     turma.id,
-    Boolean(pendingEnrollment || selectedPendingCondition) && canManageFinanceiro,
+    Boolean(pendingEnrollment || selectedPendingCondition) && canManageFinanceiro && !usesAdministrativeEnrollment,
   );
   const pendingConditionsQuery = usePendenciasPlanoFinanceiroUnico(
     turma.id,
-    isLivre && canManageFinanceiro,
+    isLivre && canManageFinanceiro && !usesAdministrativeEnrollment,
   );
   const destinationClassesQuery = useTurmasDestinoPlanoFinanceiroUnico(
     turma.id,
@@ -355,13 +362,15 @@ const TurmaPlanoFinanceiroUnicoAlunos: React.FC<TurmaPlanoFinanceiroUnicoAlunosP
         <div>
           <h3 className="text-lg font-bold text-[#001a33]">Matrículas da turma</h3>
           <p className="mt-1 text-xs text-slate-500">{students.length} registros preservados, incluindo alunos inativos e transferidos.</p>
-          {!canManageFinanceiro ? <p className="mt-2 text-[11px] font-semibold text-amber-700">É necessária permissão financeira para definir a condição e gerar as cobranças do aluno.</p> : null}
-          <p className="mt-2 text-[11px] font-semibold text-slate-500">Para preservar as parcelas geradas, movimentação, transferência e remoção de matrícula não estão disponíveis nesta modalidade.</p>
+          {!usesAdministrativeEnrollment && !canManageFinanceiro ? <p className="mt-2 text-[11px] font-semibold text-amber-700">É necessária permissão financeira para definir a condição e gerar as cobranças do aluno.</p> : null}
+          {!usesAdministrativeEnrollment && <p className="mt-2 text-[11px] font-semibold text-slate-500">Para preservar as parcelas geradas, movimentação, transferência e remoção de matrícula não estão disponíveis nesta modalidade.</p>}
         </div>
-        <button type="button" onClick={openEnrollmentSearch} disabled={!canEnroll || !canManageFinanceiro} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-md transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"><UserPlus size={16} /> Matricular aluno</button>
+        {usesAdministrativeEnrollment ? enrollmentAction : <button type="button" onClick={openEnrollmentSearch} disabled={!canEnroll || !canManageFinanceiro} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-md transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"><UserPlus size={16} /> Matricular aluno</button>}
       </div>
 
-      {isLivre ? <PendenciasPlanoFinanceiroUnicoPanel
+      {beforeStudents}
+
+      {isLivre && !usesAdministrativeEnrollment ? <PendenciasPlanoFinanceiroUnicoPanel
         items={pendingConditionsQuery.data?.pendencias || []}
         loading={pendingConditionsQuery.isLoading}
         error={pendingConditionsQuery.isError}
@@ -378,11 +387,12 @@ const TurmaPlanoFinanceiroUnicoAlunos: React.FC<TurmaPlanoFinanceiroUnicoAlunosP
           onOpenTransfer={openTransfer}
           onRemoveEnrollment={(student) => setStudentToRemove(student)}
           latestMovements={latestMovements}
+          renderStudentAction={renderStudentAction}
           onOpenHistory={(student) => setHistoryStudent(student)}
         />
       </div>
 
-      {showMatricularModal ? <MatricularAlunoModal
+      {!usesAdministrativeEnrollment && showMatricularModal ? <MatricularAlunoModal
         searchTerm={searchTerm}
         loadingAvailable={availableStudentsQuery.isLoading || availableStudentsQuery.isSearchSettling}
         enrollPending={planEnrollmentMutation.isPending || planEnrollmentV2Mutation.isPending}
@@ -395,10 +405,10 @@ const TurmaPlanoFinanceiroUnicoAlunos: React.FC<TurmaPlanoFinanceiroUnicoAlunosP
         onClose={() => { setShowMatricularModal(false); setSearchTerm(''); }}
       /> : null}
 
-      {(pendingEnrollment || selectedPendingCondition) && planQuery.isLoading ? <PlanoFinanceiroUnicoStateModal mode="loading" onClose={closeEnrollment} /> : null}
-      {(pendingEnrollment || selectedPendingCondition) && planQuery.isError ? <PlanoFinanceiroUnicoStateModal mode="error" retrying={planQuery.isFetching} onClose={closeEnrollment} onRetry={() => { void planQuery.refetch(); }} /> : null}
-      {(pendingEnrollment || selectedPendingCondition) && planQuery.data && !planQuery.data.configurado ? <PlanoFinanceiroUnicoStateModal mode="missing" retrying={planQuery.isFetching} onClose={closeEnrollment} onRetry={() => { void planQuery.refetch(); }} /> : null}
-      {isLivre && (pendingEnrollment || selectedPendingCondition) && planQuery.data?.configurado && planQuery.data.regra ? <CondicaoPlanoFinanceiroUnicoModal
+      {!usesAdministrativeEnrollment && (pendingEnrollment || selectedPendingCondition) && planQuery.isLoading ? <PlanoFinanceiroUnicoStateModal mode="loading" onClose={closeEnrollment} /> : null}
+      {!usesAdministrativeEnrollment && (pendingEnrollment || selectedPendingCondition) && planQuery.isError ? <PlanoFinanceiroUnicoStateModal mode="error" retrying={planQuery.isFetching} onClose={closeEnrollment} onRetry={() => { void planQuery.refetch(); }} /> : null}
+      {!usesAdministrativeEnrollment && (pendingEnrollment || selectedPendingCondition) && planQuery.data && !planQuery.data.configurado ? <PlanoFinanceiroUnicoStateModal mode="missing" retrying={planQuery.isFetching} onClose={closeEnrollment} onRetry={() => { void planQuery.refetch(); }} /> : null}
+      {isLivre && !usesAdministrativeEnrollment && (pendingEnrollment || selectedPendingCondition) && planQuery.data?.configurado && planQuery.data.regra ? <CondicaoPlanoFinanceiroUnicoModal
         turmaId={turma.id}
         turmaNome={turma.nome}
         student={selectedPendingCondition?.aluno || pendingEnrollment!}

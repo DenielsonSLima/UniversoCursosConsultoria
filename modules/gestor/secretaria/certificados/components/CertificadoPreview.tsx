@@ -3,13 +3,18 @@ import { Award } from 'lucide-react';
 import { getBlocks, getTemplateBackgroundUrl } from '../../../cadastros/modelos-documentos/diploma/components/DiplomaPreview';
 import type { CertificadoAcademico, EadCertificateCurriculum, EadCertificateCurriculumTable, EadCertificatePage } from '../certificados.types';
 import EadCertificateBlock from './EadCertificateBlock';
+import CertificateProgrammaticTable from './CertificateProgrammaticTable';
+import {
+  getLivreCertificateCurriculum, INVALID_LIVRE_CERTIFICATE_CURRICULUM,
+  isLivreCurriculumTableBlock, MISSING_LIVRE_CERTIFICATE_CURRICULUM_BLOCK,
+} from './livre-certificate-curriculum';
 import { curriculumTextToHtml, getCertificateCurriculumText, getEadCertificateCurriculum, getEadCertificateCurriculumTable, MISSING_EAD_CURRICULUM, MISSING_EAD_CURRICULUM_TABLE } from './ead-certificate-curriculum';
 import { hasEadCurriculumTableBlock } from './ead-certificate-layout';
 import { assinaturasService, AssinaturasData } from '../../../configuracoes/assinaturas/assinaturas.service';
 import { DocumentValidationQrCodeImage } from '../../../../shared/document-validation/DocumentValidationQrCodeImage';
 import { getDocumentValidationUrl } from '../../../../shared/document-validation/document-validation.url';
 import { sanitizedHtml } from '../../../../../lib/htmlSanitizer';
-import { parseProgrammaticRows, replaceVars, replaceVarsPlain } from './certificado-preview.utils';
+import { replaceVars, replaceVarsPlain } from './certificado-preview.utils';
 import {
   getMissingRequiredSignatureSources,
   hasActiveCertificateQrBlock,
@@ -23,6 +28,7 @@ interface CertificadoPreviewProps {
   gradeCurricular?: string;
   curriculumSnapshot?: EadCertificateCurriculum | null;
   curriculumTableSnapshot?: EadCertificateCurriculumTable | null;
+  livreCurriculumSnapshot?: unknown;
   pdfMode?: boolean;
   showValidationQrCode?: boolean;
   validationCode?: string;
@@ -34,12 +40,17 @@ const CertificadoPreview: React.FC<CertificadoPreviewProps> = ({
   gradeCurricular,
   curriculumSnapshot,
   curriculumTableSnapshot,
+  livreCurriculumSnapshot,
   pdfMode = false,
   showValidationQrCode = true,
   validationCode,
 }) => {
   const isTecnico = certificado.modalidade === 'TECNICO';
   const isEad = certificado.modalidade === 'EAD';
+  const livreSnapshot = certificado.modalidade !== 'LIVRE' ? null
+    : livreCurriculumSnapshot === undefined ? certificado.metadados?.livreCurriculum
+      : livreCurriculumSnapshot;
+  const livreCurriculum = getLivreCertificateCurriculum(livreSnapshot, certificado.curso_id);
   const curriculum = getEadCertificateCurriculum(certificado, curriculumSnapshot);
   const curriculumText = getCertificateCurriculumText(certificado, gradeCurricular, curriculumSnapshot);
   const curriculumTable = getEadCertificateCurriculumTable(certificado, curriculumTableSnapshot);
@@ -66,7 +77,8 @@ const CertificadoPreview: React.FC<CertificadoPreviewProps> = ({
   const [signatureError, setSignatureError] = useState('');
   const templateVars = {
     grade_curricular: isEad ? curriculumTextToHtml(curriculumText) : curriculumText,
-    carga_horaria: String(curriculum ? curriculum.totalHours ?? '' : certificado.curso?.carga_horaria || ''),
+    carga_horaria: String(livreCurriculum?.totalHours
+      ?? (curriculum ? curriculum.totalHours ?? '' : certificado.curso?.carga_horaria || '')),
     diretoria_geral_nome: assinaturas.diretoriaGeralNome || '________________',
     diretoria_geral_cargo: assinaturas.diretoriaGeralCargo || 'Diretora Geral',
     secretaria_nome: assinaturas.secretariaNome || '________________',
@@ -235,63 +247,16 @@ const CertificadoPreview: React.FC<CertificadoPreviewProps> = ({
           </div>
         );
       }
-      case 'table': {
-        const tableText = replaceVarsPlain(block.content || '', certificado, blockVars);
-        const programmaticRows = parseProgrammaticRows(tableText);
-        const compactTable = programmaticRows.length > 6;
-        const denseTable = programmaticRows.length > 10;
-        const tableFontSize = Math.min(
-          Number(block.fontSize || 11),
-          denseTable ? 8 : compactTable ? 9 : 11
-        );
-        const tableCellClass = denseTable ? 'px-1.5 py-0.5' : compactTable ? 'px-1.5 py-1' : 'px-2 py-1.5';
-        const tableTextStyle: React.CSSProperties = {
-          color: block.color || modelo?.corTexto || '#1e293b',
-          fontFamily: block.fontFamily || 'monospace',
-          fontSize: tableFontSize,
-          textAlign: block.textAlign || 'left',
-        };
-
+      case 'table':
         return (
-          <div style={{ width: block.width || 560, padding: denseTable ? 8 : compactTable ? 10 : 16 }} className="rounded-xl border border-slate-200 bg-white/90">
-            {block.tableTitleVisible !== false && (
-              <h2 className="mb-3 border-b border-slate-800 pb-1.5 text-sm font-black uppercase tracking-tight text-slate-800">Histórico Escolar</h2>
-            )}
-            {programmaticRows.length > 0 ? (
-              <table className="w-full border-collapse overflow-hidden rounded-lg text-left" style={tableTextStyle}>
-                <thead>
-                  <tr className="bg-slate-100 text-slate-700">
-                    <th className={`border border-slate-200 font-black uppercase tracking-widest ${tableCellClass}`}>Componente</th>
-                    <th className={`w-20 border border-slate-200 font-black uppercase tracking-widest ${tableCellClass}`}>Carga</th>
-                    <th className={`w-24 border border-slate-200 font-black uppercase tracking-widest ${tableCellClass}`}>Nota / Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {programmaticRows.map((row, index) => (
-                    <tr key={`${row.nome}-${index}`} className={index % 2 === 0 ? 'bg-white/85' : 'bg-slate-50/85'}>
-                      <td className={`border border-slate-200 font-bold ${tableCellClass}`}>{row.nome}</td>
-                      <td className={`border border-slate-200 font-bold ${tableCellClass}`}>{row.carga}</td>
-                      <td className={`border border-slate-200 font-black ${tableCellClass}`}>
-                        {/aprovado/i.test(row.status) ? (
-                          <span className="inline-block rounded-full bg-[#001a33] px-2 py-0.5 text-[0.78em] font-black uppercase tracking-widest text-white">Aprovado</span>
-                        ) : (
-                          row.status.replace(/^Nota:\s*/i, 'Nota: ')
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <div
-                className="whitespace-pre-wrap leading-relaxed"
-                style={tableTextStyle}
-                dangerouslySetInnerHTML={sanitizedHtml(replaceVars(publicText(block.content || ''), certificado, blockVars))}
-              />
-            )}
-          </div>
+          <CertificateProgrammaticTable
+            block={block}
+            textColor={modelo?.corTexto}
+            tableText={replaceVarsPlain(block.content || '', certificado, blockVars)}
+            tableHtml={replaceVars(publicText(block.content || ''), certificado, blockVars)}
+            livreCurriculum={isLivreCurriculumTableBlock(block) ? livreCurriculum : null}
+          />
         );
-      }
       case 'registry':
         return (
           <div className="w-[300px] rounded-xl border border-slate-250 bg-white/95 p-4 shadow-sm">
@@ -381,7 +346,8 @@ const CertificadoPreview: React.FC<CertificadoPreviewProps> = ({
           }
 
           return (
-            <div key={block.id} className="absolute z-10" style={blockStyle}>
+            <div key={block.id} className="absolute z-10" style={blockStyle}
+              data-livre-certificate-block={livreCurriculum ? block.id : undefined}>
               {renderBlock(block, curriculumPage)}
             </div>
           );
@@ -389,6 +355,15 @@ const CertificadoPreview: React.FC<CertificadoPreviewProps> = ({
       </section>
     );
   };
+
+  const hasLivreCurriculumBlock = Boolean(livreCurriculum) && shouldRenderVisualTemplate && modelo?.hasVerso !== false
+    && getBlocks(modelo).filter(isLivreCurriculumTableBlock).length === 1;
+  const livreRenderError = livreSnapshot == null ? ''
+    : !livreCurriculum ? INVALID_LIVRE_CERTIFICATE_CURRICULUM
+      : !hasLivreCurriculumBlock ? MISSING_LIVRE_CERTIFICATE_CURRICULUM_BLOCK : '';
+  if (livreRenderError) {
+    return <div role="alert" data-render-ready="true" data-render-error={livreRenderError}>{livreRenderError}</div>;
+  }
 
   const renderReadinessProps = {
     'data-render-ready': signatureReadiness === 'loading' ? 'false' : 'true',

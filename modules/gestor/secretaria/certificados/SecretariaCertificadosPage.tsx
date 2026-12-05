@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { getSecretariaContext } from '../shared/secretaria-documentos.service';
 import CertificadoPreview from './components/CertificadoPreview';
+import { hasLivreCertificateCurriculum, selectLivreCertificateModel } from './components/livre-certificate-curriculum';
 import { getEadScheduledPeriod } from './components/certificado-preview.utils';
 import EadCertificatePreviewPortal from './components/EadCertificatePreviewPortal';
 import { EadCertificatePdfView, useEadCertificatePdf } from './useEadCertificatePdf';
@@ -58,7 +59,7 @@ const SecretariaCertificadosPage: React.FC = () => {
   const [selected, setSelected] = useState<CertificadoAcademico | null>(null);
   const [preview, setPreview] = useState<CertificadoAcademico | null>(null);
   const previewRequestRef = useRef(0);
-  const [eadPreviewTemplates, setEadPreviewTemplates] = useState<{
+  const [persistedPreviewTemplates, setPersistedPreviewTemplates] = useState<{
     status: 'loading' | 'ready' | 'error'; models: any[];
   }>({ status: 'loading', models: [] });
   const [form, setForm] = useState({
@@ -70,7 +71,7 @@ const SecretariaCertificadosPage: React.FC = () => {
   const certificadosQuery = useCertificadosQuery({ modalidade, status, turmaId, poloId });
   const turmasQuery = useCertificadoTurmasQuery(modalidade, poloId);
   const templatesQuery = useCertificadoTemplatesQuery();
-  const eadTemplatesQuery = usePersistedEadCertificateTemplates('secretaria-preview', false);
+  const persistedTemplatesQuery = usePersistedEadCertificateTemplates('secretaria-preview', false);
   const validationSnapshotQuery = useQuery({
     queryKey: ['certificate-validation-snapshot', preview?.codigo_validacao || 'nenhum'],
     queryFn: () => documentValidationService.getSnapshot(preview!.codigo_validacao!),
@@ -95,17 +96,17 @@ const SecretariaCertificadosPage: React.FC = () => {
   const openPreview = async (item: CertificadoAcademico) => {
     const request = ++previewRequestRef.current;
     setPreview(item);
-    if (item.modalidade !== 'EAD') return;
-    setEadPreviewTemplates({ status: 'loading', models: [] });
+    if (item.modalidade !== 'EAD' && !hasLivreCertificateCurriculum(item)) return;
+    setPersistedPreviewTemplates({ status: 'loading', models: [] });
     try {
-      const result = await eadTemplatesQuery.refetch();
+      const result = await persistedTemplatesQuery.refetch();
       if (request !== previewRequestRef.current) return;
       if (result.isError) throw result.error;
-      setEadPreviewTemplates({ status: 'ready', models: result.data || [] });
+      setPersistedPreviewTemplates({ status: 'ready', models: result.data || [] });
     } catch (error) {
       if (request !== previewRequestRef.current) return;
-      console.error('[SecretariaCertificadosPage] Modelo EAD indisponível:', error);
-      setEadPreviewTemplates({ status: 'error', models: [] });
+      console.error('[SecretariaCertificadosPage] Modelo persistido indisponível:', error);
+      setPersistedPreviewTemplates({ status: 'error', models: [] });
     }
   };
 
@@ -191,14 +192,18 @@ const SecretariaCertificadosPage: React.FC = () => {
 
   const previewModalidade = preview?.modalidade || modalidade;
   const isEadPreview = preview?.modalidade === 'EAD';
+  const isLivreVectorPreview = hasLivreCertificateCurriculum(preview);
+  const usesCertificatePdf = isEadPreview || isLivreVectorPreview;
   const modelo = isEadPreview
-    ? selectEadCertificateModel(eadPreviewTemplates.models, preview.curso)
-    : templates.find(item => item.tipoCurso === templateType[previewModalidade]);
-  const modelPending = isEadPreview && eadPreviewTemplates.status === 'loading';
-  const modelError = !isEadPreview ? '' : eadPreviewTemplates.status === 'error'
-    ? 'Não foi possível atualizar o modelo do certificado. Tente novamente.'
-    : !modelPending && !modelo
-      ? MISSING_EAD_CERTIFICATE_MODEL : '';
+    ? selectEadCertificateModel(persistedPreviewTemplates.models, preview.curso)
+    : isLivreVectorPreview
+      ? selectLivreCertificateModel(persistedPreviewTemplates.models)
+      : templates.find(item => item.tipoCurso === templateType[previewModalidade]);
+  const modelPending = usesCertificatePdf && persistedPreviewTemplates.status === 'loading';
+  const modelError = !usesCertificatePdf || modelPending ? ''
+    : persistedPreviewTemplates.status === 'error'
+      ? 'Não foi possível atualizar o modelo do certificado. Tente novamente.'
+      : modelo ? '' : isEadPreview ? MISSING_EAD_CERTIFICATE_MODEL : 'Modelo de Cursos Livres indisponível.';
   const previewHasValidationCode = Boolean(preview?.codigo_validacao?.trim());
   const validationSnapshotPending = previewHasValidationCode
     && validationSnapshotQuery.isPending;
@@ -208,7 +213,7 @@ const SecretariaCertificadosPage: React.FC = () => {
     || (!validationSnapshotQuery.isPending && !validationSnapshotQuery.data)
   );
 
-  const eadPdf = useEadCertificatePdf(preview, modelo, Boolean(isEadPreview
+  const certificatePdf = useEadCertificatePdf(preview, modelo, Boolean(usesCertificatePdf
     && !modelPending && !modelError && !validationSnapshotPending && !validationSnapshotUnavailable),
     validationSnapshotQuery.data?.validationPublic === true);
 
@@ -218,16 +223,16 @@ const SecretariaCertificadosPage: React.FC = () => {
           <div className="mx-auto max-w-6xl">
             <div data-ead-certificate-preview-actions className="mb-4 flex justify-end gap-2">
               <button
-                onClick={() => isEadPreview ? eadPdf.print() : void handlePrintCertificate()}
-                disabled={modelPending || Boolean(modelError) || validationSnapshotPending || validationSnapshotUnavailable || (isEadPreview && (!eadPdf.ready || eadPdf.printing))}
+                onClick={() => usesCertificatePdf ? certificatePdf.print() : void handlePrintCertificate()}
+                disabled={modelPending || Boolean(modelError) || validationSnapshotPending || validationSnapshotUnavailable || (usesCertificatePdf && (!certificatePdf.ready || certificatePdf.printing))}
                 className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-xs font-black uppercase text-white disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {modelPending || validationSnapshotPending || (isEadPreview && eadPdf.loading)
+                {modelPending || validationSnapshotPending || (usesCertificatePdf && certificatePdf.loading)
                   ? <Loader2 className="animate-spin" size={15} />
                   : <Printer size={15} />}
                 Imprimir
               </button>
-              {isEadPreview && <button type="button" onClick={eadPdf.download} disabled={!eadPdf.ready}
+              {usesCertificatePdf && <button type="button" onClick={certificatePdf.download} disabled={!certificatePdf.ready}
                 className="flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-xs font-black uppercase text-blue-700 disabled:opacity-40">
                 <Download size={15} /> Baixar PDF
               </button>}
@@ -262,7 +267,7 @@ const SecretariaCertificadosPage: React.FC = () => {
               </div>
             ) : (
               <div ref={certificatePrintRef}>
-                {isEadPreview ? <>{eadPdf.source}<EadCertificatePdfView {...eadPdf} /></> : <CertificadoPreview
+                {usesCertificatePdf ? <>{certificatePdf.source}<EadCertificatePdfView {...certificatePdf} /></> : <CertificadoPreview
                   certificado={preview}
                   modelo={modelo}
                   showValidationQrCode={validationSnapshotQuery.data?.validationPublic === true}

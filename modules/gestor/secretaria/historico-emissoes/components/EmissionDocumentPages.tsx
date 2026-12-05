@@ -171,6 +171,8 @@ const EmissionDocumentPages: React.FC<EmissionDocumentPagesProps> = ({
           certificado={withCertificateEmissionSnapshot(certificatePreview, emission.dados_emissao)}
           curriculumSnapshot={emission.dados_emissao?.eadCurriculum ?? null}
           curriculumTableSnapshot={emission.dados_emissao?.eadCurriculumTable ?? null}
+          livreCurriculumSnapshot={emission.documento === 'certificado_livre'
+            ? emission.dados_emissao?.livreCurriculum ?? null : null}
           modelo={templateConfig}
           pdfMode
           showValidationQrCode={validationPublic}
