@@ -8,8 +8,8 @@ export const usePrepararEmissaoContratoAluno = () => {
 
   return useMutation({
     mutationFn: (input: ContratoAlunoPreparationInput) => contratosAlunoService.prepararEmissao(input),
-    onSuccess: async (_result, input) => {
-      await queryClient.invalidateQueries({
+    onSuccess: (_result, input) => {
+      void queryClient.invalidateQueries({
         queryKey: contratosAlunoKeys.workspace(input.poloId),
         exact: true,
       });

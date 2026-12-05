@@ -2,6 +2,7 @@ import { modeOptions, modalityLabel, matchesSearch, groupTargetsByStudent } from
 import InstitutionalSelect from '../../../../shared/components/InstitutionalSelect';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Info,
   Loader2,
   Printer,
@@ -58,7 +59,10 @@ const ContratosAlunoEmissionWorkspace = ({
   const [customCandidateId, setCustomCandidateId] = useState('');
   const normalizedSearch = normalizeSecretariaSearch(searchTerm);
   const selectedSet = useMemo(() => new Set(selectedEnrollmentIds), [selectedEnrollmentIds]);
-  const selectedTarget = workspace.targets.find((target) => selectedSet.has(target.enrollmentId)) || null;
+  const selectedTargets = selectedEnrollmentIds
+    .map((id) => workspace.targets.find((target) => target.enrollmentId === id))
+    .filter((target): target is ContratoAlunoTarget => target?.elegivel === true);
+  const selectedTarget = selectedTargets[0] || null;
   const selectedStudentTargets = selectedTarget
     ? workspace.targets.filter((target) => target.alunoId === selectedTarget.alunoId && target.elegivel)
     : [];
@@ -91,17 +95,13 @@ const ContratosAlunoEmissionWorkspace = ({
   }, [normalizedSearch, workspace.targets]);
 
   const batchTurmas = workspace.turmas.filter((turma) => turma.modalidade === batchModality);
-  const selectedBatchTargets = workspace.targets.filter((target) => (
-    target.elegivel
-    && target.modalidade === batchModality
-    && (turmaId === 'todos' || target.turmaId === turmaId)
-  ));
-  const selectedCustomTargets = selectedEnrollmentIds
-    .map((id) => workspace.targets.find((target) => target.enrollmentId === id))
-    .filter((target): target is ContratoAlunoTarget => Boolean(target));
-  const selectedCount = selectedEnrollmentIds.length;
+  const selectedCount = selectedTargets.length;
   const exceedsBatchLimit = selectedCount > 100;
   const canPrepare = selectedCount > 0 && !exceedsBatchLimit && !isPreparing;
+  const isBatch = mode === 'LOTE' || (mode === 'PERSONALIZADO' && selectedCount > 1);
+  const guardianPendingCount = isBatch
+    ? selectedTargets.filter((target) => target.guardianPending).length
+    : 0;
 
   const selectStudent = (targets: ContratoAlunoTarget[]) => {
     const target = targets.find((item) => item.elegivel);
@@ -176,7 +176,7 @@ const ContratosAlunoEmissionWorkspace = ({
       : 'Visualizar seleção de Contratos';
 
   return (
-    <div className="animate-fadeIn">
+    <fieldset disabled={isPreparing} aria-busy={isPreparing} aria-label="Seleção de contratos" className="min-w-0 animate-fadeIn">
       <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 p-4">
           <div data-secretaria-modes className="grid gap-2 md:grid-cols-3">
@@ -296,7 +296,7 @@ const ContratosAlunoEmissionWorkspace = ({
 
               {turmaId && (
                 <div className="mt-4 w-full rounded-2xl border border-blue-100 bg-blue-50 p-4 font-bold text-blue-700">
-                  {selectedBatchTargets.length} {selectedBatchTargets.length === 1 ? 'aluno elegível' : 'alunos elegíveis'} no lote
+                  {selectedCount} {selectedCount === 1 ? 'matrícula selecionada' : 'matrículas selecionadas'} no lote
                 </div>
               )}
             </div>
@@ -309,7 +309,7 @@ const ContratosAlunoEmissionWorkspace = ({
                   <h4 className="text-lg font-black uppercase text-[#001a33]">Montar lista personalizada</h4>
                   <p className="mt-1 text-sm text-slate-500">Busque cada aluno, escolha a matrícula correta e adicione à lista.</p>
                 </div>
-                {selectedCustomTargets.length > 0 && (
+                {selectedCount > 0 && (
                   <button
                     type="button"
                     onClick={() => onReplaceSelection([])}
@@ -383,11 +383,11 @@ const ContratosAlunoEmissionWorkspace = ({
               <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200">
                 <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                   <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Alunos selecionados</span>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-black text-slate-600">{selectedCustomTargets.length}</span>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-black text-slate-600">{selectedCount}</span>
                 </div>
-                {selectedCustomTargets.length ? (
+                {selectedCount > 0 ? (
                   <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
-                    {selectedCustomTargets.map((target) => (
+                    {selectedTargets.map((target) => (
                       <div key={target.enrollmentId} className="flex items-center justify-between gap-4 p-4">
                         <div className="min-w-0">
                           <p className="truncate text-sm font-black text-[#001a33]">{target.alunoNome}</p>
@@ -430,6 +430,23 @@ const ContratosAlunoEmissionWorkspace = ({
             </p>
           )}
 
+          {guardianPendingCount > 0 && (
+            <div role="status" className="mt-5 flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <AlertTriangle size={18} className="shrink-0" aria-hidden="true" />
+              <div>
+                <p className="font-bold">
+                  {guardianPendingCount === 1
+                    ? 'Uma matrícula de aluno menor precisa de responsável legal.'
+                    : `${guardianPendingCount} matrículas de alunos menores precisam de responsável legal.`}
+                </p>
+                <p className="mt-1">
+                  {guardianPendingCount < selectedCount && 'Os demais contratos seguirão para emissão. '}
+                  As pendências ficarão no relatório para cadastrar ou completar os dados do responsável.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="mt-8 flex flex-col items-center">
             <button
               type="button"
@@ -443,7 +460,7 @@ const ContratosAlunoEmissionWorkspace = ({
           </div>
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 };
 

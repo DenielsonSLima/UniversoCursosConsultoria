@@ -30,6 +30,7 @@ export interface ContratoAlunoTarget {
   statusLabel: string | null;
   elegivel: boolean;
   mensagemElegibilidade: string | null;
+  guardianPending: boolean;
 }
 
 export interface ContratoAlunoTemplateInfo {
@@ -76,8 +77,17 @@ export interface ContratoAlunoPreparedDocument {
   renderPayload: CanonicalDocumentRenderPayload | null;
 }
 
+export interface ContratoAlunoGuardianPending {
+  matriculaId: string;
+  matriculaCodigo: string;
+  alunoNome: string;
+  turma: string;
+  curso: string;
+}
+
 export interface ContratoAlunoPreparationResult {
   documents: ContratoAlunoPreparedDocument[];
+  guardianPending: ContratoAlunoGuardianPending[];
   message: string | null;
   generatedAt: string | null;
 }

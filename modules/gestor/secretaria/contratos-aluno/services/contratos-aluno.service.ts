@@ -1,6 +1,8 @@
 import { supabase } from '../../../../../lib/supabase';
+import { formatMatricula } from '../../../../../lib/academicUtils';
 import { normalizeCanonicalDocumentRenderPayload } from '../../shared/canonical-document-render.utils';
 import type {
+  ContratoAlunoGuardianPending,
   ContratoAlunoPreparationInput,
   ContratoAlunoPreparationResult,
   ContratoAlunoTurma,
@@ -81,6 +83,7 @@ const normalizeTarget = (raw: unknown): ContratoAlunoTarget => {
       eligibility.mensagem,
       eligibility.message,
     ),
+    guardianPending: boolean(row.pendencia_responsavel) === true,
   };
 };
 
@@ -165,11 +168,26 @@ const normalizePreparedDocument = (raw: unknown, index: number) => {
   };
 };
 
+const normalizeGuardianPending = (raw: unknown): ContratoAlunoGuardianPending => {
+  const row = unwrap(raw);
+  const matriculaId = text(row.matricula_id);
+  return {
+    matriculaId,
+    matriculaCodigo: formatMatricula(matriculaId, text(row.data_matricula), text(row.polo_id)),
+    alunoNome: text(row.aluno_nome) || 'Aluno não informado',
+    turma: text(row.turma) || 'Turma não informada',
+    curso: text(row.curso) || 'Curso não informado',
+  };
+};
+
 const normalizePreparation = (raw: unknown): ContratoAlunoPreparationResult => {
   const payload = unwrap(raw);
   return {
     documents: list(payload, ['documents', 'documentos', 'items', 'emissions'])
       .map(normalizePreparedDocument),
+    guardianPending: list(payload, ['pendencias_responsavel'])
+      .map(normalizeGuardianPending)
+      .filter((pending) => Boolean(pending.matriculaId)),
     message: nullableText(payload.message, payload.mensagem),
     generatedAt: nullableText(payload.generated_at, payload.generatedAt),
   };

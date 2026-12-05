@@ -1,8 +1,8 @@
 {
-  "version": "4.8.382",
+  "version": "4.8.383",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 391,
-  "releasedAt": "2026-12-02",
-  "summary": "Remove o bloqueio indevido de BolePix por consulta de cartão desativado no EAD"
+  "revision": 392,
+  "releasedAt": "2026-12-05",
+  "summary": "Permite concluir lotes de contratos com relatório de responsáveis legais pendentes"
 }

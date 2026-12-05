@@ -1,3 +1,9 @@
+## [4.8.383] - 2026-12-05
+
+- Emissão em lote continua para contratos aptos e entrega a lista de menores com responsável pendente.
+
+Histórico 4.8.313 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-313.md).
+
 ## [4.8.382] - 2026-12-02
 
 - Pix e boleto de EAD não aguardam uma consulta indisponível de cartão desativado, sem dispensar a proteção de tentativas de cartão conhecidas.
@@ -491,10 +497,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 
 - Contrato público fiscal validado reutilizado por até 60 segundos, com autorização e certificado revalidados em cada solicitação.
 - Acompanhamento da mesma DPS limitado por tempo real, preservando consultas em andamento e respostas tardias sem duplicar emissão.
-
-## [4.8.313] - 2026-11-12
-
-- Início e Meus Cursos reconhecem acesso temporário EAD autorizado, sem exigir pagamento confirmado durante a vigência.
-- Expiração, matrícula cancelada, provas e certificados continuam sujeitos às regras canônicas, sem baixa financeira.
-
-Histórico 4.8.312 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-312.md).
