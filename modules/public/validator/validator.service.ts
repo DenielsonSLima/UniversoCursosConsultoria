@@ -7,7 +7,7 @@ const validateEmissionRegistry = async (
   code: string
 ): Promise<DocumentValidationResult | null> => {
   const { data: rpcRecord, error: rpcError } = await supabase.rpc(
-    'validar_documento_por_codigo',
+    'validar_documento_por_codigo_v2',
     { p_codigo: code }
   );
 

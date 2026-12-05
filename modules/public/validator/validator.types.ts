@@ -1,5 +1,6 @@
 import { ValidatableDocumentType } from '../../shared/document-validation/document-validation.types';
 import type { PublicValidationField } from './validator.fields';
+import type { LivrePublicValidation } from './certificado/livre-public-validation';
 
 export type ValidationStatus = 'valid' | 'expired' | 'revoked' | 'invalid';
 
@@ -47,6 +48,7 @@ export interface AcademicDocumentValidationResult extends BaseValidationResult {
   type: AcademicDocumentValidationType;
   documentTitle: string;
   registryMode: 'emission';
+  livreCertificate?: LivrePublicValidation;
 }
 
 /**

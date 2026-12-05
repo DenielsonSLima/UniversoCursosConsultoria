@@ -55,6 +55,10 @@ const AcademicDocumentValidationCard: React.FC<AcademicDocumentValidationCardPro
 }) => {
   const status = statusCopy[result.status];
   const StatusIcon = status.icon;
+  const livreCertificate = result.type === 'certificado_livre' && result.status === 'valid'
+    && 'livreCertificate' in result ? result.livreCertificate : undefined;
+  const livreCpf = livreCertificate?.maskedStudentCpf;
+  const academicPeriod = livreCertificate?.academicPeriod;
   const visible = (field: PublicValidationField) => (
     isValidationFieldVisible(result.visibleFields, field)
   );
@@ -65,7 +69,7 @@ const AcademicDocumentValidationCard: React.FC<AcademicDocumentValidationCardPro
     'studentBirthDate',
     'maskedMotherName',
     'maskedEnrollmentNumber',
-  ].some((field) => visible(field as PublicValidationField));
+  ].some((field) => visible(field as PublicValidationField)) || Boolean(livreCpf);
   const showAcademic = [
     'courseName',
     'className',
@@ -83,7 +87,7 @@ const AcademicDocumentValidationCard: React.FC<AcademicDocumentValidationCardPro
     'expiresAt',
     'referencePeriod',
     'issueCount',
-  ].some((field) => visible(field as PublicValidationField));
+  ].some((field) => visible(field as PublicValidationField)) || Boolean(academicPeriod);
 
   return (
     <div className="mt-10 animate-fadeIn">
@@ -126,7 +130,9 @@ const AcademicDocumentValidationCard: React.FC<AcademicDocumentValidationCardPro
             ) : null}
             {visible('studentName') && <p className="font-black text-[#001a33]">{result.studentName}</p>}
           </div>
-          {visible('studentCpf') && <p className="text-xs text-slate-500 mt-2">CPF: {result.maskedCpf}</p>}
+          {(livreCpf || visible('studentCpf')) && (
+            <p className="text-xs text-slate-500 mt-2">CPF: {livreCpf || result.maskedCpf}</p>
+          )}
           {visible('studentBirthDate') && <p className="text-xs text-slate-500">Nascimento: {result.maskedBirthDate}</p>}
           {visible('maskedMotherName') && <p className="text-xs text-slate-500">Mãe: {result.maskedMotherName}</p>}
           {visible('maskedEnrollmentNumber') && <p className="text-xs text-slate-500">Matrícula: {result.maskedEnrollmentNumber}</p>}
@@ -147,6 +153,12 @@ const AcademicDocumentValidationCard: React.FC<AcademicDocumentValidationCardPro
         {showEmission && <div className="bg-slate-50 border border-slate-100 rounded-2xl p-5">
           <CalendarDays size={16} className="text-slate-400 mb-3" />
           {visible('issuedAt') && <p className="text-xs text-slate-500">Emitido em: <strong className="text-[#001a33]">{result.issuedAt || 'Não informado'}</strong></p>}
+          {academicPeriod && (
+            <>
+              <p className="text-xs text-slate-500 mt-2">Início do curso: <strong className="text-[#001a33]">{academicPeriod.start}</strong></p>
+              <p className="text-xs text-slate-500 mt-2">Término do curso: <strong className="text-[#001a33]">{academicPeriod.end}</strong></p>
+            </>
+          )}
           {visible('lastIssuedAt') && <p className="text-xs text-slate-500 mt-2">Última emissão: <strong className="text-[#001a33]">{result.lastIssuedAt || result.issuedAt || 'Não informada'}</strong></p>}
           {visible('expiresAt') && <p className="text-xs text-slate-500 mt-2">Validade: <strong className="text-[#001a33]">{result.expiresAt || 'Sem vencimento cadastrado'}</strong></p>}
           {visible('referencePeriod') && result.referencePeriod && (

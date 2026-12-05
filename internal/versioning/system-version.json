@@ -1,8 +1,8 @@
 {
-  "version": "4.8.385",
+  "version": "4.8.386",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 394,
+  "revision": 395,
   "releasedAt": "2026-12-05",
-  "summary": "Matrícula administrativa gratuita e conclusão por evidência em Cursos Livres"
+  "summary": "Exibe identidade e período autorizados no validador de Curso Livre"
 }

@@ -8,6 +8,7 @@ import {
   type ValidationStatus,
 } from './validator.types';
 import { isPublicAcademicDocumentType } from './validator.rendering';
+import { isLivrePublicValidationField, readLivrePublicValidation, type LivrePublicValidation } from './certificado/livre-public-validation';
 import {
   REQUIRED_PUBLIC_VALIDATION_FIELDS,
   isPublicValidationFieldAllowedForDocument,
@@ -289,9 +290,11 @@ const mapElectronicSignatureRecord = (
 
 const resolveVisibilityProfile = (
   record: ValidationRecord,
+  usesLivreProfile: boolean,
 ): {
   visibleFields: PublicValidationField[];
   schemaVersion: number;
+  livreCertificate?: LivrePublicValidation;
 } | null => {
   const schema = readAliasedValue(record, [
     'schemaVersion',
@@ -326,7 +329,8 @@ const resolveVisibilityProfile = (
 
   const fieldValues = fields.value;
   if (
-    fieldValues.some((field) => !isPublicValidationField(field))
+    fieldValues.some((field) => !isPublicValidationField(field)
+      && !(usesLivreProfile && isLivrePublicValidationField(field)))
     || REQUIRED_PUBLIC_VALIDATION_FIELDS.some(
       (required) => !fieldValues.includes(required),
     )
@@ -334,9 +338,17 @@ const resolveVisibilityProfile = (
     return null;
   }
 
+  const livreCertificate = usesLivreProfile
+    ? readLivrePublicValidation(record, fieldValues, formatPublicValidationDate)
+    : undefined;
+  const visibleFields = normalizeVisibleFields(fieldValues);
   return {
-    visibleFields: normalizeVisibleFields(fieldValues),
+    visibleFields: livreCertificate
+      ? visibleFields.filter(field => field !== 'studentCpf'
+        && (field !== 'studentName' || Boolean(livreCertificate.studentName)))
+      : visibleFields,
     schemaVersion: schema.value,
+    livreCertificate,
   };
 };
 
@@ -376,8 +388,11 @@ export const mapCanonicalValidationRecord = (
   // Status e vencimento são decididos pela RPC. O browser apenas formata a
   // data recebida, sem reinterpretar a validade pelo próprio relógio.
   const status = mapCanonicalStatus(storedStatus);
-  const visibilityProfile = resolveVisibilityProfile(record);
+  const usesLivreProfile = type === 'certificado_livre' && status === 'valid'
+    && record.livreCertificateProfileVersion === 1;
+  const visibilityProfile = resolveVisibilityProfile(record, usesLivreProfile);
   if (!status || !visibilityProfile) return null;
+  const { livreCertificate } = visibilityProfile;
 
   // Defesa em profundidade: ainda que uma política remota seja configurada de
   // forma inadequada, estes documentos não entram em estado público
@@ -403,12 +418,14 @@ export const mapCanonicalValidationRecord = (
     type,
     status,
     code: recordCode,
-    studentName: maskName(asOptionalString(record.studentName)),
+    studentName: usesLivreProfile
+      ? livreCertificate?.studentName || 'Aluno não identificado'
+      : maskName(asOptionalString(record.studentName)),
     studentPhotoUrl: restrictSubjectIdentity
       ? null
       : asOptionalString(record.studentPhotoUrl),
-    maskedCpf: restrictSubjectIdentity
-      ? '***.***.***-**'
+    maskedCpf: usesLivreProfile || restrictSubjectIdentity
+      ? livreCertificate?.maskedStudentCpf || '***.***.***-**'
       : maskCpf(asOptionalString(record.studentCpf)),
     maskedBirthDate: restrictSubjectIdentity
       ? '**/**/****'
@@ -470,5 +487,6 @@ export const mapCanonicalValidationRecord = (
     type,
     documentTitle: DOCUMENT_VALIDATION_POLICIES[type].title,
     registryMode: 'emission',
+    ...(livreCertificate ? { livreCertificate } : {}),
   } satisfies AcademicDocumentValidationResult;
 };
