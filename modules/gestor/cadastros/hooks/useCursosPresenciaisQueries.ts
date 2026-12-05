@@ -20,9 +20,14 @@ export function useCursosPresenciaisQueries(config: CursosPresenciaisQueryConfig
     staleTime: config.staleTime ?? 15000,
   });
 
-  const invalidateCursos = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: config.queryKeys.all });
-  }, [config.queryKeys.all, queryClient]);
+  const invalidateCursos = useCallback(async () => {
+    const queryKey = config.queryKeys.list();
+    const state = queryClient.getQueryState(queryKey);
+    if (state?.fetchStatus === 'fetching' && state.data === undefined) {
+      await queryClient.cancelQueries({ queryKey, exact: true });
+    }
+    await queryClient.invalidateQueries({ queryKey: config.queryKeys.all });
+  }, [config.queryKeys, queryClient]);
 
   return {
     cursosQuery,
