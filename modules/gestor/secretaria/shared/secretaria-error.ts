@@ -8,6 +8,14 @@ type ErrorLike = {
 const textValue = (value: unknown) =>
   typeof value === 'string' ? value.trim() : '';
 
+export const isSecretariaAccessError = (error: unknown) => {
+  if (!error || typeof error !== 'object') return false;
+  const { status, code } = error as ErrorLike;
+  const statusCode = Number(status);
+  const errorCode = textValue(code);
+  return statusCode === 401 || statusCode === 403 || errorCode === '42501' || errorCode === 'PGRST301';
+};
+
 const isTechnicalDatabaseMessage = (message: string) => (
   /record ".+" is not assigned yet/i.test(message)
   || /column reference ".+" is ambiguous/i.test(message)
@@ -29,7 +37,6 @@ export const getSecretariaErrorMessage = (
     ? error.message.trim()
     : textValue(candidate.message) || textValue(error);
   const details = textValue(candidate.details);
-  const code = textValue(candidate.code);
   const status = Number(candidate.status);
   const combined = `${message} ${details}`.trim();
 
@@ -39,12 +46,7 @@ export const getSecretariaErrorMessage = (
     return 'Não foi possível comunicar com o servidor. Confira sua conexão e tente novamente.';
   }
 
-  if (
-    status === 401
-    || status === 403
-    || code === '42501'
-    || code === 'PGRST301'
-  ) {
+  if (isSecretariaAccessError(error)) {
     return 'Sua sessão não possui acesso a esta operação. Entre novamente ou confira suas permissões.';
   }
 

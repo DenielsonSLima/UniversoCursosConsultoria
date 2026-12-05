@@ -2,9 +2,10 @@ import React, { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import ToastNotification, { useToast } from '../../components/ToastNotification';
 import CanonicalDocumentPreviewModal from '../shared/CanonicalDocumentPreviewModal';
-import { getSecretariaErrorMessage } from '../shared/secretaria-error';
+import { getSecretariaErrorMessage, isSecretariaAccessError } from '../shared/secretaria-error';
 import { isContratoAlunoRenderPayloadReady } from './components/ContratoAlunoDocumentRenderer';
 import ContratosAlunoEmissionWorkspace from './components/ContratosAlunoEmissionWorkspace';
+import ContratosAlunoGuardianPendingResult from './components/ContratosAlunoGuardianPendingResult';
 import { useContratosAlunoWorkspace } from './hooks/useContratosAlunoWorkspace';
 import { usePrepararEmissaoContratoAluno } from './hooks/usePrepararEmissaoContratoAluno';
 import type {
@@ -29,8 +30,7 @@ const createIdempotencyKey = () => {
   return `00000000-0000-4000-8000-${Date.now().toString(16).padStart(12, '0').slice(-12)}`;
 };
 
-const SecretariaContratosAlunoPage: React.FC<SecretariaContratosAlunoPageProps> = ({ poloId }) => {
-  const activePoloId = getActivePoloId(poloId);
+const ContratosAlunoPoloPage = ({ activePoloId }: { activePoloId: string | null }) => {
   const workspaceQuery = useContratosAlunoWorkspace(activePoloId);
   const prepareMutation = usePrepararEmissaoContratoAluno();
   const { toasts, removeToast, toast } = useToast();
@@ -105,8 +105,13 @@ const SecretariaContratosAlunoPage: React.FC<SecretariaContratosAlunoPageProps> 
         idempotencyKey: requestRef.current.idempotencyKey,
       });
       setResult(prepared);
-      setPreviewIndex(prepared.documents.length ? 0 : null);
-      toast.success('Emissão preparada', prepared.message || 'O retorno canônico do contrato já está disponível.');
+      if (prepared.guardianPending.length) {
+        setPreviewIndex(null);
+        toast.info('Há matrículas com responsável pendente', 'Confira a lista de pendências da emissão.');
+      } else {
+        setPreviewIndex(prepared.documents.length ? 0 : null);
+        toast.success('Emissão preparada', prepared.message || 'O retorno canônico do contrato já está disponível.');
+      }
     } catch (error) {
       toast.error('Não foi possível preparar o contrato', getSecretariaErrorMessage(error));
     }
@@ -131,7 +136,7 @@ const SecretariaContratosAlunoPage: React.FC<SecretariaContratosAlunoPageProps> 
     );
   }
 
-  if (workspaceQuery.isError || !workspace) {
+  if (!workspace || isSecretariaAccessError(workspaceQuery.error)) {
     return (
       <section className="flex min-h-[360px] flex-col items-center justify-center rounded-[2rem] border border-rose-100 bg-white p-8 text-center shadow-sm">
         <AlertTriangle className="text-rose-500" size={42} />
@@ -164,6 +169,14 @@ const SecretariaContratosAlunoPage: React.FC<SecretariaContratosAlunoPageProps> 
         onPrepare={() => { void prepare(); }}
         isPreparing={prepareMutation.isPending}
       />
+      {result && result.guardianPending.length > 0 && (
+        <ContratosAlunoGuardianPendingResult
+          pending={result.guardianPending}
+          issuedCount={result.documents.length}
+          onPreview={() => setPreviewIndex(0)}
+          onDownloadError={(error) => toast.error('Não foi possível baixar a lista', getSecretariaErrorMessage(error))}
+        />
+      )}
       {result && previewIndex !== null && (
         <CanonicalDocumentPreviewModal
           items={result.documents}
@@ -182,6 +195,11 @@ const SecretariaContratosAlunoPage: React.FC<SecretariaContratosAlunoPageProps> 
       <ToastNotification toasts={toasts} onRemove={removeToast} />
     </>
   );
+};
+
+const SecretariaContratosAlunoPage = ({ poloId }: SecretariaContratosAlunoPageProps) => {
+  const activePoloId = getActivePoloId(poloId);
+  return React.createElement(ContratosAlunoPoloPage, { key: activePoloId, activePoloId });
 };
 
 export default SecretariaContratosAlunoPage;
