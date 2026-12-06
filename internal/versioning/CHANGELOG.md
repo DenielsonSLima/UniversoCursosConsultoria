@@ -1,3 +1,9 @@
+## [4.8.388] - 2026-12-06
+
+- A Gestão apresenta eventos de extensão encerrados em Cursos Livres com resumo, participantes e programação registrada no certificado.
+
+Histórico 4.8.318 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-318.md).
+
 ## [4.8.387] - 2026-12-05
 
 - O validador de Curso Livre autorizado mostra a carga horária registrada na emissão do certificado.
@@ -489,9 +495,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - Retorno de emissão e cancelamento acompanhado automaticamente, com atualização das listas e dos detalhes quando houver confirmação.
 - Lote aprovado continua nas próximas notas após a confirmação da anterior, preservando pausa explícita, validade e envio único.
 - Continuidade da fila e leituras de acompanhamento separadas do limite de envio fiscal; consulta manual deixa de ser etapa do fluxo.
-
-## [4.8.318] - 2026-11-12
-
-### Corrigido
-- Acompanhamento central de NFS-e já submetidas, com fila durável e consultas protegidas sem depender da sessão.
-- Persistência de confirmação validada, proteção contra concorrência e retomada após corrigir certificado/configuração, sem reenvio fiscal.

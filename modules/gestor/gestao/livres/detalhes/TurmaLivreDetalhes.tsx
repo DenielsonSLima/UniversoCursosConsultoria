@@ -10,6 +10,7 @@ import TurmaGrade from './components/TurmaGrade';
 import TurmaDiarios from './components/diarios/TurmaDiarios';
 import TurmaFinanceiro from './components/TurmaFinanceiro';
 import TurmaConfiguracoes from './components/TurmaConfiguracoes';
+import TurmaLivreEvento from './evento/TurmaLivreEvento';
 import { useTurmaLivreRealtime } from './hooks/useTurmaLivreRealtime';
 import {
   canAccessGestaoTurmaTab,
@@ -25,6 +26,7 @@ interface TurmaLivreDetalhesProps {
 
 const TurmaLivreDetalhes: React.FC<TurmaLivreDetalhesProps> = ({ turma, onBack, permissions, gestorContextId }) => {
   const [activeTab, setActiveTab] = useState('resumo');
+  const isEvento = turma.eventoExtensao === true;
   const canViewFinanceiro = canAccessGestaoTurmaTab(permissions, 'financeiro');
   const canViewAulas = canAccessGestaoTurmaTab(permissions, 'grade')
     || canAccessGestaoTurmaTab(permissions, 'diarios');
@@ -37,22 +39,27 @@ const TurmaLivreDetalhes: React.FC<TurmaLivreDetalhesProps> = ({ turma, onBack, 
 
   const tabs = [
     { id: 'resumo', label: 'Resumo', icon: <PieChart size={18} /> },
-    { id: 'alunos', label: 'Alunos', icon: <Users size={18} /> },
-    { id: 'grade', label: 'Grade & Profs', icon: <BookOpen size={18} /> },
-    { id: 'diarios', label: 'Diários', icon: <Book size={18} /> },
-    { id: 'financeiro', label: 'Financeiro', icon: <DollarSign size={18} /> },
-    { id: 'configuracoes', label: 'Configurações', icon: <Settings size={18} /> },
+    { id: 'alunos', label: isEvento ? 'Participantes' : 'Alunos', icon: <Users size={18} /> },
+    { id: 'grade', label: isEvento ? 'Programação' : 'Grade & Profs', icon: <BookOpen size={18} /> },
+    ...(isEvento ? [] : [
+      { id: 'diarios', label: 'Diários', icon: <Book size={18} /> },
+      { id: 'financeiro', label: 'Financeiro', icon: <DollarSign size={18} /> },
+      { id: 'configuracoes', label: 'Configurações', icon: <Settings size={18} /> },
+    ]),
   ].filter((tab) => canAccessGestaoTurmaTab(permissions, tab.id));
 
+  const visibleTab = tabs.some((tab) => tab.id === activeTab) ? activeTab : tabs[0]?.id || '';
+
   useEffect(() => {
-    if (!tabs.some((tab) => tab.id === activeTab)) {
-      setActiveTab(tabs[0]?.id || '');
-    }
-  }, [activeTab, permissions]);
+    if (activeTab !== visibleTab) setActiveTab(visibleTab);
+  }, [activeTab, visibleTab]);
 
   const renderContent = () => {
-    if (!tabs.some((tab) => tab.id === activeTab)) return null;
-    switch (activeTab) {
+    if (isEvento && (visibleTab === 'resumo' || visibleTab === 'alunos' || visibleTab === 'grade')) {
+      return <TurmaLivreEvento turma={turma} section={visibleTab} />;
+    }
+
+    switch (visibleTab) {
       case 'resumo': return <TurmaResumo turma={turma} canViewFinanceiro={canViewFinanceiro} canViewAulas={canViewAulas} />;
       case 'alunos': return (
         <div key={gestorContextId + ':' + turma.id}>
@@ -74,7 +81,7 @@ const TurmaLivreDetalhes: React.FC<TurmaLivreDetalhesProps> = ({ turma, onBack, 
         status={turma.status.replace('_', ' ')}
         active={turma.status === 'EM_ANDAMENTO'}
         title={turma.nome}
-        description={<>{turma.cursoNome} • {turma.poloNome} • {turma.turno}</>}
+        description={<>{turma.cursoNome} • {turma.poloNome} • {isEvento ? 'Evento de extensão' : turma.turno}</>}
         onBack={onBack}
       >
         <nav aria-label="Seções da turma" className="gestao-turma-tabs">
@@ -82,10 +89,10 @@ const TurmaLivreDetalhes: React.FC<TurmaLivreDetalhesProps> = ({ turma, onBack, 
             <button
               key={tab.id}
               type="button"
-              aria-current={activeTab === tab.id ? 'page' : undefined}
+              aria-current={visibleTab === tab.id ? 'page' : undefined}
               onClick={() => setActiveTab(tab.id)}
               className={`gestao-turma-tab ${
-                activeTab === tab.id 
+                visibleTab === tab.id 
                   ? 'is-active' 
                   : ''
               }`}

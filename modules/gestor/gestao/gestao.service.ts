@@ -35,6 +35,9 @@ export const gestaoService = {
     const sortBy = filters.sortBy || 'NOME_ASC';
     const searchTerm = filters.search?.trim().replace(/[,%()]/g, ' ') || '';
     const hasSearch = Boolean(searchTerm);
+    const selection = filters.modalidade === 'LIVRE'
+      ? `${TURMA_PAGE_SELECT}, evento_extensao`
+      : TURMA_PAGE_SELECT;
 
     const applyFilters = (baseQuery: any) => {
       let scopedQuery = baseQuery.eq('cursos.modalidade', filters.modalidade);
@@ -71,7 +74,7 @@ export const gestaoService = {
 
       const { data: pageData, error: pageError } = await supabase
         .from('turmas')
-        .select(TURMA_PAGE_SELECT)
+        .select(selection)
         .in('id', rankedIds);
       if (pageError) throw pageError;
 
@@ -88,7 +91,7 @@ export const gestaoService = {
     }
 
     let query = applyFilters(
-      supabase.from('turmas').select(TURMA_PAGE_SELECT, { count: 'exact' }),
+      supabase.from('turmas').select(selection, { count: 'exact' }),
     );
 
     if (sortBy === 'NOME_ASC') {
@@ -110,6 +113,17 @@ export const gestaoService = {
       data: enriched,
       total: count || 0,
     };
+  },
+
+  async getTurmaLivre(turmaId: string): Promise<Turma> {
+    const { data, error } = await supabase
+      .from('turmas')
+      .select(`${TURMA_PAGE_SELECT}, evento_extensao`)
+      .eq('id', turmaId)
+      .eq('cursos.modalidade', 'LIVRE')
+      .single();
+    if (error) throw error;
+    return mapTurma(data);
   },
 
   async getTurmasByModalidade(modalidade: string, poloId?: string): Promise<Turma[]> {

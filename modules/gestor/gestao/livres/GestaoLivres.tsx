@@ -1,7 +1,7 @@
 
 import '../components/gestao-catalog-workspace.css';
 import React, { useState, useEffect, useRef } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Zap, Archive, Activity } from 'lucide-react';
 import TurmaCard from '../components/TurmaCard';
 import TurmaLivreForm from '../components/forms/TurmaLivreForm';
@@ -16,6 +16,7 @@ import { useGestaoCursos } from '../hooks/useGestaoCursos';
 import { gestaoQueryKeys } from '../gestao.query-keys';
 import type { GestorPermissions } from '../../access-control';
 import GestaoDataError from '../components/GestaoDataError';
+import { academicLifecycleKeys } from '../tecnicos/detalhes/academic-lifecycle.keys';
 
 interface GestaoLivresProps {
   onToggleDetails?: React.Dispatch<boolean>;
@@ -36,6 +37,16 @@ const GestaoLivres: React.FC<GestaoLivresProps> = ({ onToggleDetails, poloId, cr
   const list = useGestaoLivresTurmas(poloId);
   const cursosQuery = useGestaoCursos('LIVRE');
   const cursosDisponiveis = cursosQuery.data || [];
+  const selectedTurmaId = selectedTurma?.id ?? '';
+  const details = useQuery({
+    queryKey: [...academicLifecycleKeys.turma(selectedTurmaId), 'detalhes-livre', gestorContextId],
+    queryFn: () => gestaoService.getTurmaLivre(selectedTurmaId),
+    enabled: Boolean(selectedTurmaId),
+    initialData: selectedTurma ?? undefined,
+    initialDataUpdatedAt: 0,
+    staleTime: 30_000,
+    retry: 1,
+  });
 
   useEffect(() => {
     setSelectedTurma(null);
@@ -82,7 +93,7 @@ const GestaoLivres: React.FC<GestaoLivresProps> = ({ onToggleDetails, poloId, cr
   if (selectedTurma) {
     return (
       <TurmaLivreDetalhes 
-        turma={selectedTurma} 
+        turma={details.data ?? selectedTurma} 
         onBack={handleCloseDetails} 
         permissions={permissions}
         gestorContextId={gestorContextId}

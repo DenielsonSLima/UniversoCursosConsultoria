@@ -178,3 +178,27 @@ test('contagens acadêmicas vazias ou coercíveis não viram zero', async () => 
     );
   }
 });
+
+test('cartão de evento contabiliza conclusões e mantém os indicadores regulares separados', () => {
+  const raw = {
+    cursos: { modalidade: 'LIVRE' },
+    status: 'FINALIZADA',
+    matriculas: [{ status: 'CONCLUIDO' }, { status: 'concluído' }, { status: 'CANCELADO' }],
+  };
+  const event = mapTurma({ ...raw, evento_extensao: true });
+  assert.equal(event.eventoExtensao, true);
+  assert.equal(event.participantesConcluidosEvento, 2);
+  assert.equal(event.alunosMatriculados, 0);
+
+  for (const row of [
+    raw,
+    { ...raw, status: 'EM_ANDAMENTO', evento_extensao: true },
+    { ...raw, cursos: { modalidade: 'TECNICO' }, evento_extensao: true },
+  ]) {
+    const regular = mapTurma(row);
+    assert.equal(regular.eventoExtensao, undefined);
+    assert.equal(regular.participantesConcluidosEvento, undefined);
+  }
+  assert.match(card, /Período de realização/);
+  assert.match(card, /participantes com conclusão registrada/);
+});

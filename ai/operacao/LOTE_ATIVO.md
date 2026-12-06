@@ -1,7 +1,7 @@
 # Lote ativo
 
-## Lote: 2026-12-05-validador-curso-livre-carga-horaria
+## Lote: 2026-12-06-velho-chico-run-evento-extensao
 
-A versão 4.8.387 exibe a carga horária congelada no certificado de Curso Livre autorizado. O aceite cobre 40 h nos 65 certificados da Velho Chico Run, preservação de códigos e teste no Safari. Base remota `18186af3b47d4f08e3877601e644e2f386ab6810`.
+A versão 4.8.388 apresenta eventos gratuitos de extensão encerrados com resumo, participantes e programação. O aceite da Velho Chico Run exige 65 certificados preservados, 40 h, período de 23 a 29/11/2026 e verificação no Safari. Base remota `8340027c0cbd7142e0c285bdd2403b2d37b08167`.
 
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-05-validador-curso-livre-carga-horaria.md`.
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-06-velho-chico-run-evento-extensao.md`.

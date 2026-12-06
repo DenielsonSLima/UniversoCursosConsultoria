@@ -45,6 +45,8 @@ export interface Turma {
   mediaMinima?: number;
   turno: Turno;
   status: StatusTurma;
+  eventoExtensao?: boolean;
+  participantesConcluidosEvento?: number;
   alunosMatriculados: number;
   alunosAtivos?: number;
   alunosPendentes?: number;
