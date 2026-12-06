@@ -1,3 +1,9 @@
+## [4.8.387] - 2026-12-05
+
+- O validador de Curso Livre autorizado mostra a carga horária registrada na emissão do certificado.
+
+Histórico 4.8.317 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-317.md).
+
 ## [4.8.386] - 2026-12-05
 
 - O validador de Curso Livre ativo exibe nome completo, CPF mascarado e período acadêmico em certificados com consulta detalhada autorizada.
@@ -489,10 +495,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 ### Corrigido
 - Acompanhamento central de NFS-e já submetidas, com fila durável e consultas protegidas sem depender da sessão.
 - Persistência de confirmação validada, proteção contra concorrência e retomada após corrigir certificado/configuração, sem reenvio fiscal.
-
-## [4.8.317] - 2026-11-12
-
-### Corrigido
-- Retorno do cancelamento por XML assinado com prova fiscal validada.
-- Parceiros PJ com seleção explícita de polos e preservação das permissões.
-- Lista de notas emitidas reorganizada em três colunas compactas.

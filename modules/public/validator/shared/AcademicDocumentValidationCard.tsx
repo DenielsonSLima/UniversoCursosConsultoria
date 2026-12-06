@@ -59,6 +59,7 @@ const AcademicDocumentValidationCard: React.FC<AcademicDocumentValidationCardPro
     && 'livreCertificate' in result ? result.livreCertificate : undefined;
   const livreCpf = livreCertificate?.maskedStudentCpf;
   const academicPeriod = livreCertificate?.academicPeriod;
+  const academicWorkloadHours = livreCertificate?.academicWorkloadHours;
   const visible = (field: PublicValidationField) => (
     isValidationFieldVisible(result.visibleFields, field)
   );
@@ -75,7 +76,7 @@ const AcademicDocumentValidationCard: React.FC<AcademicDocumentValidationCardPro
     'className',
     'enrollmentStatus',
     'enrollmentDate',
-  ].some((field) => visible(field as PublicValidationField));
+  ].some((field) => visible(field as PublicValidationField)) || academicWorkloadHours != null;
   const showInstitution = [
     'institutionName',
     'institutionCnpj',
@@ -140,6 +141,11 @@ const AcademicDocumentValidationCard: React.FC<AcademicDocumentValidationCardPro
         {showAcademic && <div className="bg-slate-50 border border-slate-100 rounded-2xl p-5">
           <GraduationCap size={16} className="text-slate-400 mb-3" />
           {visible('courseName') && <p className="font-black text-[#001a33]">{result.courseName}</p>}
+          {academicWorkloadHours != null && (
+            <p className="text-xs text-slate-500 mt-2">
+              Carga horária: <strong className="text-[#001a33]">{academicWorkloadHours.toLocaleString('pt-BR')} h</strong>
+            </p>
+          )}
           {visible('className') && <p className="text-xs text-slate-500 mt-2">{result.className}</p>}
           {visible('enrollmentStatus') && <p className="text-xs text-slate-500 mt-1">Situação: {result.enrollmentStatus}</p>}
           {visible('enrollmentDate') && <p className="text-xs text-slate-500 mt-1">Matrícula em: {result.enrollmentDate || 'Não informada'}</p>}

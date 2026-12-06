@@ -2,17 +2,20 @@ const LIVRE_PUBLIC_FIELDS = [
   'maskedStudentCpf',
   'academicPeriodStart',
   'academicPeriodEnd',
+  'academicWorkloadHours',
 ] as const;
 
 const livrePublicFields = new Set<unknown>(LIVRE_PUBLIC_FIELDS);
 const MASKED_CPF = /^\*{3}\.\*{3}\.\*{3}-[0-9]{2}$/u;
 const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const NAME_TEXT = /^[\p{L}][\p{L}\p{M} .'’\p{Pd}]*$/u;
+const MAX_INTEGER_HOURS = 2_147_483_647;
 
 export interface LivrePublicValidation {
   studentName: string | null;
   maskedStudentCpf: string | null;
   academicPeriod: { start: string; end: string } | null;
+  academicWorkloadHours: number | null;
 }
 
 export const isLivrePublicValidationField = (field: unknown): boolean =>
@@ -49,4 +52,9 @@ export const readLivrePublicValidation = (
   academicPeriod: fields.includes('academicPeriodStart') && fields.includes('academicPeriodEnd')
     ? readAcademicPeriod(record.academicPeriodStart, record.academicPeriodEnd, formatCivilDate)
     : null,
+  academicWorkloadHours: fields.includes('academicWorkloadHours')
+    && typeof record.academicWorkloadHours === 'number'
+    && Number.isInteger(record.academicWorkloadHours)
+    && record.academicWorkloadHours > 0 && record.academicWorkloadHours <= MAX_INTEGER_HOURS
+    ? record.academicWorkloadHours : null,
 });

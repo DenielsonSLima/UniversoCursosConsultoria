@@ -15,12 +15,13 @@ const canonical = {
   livreCertificateProfileVersion: 1,
   visibleFields: [
     'institutionName', 'issuedAt', 'studentName', 'maskedStudentCpf',
-    'academicPeriodStart', 'academicPeriodEnd',
+    'academicPeriodStart', 'academicPeriodEnd', 'academicWorkloadHours',
   ],
   studentName: 'Pessoa Fictícia d’Ávila-Teste',
   maskedStudentCpf: '***.***.***-00',
   academicPeriodStart: '2026-11-23',
   academicPeriodEnd: '2026-11-29',
+  academicWorkloadHours: 40,
   issuedAt: '2026-12-05T02:00:00Z',
 };
 
@@ -41,6 +42,7 @@ Deno.test('Livre ativo exibe nome integral autorizado, CPF mínimo e datas civis
   assert.deepEqual(projection(result)?.academicPeriod, { start: '23/11/2026', end: '29/11/2026' });
   assert.equal(result.issuedAt, '04/12/2026');
   assert.equal(result.schemaVersion, 1);
+  assert.equal(projection(result)?.academicWorkloadHours, 40);
 });
 
 Deno.test('projeção Livre exige cada campo no perfil público e nunca usa CPF legado como fallback', () => {
@@ -53,7 +55,18 @@ Deno.test('projeção Livre exige cada campo no perfil público e nunca usa CPF 
   assert.equal(result.maskedCpf, '***.***.***-**');
   assert.deepEqual(projection(result), {
     studentName: null, maskedStudentCpf: null, academicPeriod: null,
+    academicWorkloadHours: null,
   });
+});
+
+Deno.test('carga horária exige inteiro positivo e permanece opcional no perfil Livre', () => {
+  assert.equal(projection(map({ academicWorkloadHours: 2_147_483_647 }))?.academicWorkloadHours, 2_147_483_647);
+  for (const academicWorkloadHours of [undefined, null, '40', 0, -1, 3.5, NaN, Infinity, 2_147_483_648]) {
+    const result = map({ academicWorkloadHours });
+    assert.equal(projection(result)?.academicWorkloadHours, null);
+    assert.equal(result.studentName, canonical.studentName);
+    assert.equal(result.maskedCpf, canonical.maskedStudentCpf);
+  }
 });
 
 Deno.test('projeção Livre suprime PII inesperada, datas inválidas, invertidas ou sem par', () => {
@@ -97,7 +110,7 @@ Deno.test('marcador diferente, Livre legado e outros estados mantêm o tratament
   assert.equal(mapCanonicalValidationRecord({ ...canonical, status: 'REVOKED' }, code), null);
 });
 
-Deno.test('cartão apresenta as três datas e serviço consulta uma só vez o novo endpoint público', async () => {
+Deno.test('cartão apresenta carga horária, as três datas e consulta o endpoint público uma vez', async () => {
   const [card, service] = await Promise.all([
     Deno.readTextFile(new URL('../shared/AcademicDocumentValidationCard.tsx', import.meta.url)),
     Deno.readTextFile(new URL('../validator.service.ts', import.meta.url)),
@@ -105,7 +118,8 @@ Deno.test('cartão apresenta as três datas e serviço consulta uma só vez o no
   assert.match(card, /Emitido em:[^\n]+result\.issuedAt/);
   assert.match(card, /Início do curso:[^\n]+academicPeriod\.start/);
   assert.match(card, /Término do curso:[^\n]+academicPeriod\.end/);
+  assert.match(card, /Carga horária:[^\n]+academicWorkloadHours\.toLocaleString/);
   assert.match(card, /result\.type === 'certificado_livre' && result\.status === 'valid'/);
-  assert.match(service, /supabase\.rpc\(\s*'validar_documento_por_codigo_v2'/);
-  assert.equal(service.match(/validar_documento_por_codigo_v2/g)?.length, 1);
+  assert.match(service, /supabase\.rpc\(\s*'validar_documento_por_codigo_v3'/);
+  assert.equal(service.match(/validar_documento_por_codigo_v3/g)?.length, 1);
 });
