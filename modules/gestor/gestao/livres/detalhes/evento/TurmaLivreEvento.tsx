@@ -90,11 +90,16 @@ function TurmaLivreEventoResumo({ turma, evento }: { turma: Turma; evento: Livre
           { label: 'Período realizado', value: `${formatCivilDate(turma.dataInicio)} a ${formatCivilDate(turma.dataPrevisaoTermino)}` },
           { label: 'Carga horária', value: formatHours(evento.cargaHoraria) },
           { label: 'Participantes confirmados', value: evento.participantes },
-          { label: 'Certificados emitidos', value: evento.certificados },
-        ].map(({ label, value }) => (
+          {
+            label: 'Certificados emitidos',
+            value: evento.certificadosEmitidos,
+            detail: `${evento.certificadosAtivos.toLocaleString('pt-BR')} ${evento.certificadosAtivos === 1 ? 'ativo' : 'ativos'}`,
+          },
+        ].map(({ label, value, detail }) => (
           <div key={label} className="rounded-xl border border-slate-200 bg-white p-4">
             <dt className="text-xs text-slate-600">{label}</dt>
             <dd className="mt-1 text-sm font-semibold text-slate-800">{value}</dd>
+            {detail && <dd className="mt-1 text-xs text-slate-600">{detail}</dd>}
           </div>
         ))}
       </dl>
@@ -138,7 +143,7 @@ function TurmaLivreEventoInformacoes({ turma, section }: {
   section: 'resumo' | 'grade';
 }) {
   const query = useQuery({
-    queryKey: [...academicLifecycleKeys.turma(turma.id), 'evento-extensao'],
+    queryKey: academicLifecycleKeys.eventoExtensao(turma.id),
     queryFn: () => getLivreEvento(turma.id),
     staleTime: 30_000,
     retry: 1,

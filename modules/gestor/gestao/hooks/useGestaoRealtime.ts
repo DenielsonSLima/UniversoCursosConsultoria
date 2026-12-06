@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../../../lib/supabase';
 import { gestaoQueryKeys } from '../gestao.query-keys';
+import { LIVRE_EVENTO_CERTIFICADOS_SOURCE } from '../livres/detalhes/evento/livre-evento.realtime';
 
 export const useGestaoRealtime = (poloId?: string) => {
   const queryClient = useQueryClient();
@@ -34,7 +35,9 @@ export const useGestaoRealtime = (poloId?: string) => {
 
     const channel = supabase
       .channel(`gestao-resumo-${poloId || 'global'}`)
-      .on('postgres_changes', eventConfig, refresh)
+      .on('postgres_changes', eventConfig, (payload) => {
+        if (payload.new.source_table !== LIVRE_EVENTO_CERTIFICADOS_SOURCE) refresh();
+      })
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') refresh();
       });

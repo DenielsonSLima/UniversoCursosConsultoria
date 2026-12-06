@@ -3,6 +3,7 @@ export const academicLifecycleKeys = {
   turma: (turmaId: string) => [...academicLifecycleKeys.all, 'turma', turmaId] as const,
   alunos: (turmaId: string) => [...academicLifecycleKeys.turma(turmaId), 'alunos'] as const,
   alunosDisponiveis: (turmaId: string) => [...academicLifecycleKeys.alunos(turmaId), 'disponiveis'] as const,
+  eventoExtensao: (turmaId: string) => [...academicLifecycleKeys.turma(turmaId), 'evento-extensao'] as const,
   resumo: (turmaId: string) => [...academicLifecycleKeys.turma(turmaId), 'resumo'] as const,
   periodos: (turmaId: string) => [...academicLifecycleKeys.turma(turmaId), 'periodos'] as const,
   movimentacoes: (turmaId: string) => [...academicLifecycleKeys.turma(turmaId), 'movimentacoes'] as const,

@@ -11,6 +11,8 @@ export interface LivreEvento {
   programacao: EventoAtividade[];
   participantes: number;
   certificados: number;
+  certificadosEmitidos: number;
+  certificadosAtivos: number;
 }
 
 const isCount = (value: unknown): value is number =>
@@ -21,10 +23,15 @@ export function parseLivreEvento(payload: unknown): LivreEvento {
   const cargaHoraria = result?.cargaHoraria;
   const participantes = result?.participantes;
   const certificados = result?.certificados;
+  const certificadosEmitidos = result?.certificadosEmitidos;
+  const certificadosAtivos = result?.certificadosAtivos;
   const programacao = result?.programacao;
 
   if (!isCount(cargaHoraria) || cargaHoraria === 0
-    || !isCount(participantes) || !isCount(certificados) || certificados > participantes
+    || !isCount(participantes) || !isCount(certificados)
+    || !isCount(certificadosEmitidos) || certificadosEmitidos > participantes
+    || !isCount(certificadosAtivos) || certificadosAtivos > certificadosEmitidos
+    || certificados !== certificadosAtivos
     || !Array.isArray(programacao) || !programacao.length
     || programacao.some((item, index) => !item || item.encontro !== index + 1
       || typeof item.titulo !== 'string' || !item.titulo.trim()
@@ -33,7 +40,7 @@ export function parseLivreEvento(payload: unknown): LivreEvento {
     throw new Error('A programação e os totais do evento estão indisponíveis.');
   }
 
-  return { cargaHoraria, participantes, certificados, programacao };
+  return { cargaHoraria, participantes, certificados, certificadosEmitidos, certificadosAtivos, programacao };
 }
 
 export async function getLivreEvento(turmaId: string): Promise<LivreEvento> {

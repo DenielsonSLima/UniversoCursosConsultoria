@@ -97,9 +97,23 @@ function mount(fixture, args = fixture.args) {
       removeChannel(value) { assert.equal(value, channel); removed = true; },
     },
   };
+  const events = { addEventListener() {}, removeEventListener() {} };
+  const document = { hidden: false, visibilityState: 'visible', ...events };
   const module = { exports: {} };
-  runInNewContext(fixture.code, { module, exports: module.exports, harness, window: clock, ...clock });
+  runInNewContext(fixture.code, {
+    module, exports: module.exports, harness, window: { ...clock, ...events }, document, ...clock,
+  });
   module.exports[fixture.hook](...args);
+  const flush = () => {
+    for (const [id, timer] of [...timers]) {
+      timers.delete(id);
+      timer.callback();
+    }
+  };
+  // A conexão inicial também pode buscar os dados por meio do canal.
+  flush();
+  invalidations.length = 0;
+  refetches.length = 0;
   return {
     invalidations, refetches, timers,
     get channelName() { return channelName; },
@@ -117,12 +131,7 @@ function mount(fixture, args = fixture.args) {
         callback({ eventType, new: eventType === 'DELETE' ? {} : row, old: eventType === 'DELETE' ? row : {} });
       }
     },
-    flush() {
-      for (const [id, timer] of [...timers]) {
-        timers.delete(id);
-        timer.callback();
-      }
-    },
+    flush,
     unmount() { effects.forEach((cleanup) => cleanup?.()); },
   };
 }
@@ -204,5 +213,48 @@ test('técnico continua ignorando somente o espelho de turmas_disciplinas na out
   hook.emit('INSERT', { turma_id: turmaId, source_table: 'turmas_disciplinas' });
   assert.equal(hook.invalidations.length, 0);
   assert.equal(hook.timers.size, 0);
+  hook.unmount();
+});
+
+test('mudança em certificado do evento invalida somente o resumo da turma selecionada', () => {
+  const hook = mount(fixtures[1]);
+  const signal = { turma_id: turmaId, polo_id: poloId, source_table: 'curso_livre_evento_certificados', event_type: 'UPDATE' };
+  const queryKey = ['academic-lifecycle', 'turma', turmaId, 'evento-extensao'];
+  hook.emit('INSERT', { ...signal, turma_id: 'outra-turma' });
+  assert.equal(hook.invalidations.length, 0);
+  hook.emit('INSERT', signal);
+  hook.emit('INSERT', signal);
+  assert.deepEqual(hook.invalidations, [
+    { queryKey, exact: true, refetchType: 'none' },
+    { queryKey, exact: true, refetchType: 'none' },
+  ]);
+  assert.equal(hook.timers.size, 1);
+  hook.flush();
+  assert.deepEqual(hook.refetches, [{ queryKey, exact: true, type: 'active', stale: true }]);
+  hook.unmount();
+
+  const summary = mount(fixtures[0]);
+  summary.emit('INSERT', signal);
+  summary.flush();
+  assert.equal(summary.invalidations.length, 0);
+  summary.unmount();
+
+  const specialization = mount(fixtures[1], [
+    { turmaId, modalidade: 'ESPECIALIZACAO', channelPrefix: 'gestao-especializacao' },
+  ]);
+  specialization.emit('INSERT', signal);
+  specialization.flush();
+  assert.equal(specialization.invalidations.length, 0);
+  specialization.unmount();
+});
+
+test('um sinal regular na mesma janela mantém o refetch completo da turma', () => {
+  const hook = mount(fixtures[1]);
+  hook.emit('INSERT', { turma_id: turmaId, source_table: 'turmas' });
+  hook.emit('INSERT', { turma_id: turmaId, source_table: 'curso_livre_evento_certificados' });
+  assert.equal(hook.timers.size, 1);
+  hook.flush();
+  assert.equal(hook.refetches.length, fixtures[1].count);
+  assert.deepEqual(hook.refetches[0].queryKey, fixtures[1].firstKey);
   hook.unmount();
 });
