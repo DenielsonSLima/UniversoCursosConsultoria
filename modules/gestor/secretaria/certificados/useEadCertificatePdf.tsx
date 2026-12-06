@@ -69,13 +69,28 @@ export function useEadCertificatePdf(certificate: CertificadoAcademico | null,
     retry: () => setRetry(value => value + 1), download, print };
 }
 
-export const EadCertificatePdfView: React.FC<{ url: string; loading: boolean; error: string; actionError?: string; retry: () => void; title?: string }> = ({ url, loading, error, actionError, retry, title = 'Certificado EAD' }) => (
-  <div data-ead-certificate-pdf-state={error ? 'error' : loading ? 'loading' : url ? 'ready' : 'idle'}>
+interface CertificatePdfViewProps {
+  url: string;
+  loading: boolean;
+  error: string;
+  actionError?: string;
+  retry: () => void;
+  title?: string;
+  fillAvailableSpace?: boolean;
+}
+
+export const EadCertificatePdfView: React.FC<CertificatePdfViewProps> = ({
+  url, loading, error, actionError, retry, title = 'Certificado EAD', fillAvailableSpace = false,
+}) => (
+  <div data-ead-certificate-pdf-state={error ? 'error' : loading ? 'loading' : url ? 'ready' : 'idle'}
+    className={fillAvailableSpace ? 'flex min-h-0 flex-1 flex-col' : undefined}>
     {actionError && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-4 text-red-800">{actionError}</p>}
     {error ? <div role="alert" className="rounded-2xl bg-red-50 p-6 text-red-800">
       <p>{error}</p><button type="button" onClick={retry} className="mt-4 rounded-xl bg-red-700 px-5 py-3 font-bold text-white">Tentar novamente</button>
     </div> : loading ? <div role="status" className="rounded-2xl bg-white p-10 text-center text-slate-600">Preparando o certificado em PDF...</div>
       : url ? <iframe data-ead-certificate-pdf-preview title={title === 'Certificado EAD' ? 'Prévia do certificado EAD em PDF' : 'Prévia do certificado de curso livre em PDF'}
-        src={url} className="w-full rounded-xl border-0 bg-white" style={{ height: '78vh', minHeight: 420 }} /> : null}
+        src={url}
+        className={fillAvailableSpace ? 'min-h-0 w-full flex-1 border-0 bg-white' : 'w-full rounded-xl border-0 bg-white'}
+        style={fillAvailableSpace ? undefined : { height: '78vh', minHeight: 420 }} /> : null}
   </div>
 );

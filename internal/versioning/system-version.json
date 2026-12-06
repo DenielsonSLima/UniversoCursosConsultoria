@@ -1,8 +1,8 @@
 {
-  "version": "4.8.389",
+  "version": "4.8.390",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 398,
+  "revision": 399,
   "releasedAt": "2026-12-06",
-  "summary": "Distingue certificados emitidos e ativos nos eventos de extensão"
+  "summary": "Abre a prévia do certificado de Curso Livre em tela cheia"
 }

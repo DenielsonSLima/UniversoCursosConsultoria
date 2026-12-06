@@ -1,3 +1,9 @@
+## [4.8.390] - 2026-12-06
+
+- A prévia em PDF de Curso Livre ocupa a janela toda e mantém os botões de impressão, download e fechamento visíveis.
+
+Histórico 4.8.321 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-321.md).
+
 ## [4.8.389] - 2026-12-06
 
 - O resumo do evento de extensão mostra os certificados emitidos e os ativos. Uma revogação atualiza a turma automaticamente.
@@ -488,9 +494,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - Parceiros: correção do e-mail de primeiro acesso pendente preserva a conta, o CPF e a senha, invalidando links antigos antes do novo envio.
 - Aluno e Professor apresentam o retorno real da entrega, recuperam a mesma tentativa e preservam contas já utilizadas ou compartilhadas.
 - Falha parcial de salvamento distingue o e-mail já corrigido dos demais dados e atualiza os caches de acesso.
-
-## [4.8.321] - 2026-11-12
-
-### Alterado
-- Início: remove cabeçalho e data repetidos para elevar atalhos e cartões.
-- A Receber: KPIs, abas e filtros seguem a ordem de Contas a Pagar; datas inicial e final ficam após a busca, sem períodos predefinidos nem resumo repetido.
