@@ -1,8 +1,8 @@
 {
-  "version": "4.8.386",
+  "version": "4.8.387",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 395,
+  "revision": 396,
   "releasedAt": "2026-12-05",
-  "summary": "Exibe identidade e período autorizados no validador de Curso Livre"
+  "summary": "Exibe a carga horária registrada no validador de Curso Livre"
 }

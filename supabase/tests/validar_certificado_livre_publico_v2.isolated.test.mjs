@@ -12,6 +12,10 @@ const patch = await readFile(new URL(
   '../migrations/20261205200842_validar_certificado_livre_publico_v2.sql', import.meta.url,
 ), 'utf8');
 
+const workloadPatch = await readFile(new URL(
+  '../migrations/20261206012823_validar_certificado_livre_carga_horaria.sql', import.meta.url,
+), 'utf8');
+
 function definition(sql, qualifiedName) {
   const start = sql.toLowerCase().indexOf(`create or replace function ${qualifiedName}(`);
   assert.ok(start >= 0, qualifiedName);
@@ -25,6 +29,8 @@ const code = (name) => `CERT-LIV-${name}`;
 const legacy = (db, pCode) => db.query('select public.validar_documento_por_codigo($1) as result', [pCode])
   .then(({ rows }) => rows[0].result);
 const current = (db, pCode) => db.query('select public.validar_documento_por_codigo_v2($1) as result', [pCode])
+  .then(({ rows }) => rows[0].result);
+const withWorkload = (db, pCode) => db.query('select public.validar_documento_por_codigo_v3($1) as result', [pCode])
   .then(({ rows }) => rows[0].result);
 const authorize = (db, pCode, reference = 'ATO-FIXTURE') => db.query(
   'select internal_academic.habilitar_validacao_publica_curso_livre($1,$2)', [pCode, reference],
@@ -92,6 +98,7 @@ test('projeção pública Livre opt-in usa o documento congelado e preserva o co
     const isEad = options.isEad === true;
     const status = options.status ?? 'ATIVO';
     const period = options.period === undefined ? { startedOn: '2000-11-23', completedOn: '2000-11-29' } : options.period;
+    const curriculum = options.curriculum ?? {};
     const cpf = options.cpf === undefined ? '123.456.789-09' : options.cpf;
     await db.query(`
       with enrollment as (
@@ -108,14 +115,21 @@ test('projeção pública Livre opt-in usa o documento congelado e preserva o co
         matricula_id, aluno_id,'2000-11-29',$6 from document
     `, [
       isEad ? 'certificado_ead' : 'certificado_livre', pCode, status,
-      { studentName: options.name ?? 'Participante Sintético da Silva', studentCpf: cpf, studentBirthDate: '1900-01-02' },
+      { studentName: options.name ?? 'Participante Sintético da Silva', studentCpf: cpf, studentBirthDate: '1900-01-02', livreCurriculum: curriculum },
       { studentName: 'Participante S. d. S.', courseName: 'Curso sintético' },
-      { origem: 'EVIDENCIA_ADMINISTRATIVA_CURSO_LIVRE', livreAcademicPeriod: period },
+      { origem: 'EVIDENCIA_ADMINISTRATIVA_CURSO_LIVRE', livreAcademicPeriod: period, livreCurriculum: curriculum },
       options.expired ? '2000-12-01T12:00:00Z' : null,
     ]);
   };
 
-  await insertDocument(code('OPT-IN'));
+  const curriculum = { version: 1, totalHours: 40, rows: [{ titulo: 'Disciplina sintética', cargaHoraria: 40 }] };
+  await insertDocument(code('OPT-IN'), { curriculum });
+  await insertDocument(code('COM-GRADE-SEM-OPT-IN'), { curriculum });
+  await insertDocument(code('VERSAO-DE-GRADE-INCERTA'), { curriculum: { ...curriculum, version: 2 } });
+  const workloadsToOmit = [null, '40', 0, -4, 3.5, 2147483648];
+  for (const [index, totalHours] of workloadsToOmit.entries()) {
+    await insertDocument(code(`CARGA-INVALIDA-${index}`), { curriculum: { version: 1, totalHours } });
+  }
   await insertDocument(code('LEGADO'), { period: null });
   await insertDocument(code('SEM-CPF'), { cpf: null });
   await insertDocument(code('CPF-INVALIDO'), { cpf: '123.456.789-00' });
@@ -128,6 +142,7 @@ test('projeção pública Livre opt-in usa o documento congelado e preserva o co
   await insertDocument(code('VENCIDO'), { expired: true });
   await insertDocument('CERT-EAD-OUTRO', { isEad: true });
   await db.exec(patch);
+  await db.exec(workloadPatch);
 
   await t.test('nenhum certificado muda pela migração, e os cargos públicos só consultam', async () => {
     await db.exec('set role anon');
@@ -142,6 +157,7 @@ test('projeção pública Livre opt-in usa o documento congelado e preserva o co
       select role,
         has_function_privilege(role, 'public.validar_documento_por_codigo(text)', 'execute') as old_rpc,
         has_function_privilege(role, 'public.validar_documento_por_codigo_v2(text)', 'execute') as new_rpc,
+        has_function_privilege(role, 'public.validar_documento_por_codigo_v3(text)', 'execute') as workload_rpc,
         has_function_privilege(role, 'internal_academic.habilitar_validacao_publica_curso_livre(text,text)', 'execute') as activate,
         has_table_privilege(role, 'internal_academic.curso_livre_validacao_publica_opt_ins', 'select') as read_table
       from (values ('anon'),('authenticated'),('service_role')) roles(role)
@@ -153,9 +169,9 @@ test('projeção pública Livre opt-in usa o documento congelado e preserva o co
     `);
     assert.deepEqual(configuration, { enabled: true, policies: 0 });
     assert.deepEqual(permissions.rows, [
-      { role: 'anon', old_rpc: true, new_rpc: true, activate: false, read_table: false },
-      { role: 'authenticated', old_rpc: true, new_rpc: true, activate: false, read_table: false },
-      { role: 'service_role', old_rpc: false, new_rpc: false, activate: false, read_table: false },
+      { role: 'anon', old_rpc: true, new_rpc: true, workload_rpc: true, activate: false, read_table: false },
+      { role: 'authenticated', old_rpc: true, new_rpc: true, workload_rpc: true, activate: false, read_table: false },
+      { role: 'service_role', old_rpc: false, new_rpc: false, workload_rpc: false, activate: false, read_table: false },
     ]);
   });
 
@@ -187,7 +203,7 @@ test('projeção pública Livre opt-in usa o documento congelado e preserva o co
     await db.exec('reset role');
 
     // Mudança cadastral posterior não é fonte para a projeção pública congelada.
-    await db.query("update public.documentos_validacao set dados_emissao=jsonb_build_object('studentName','Outra identidade') where codigo=$1",
+    await db.query("update public.documentos_validacao set dados_emissao=dados_emissao || jsonb_build_object('studentName','Outra identidade') where codigo=$1",
       [code('OPT-IN')]);
     assert.deepEqual(await current(db, code('OPT-IN')), result);
 
@@ -212,22 +228,54 @@ test('projeção pública Livre opt-in usa o documento congelado e preserva o co
     await assert.rejects(() => authorize(db, 'CERT-EAD-OUTRO'), { code: '55000' });
   });
 
+  await t.test('a v3 acrescenta apenas a carga congelada, sem alterar v1 e v2', async () => {
+    const pCode = code('OPT-IN');
+    await db.exec('set role anon');
+    const v2 = await current(db, pCode);
+    assert.deepEqual(await withWorkload(db, `  ${pCode.toLowerCase()} `), {
+      ...v2,
+      academicWorkloadHours: 40,
+      visibleFields: [...v2.visibleFields, 'academicWorkloadHours'],
+    });
+    assert.equal(Object.hasOwn(v2, 'academicWorkloadHours'), false);
+    assert.deepEqual(await withWorkload(db, code('COM-GRADE-SEM-OPT-IN')), await current(db, code('COM-GRADE-SEM-OPT-IN')));
+    assert.deepEqual(await withWorkload(db, 'CERT-EAD-OUTRO'), await current(db, 'CERT-EAD-OUTRO'));
+    assert.equal(await withWorkload(db, 'CODIGO-INEXISTENTE'), null);
+    await db.exec('reset role');
+  });
+
+  await t.test('a carga ausente ou inconsistente preserva o perfil público sem o campo novo', async () => {
+    const invalid = [...workloadsToOmit.map((_, index) => code(`CARGA-INVALIDA-${index}`)), code('VERSAO-DE-GRADE-INCERTA')];
+    for (const pCode of invalid) await authorize(db, pCode);
+    for (const pCode of [code('SEM-CPF'), ...invalid]) {
+      const v2 = await current(db, pCode);
+      assert.equal(v2.livreCertificateProfileVersion, 1);
+      assert.deepEqual(await withWorkload(db, pCode), v2);
+    }
+  });
+
   await t.test('desativação, revogação e política atual têm precedência sobre opt-in existente', async () => {
     const pCode = code('OPT-IN');
     await db.query("update public.documentos_validacao set status='REVOGADO' where codigo=$1", [pCode]);
     assert.deepEqual(await current(db, pCode), await legacy(db, pCode));
+    assert.deepEqual(await withWorkload(db, pCode), await current(db, pCode));
     await db.query("update public.documentos_validacao set status='ATIVO', validade_ate='2000-11-30' where codigo=$1", [pCode]);
     assert.deepEqual(await current(db, pCode), await legacy(db, pCode));
+    assert.deepEqual(await withWorkload(db, pCode), await current(db, pCode));
     await db.query("update public.documentos_validacao set validade_ate=null where codigo=$1", [pCode]);
 
     await db.exec("update public.documentos_validacao_politicas set consulta_publica_ativa=false where documento='certificado_livre'");
     assert.equal(await current(db, pCode), null);
+    assert.equal(await withWorkload(db, pCode), null);
     await db.exec("update public.documentos_validacao_politicas set consulta_publica_ativa=true, validacao_publica=false where documento='certificado_livre'");
     assert.deepEqual(await current(db, pCode), await legacy(db, pCode));
+    assert.deepEqual(await withWorkload(db, pCode), await current(db, pCode));
     await db.exec("update public.documentos_validacao_politicas set validacao_publica=true, campos_publicos=array['courseName'] where documento='certificado_livre'");
     assert.deepEqual(await current(db, pCode), await legacy(db, pCode));
+    assert.deepEqual(await withWorkload(db, pCode), await current(db, pCode));
     await db.exec("update public.documentos_validacao_politicas set campos_publicos=array['studentName','courseName'], versao=2 where documento='certificado_livre'");
     assert.deepEqual(await current(db, pCode), await legacy(db, pCode));
+    assert.deepEqual(await withWorkload(db, pCode), await current(db, pCode));
   });
 
   await t.test('a exclusão autorizada do certificado remove a projeção adicional', async () => {

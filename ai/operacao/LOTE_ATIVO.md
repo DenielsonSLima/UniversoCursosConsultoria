@@ -1,7 +1,7 @@
 # Lote ativo
 
-## Lote: 2026-12-05-validador-publico-curso-livre
+## Lote: 2026-12-05-validador-curso-livre-carga-horaria
 
-A versão 4.8.386 mostra nome completo, CPF mascarado e período dos certificados autorizados. O aceite cobre os 65 certificados da Velho Chico Run, preservação dos códigos e da emissão e teste no Safari. Base remota `8d5b5d04f2c7a147f2d52d6ddb78b12eb955b084`.
+A versão 4.8.387 exibe a carga horária congelada no certificado de Curso Livre autorizado. O aceite cobre 40 h nos 65 certificados da Velho Chico Run, preservação de códigos e teste no Safari. Base remota `18186af3b47d4f08e3877601e644e2f386ab6810`.
 
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-05-validador-publico-curso-livre.md`.
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-05-validador-curso-livre-carga-horaria.md`.
