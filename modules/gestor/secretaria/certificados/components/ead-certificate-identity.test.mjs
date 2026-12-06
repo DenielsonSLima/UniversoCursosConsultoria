@@ -10,7 +10,7 @@ const { build } = requireTool('esbuild');
 const bundled = await build({ stdin: { contents: "export * from './certificado-preview.utils.ts';",
   resolveDir: fileURLToPath(new URL('.', import.meta.url)) },
 bundle: true, platform: 'node', format: 'esm', write: false });
-const { buildEadCertificateTemplateVars, prepareEadCertificateTemplate, replaceEadCertificateVars, replaceVarsPlain } = await import(
+const { buildEadCertificateTemplateVars, prepareEadCertificateTemplate, replaceEadCertificateVars, replaceVars, replaceVarsPlain } = await import(
   `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`,
 );
 
@@ -122,8 +122,26 @@ test('labels outside student identity tokens and fiscal declarations remain unch
   assert.equal(prepareEadCertificateTemplate(fiscal, certificate), fiscal);
 });
 
-test('other modalities continue using the original renderer without EAD masks or aliases', () => {
-  for (const modalidade of ['TECNICO', 'LIVRE', 'ESPECIALIZACAO']) {
+test('Curso Livre formats the student CPF in the model and preserves other registered values', () => {
+  for (const [cpf_cnpj, expected] of [
+    ['00123456789', '001.234.567-89'],
+    ['001.234.567-89', '001.234.567-89'],
+    ['***.234.567-**', '***.234.567-**'],
+    ['01002003000104', '01002003000104'],
+    [null, ''],
+  ]) {
+    const certificate = { ...makeCertificate({ tipo_documento: 'RG', cpf_cnpj }), modalidade: 'LIVRE' };
+    assert.equal(replaceVarsPlain('CPF: {{cpf}} / RG: {{rg}}', certificate), `CPF: ${expected} / RG: 00.123.456-X`);
+    assert.equal(replaceVars('CPF: {{cpf}}', certificate), `CPF: <strong>${expected}</strong>`);
+    assert.equal(certificate.aluno.cpf_cnpj, cpf_cnpj);
+  }
+  const cin = { ...makeCertificate({ tipo_documento: 'CIN' }), modalidade: 'LIVRE' };
+  assert.equal(replaceVarsPlain('RG: {{rg}}', cin), 'CIN: 001.234.567-89');
+  assert.throws(() => buildEadCertificateTemplateVars(cin), /exclusivo/);
+});
+
+test('Técnico and Especialização continue using their existing identity variables', () => {
+  for (const modalidade of ['TECNICO', 'ESPECIALIZACAO']) {
     const certificate = { ...makeCertificate({ tipo_documento: 'RG' }), modalidade };
     assert.equal(replaceVarsPlain('CPF: {{cpf}} / RG: {{rg}}', certificate), 'CPF: 00123456789 / RG: 00.123.456-X');
     assert.throws(() => buildEadCertificateTemplateVars(certificate), /exclusivo/);

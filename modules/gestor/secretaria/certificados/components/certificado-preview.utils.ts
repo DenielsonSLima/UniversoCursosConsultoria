@@ -1,3 +1,4 @@
+import { formatCpf } from '../../../../../lib/documentFormatters';
 import { prepareStudentIdentityTemplate } from '../../../../shared/utils/student-document-presentation';
 import { getDocumentValidationUrl } from '../../../../shared/document-validation/document-validation.url';
 import { resolveStudentIdentityDocument } from '../../../../shared/utils/studentIdentityDocument';
@@ -98,26 +99,32 @@ const inferTechnologicalAxis = (certificado: CertificadoAcademico) => {
   return '________________';
 };
 
+const formatLivreCpf = (value: string): string =>
+  /^\d{11}$/.test(value.trim()) ? formatCpf(value) : value;
+
 const buildCertificateTemplateVars = (certificado: CertificadoAcademico) => {
   const isEad = certificado.modalidade === 'EAD';
+  const isLivre = certificado.modalidade === 'LIVRE';
   const scheduledPeriod = isEad ? getEadScheduledPeriod(certificado.data_inscricao) : null;
   const studyStart = isEad ? readEadStudyStart(certificado) : null;
-  const livreAcademicStart = certificado.modalidade === 'LIVRE' ? readLivreAcademicStart(certificado) : null;
+  const livreAcademicStart = isLivre ? readLivreAcademicStart(certificado) : null;
   const dataInicio = isEad
     ? formatCertificateDate(studyStart) || 'A comprovar'
     : formatCertificateDate(livreAcademicStart || certificado.data_inscricao);
   const dataFim = formatCertificateDate(certificado.data_conclusao);
   const dataFimExtenso = formatCertificateDateLong(certificado.data_conclusao);
   const identity = resolveStudentIdentityDocument(certificado.aluno);
+  const cpf = certificado.aluno?.cpf_cnpj || '';
+  const identityNumber = isLivre && identity.isCin ? formatLivreCpf(identity.number) : identity.number;
   const curriculum = getEadCertificateCurriculum(certificado);
 
   return {
     nome_aluno: certificado.aluno?.nome || '',
-    cpf: certificado.aluno?.cpf_cnpj || '',
+    cpf: isLivre ? formatLivreCpf(cpf) : cpf,
     curso_nome: certificado.curso?.nome || '',
     curso_titulo: getTechnicalCourseTitle(certificado.curso?.nome),
     carga_horaria: String(curriculum ? curriculum.totalHours ?? '' : certificado.curso?.carga_horaria || ''),
-    rg: identity.number || '________________',
+    rg: identityNumber || '________________',
     naturalidade: certificado.aluno?.naturalidade || '________________',
     data_nascimento: formatCertificateDate(certificado.aluno?.data_nascimento) || '________________',
     eixo_tecnologico: inferTechnologicalAxis(certificado),
