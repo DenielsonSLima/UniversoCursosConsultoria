@@ -17,8 +17,12 @@ export function useEmissionsListing(poloId: string, onError: (error: Error) => v
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [emissions, setEmissions] = useState<EmissionLog[]>([]);
+  const [loadedQueryKey, setLoadedQueryKey] = useState('');
+  const viewScope = JSON.stringify([poloId, query.activeTab, query.modalidade, query.cursoId,
+    query.turmaId, query.search, searchQuery.trim()]);
   const [totalRecords, setTotalRecords] = useState(0);
   const [reloadVersion, setReloadVersion] = useState(0);
+  const queryKey = JSON.stringify([poloId, query, reloadVersion]);
   const errorRef = useRef(onError);
   errorRef.current = onError;
 
@@ -53,17 +57,19 @@ export function useEmissionsListing(poloId: string, onError: (error: Error) => v
     setError('');
     void service.loadEmissions({ ...query, poloId }).then(result => {
       if (!active) return;
+      setLoadedQueryKey(queryKey);
       setEmissions(result.emissions);
       setTotalRecords(result.total);
     }).catch((failure: Error) => {
       if (!active) return;
+      setLoadedQueryKey(queryKey);
       setEmissions([]);
       setTotalRecords(0);
       setError('Não foi possível carregar o histórico com os filtros informados.');
       errorRef.current(failure);
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [poloId, query, reloadVersion]);
+  }, [poloId, query, queryKey]);
 
   const changeFilter = (patch: Partial<Query>) => setQuery(current => ({
     ...current, ...patch, search: searchQuery.trim(), page: 1,
@@ -76,6 +82,9 @@ export function useEmissionsListing(poloId: string, onError: (error: Error) => v
 
   return {
     setReloadVersion, error,
+    batchScope: viewScope,
+    batchReady: !loading && !error && loadedQueryKey === queryKey && query.search === searchQuery.trim(),
+    loadBatchPage: (page: number, pageSize: number) => service.loadEmissions({ ...query, poloId, page, pageSize }),
     toolbarProps: {
       activeTab: query.activeTab, searchQuery, selectedTurmaId: query.turmaId,
       selectedModalidade: query.modalidade, selectedCursoId: query.cursoId,
@@ -91,7 +100,7 @@ export function useEmissionsListing(poloId: string, onError: (error: Error) => v
       },
     },
     tableProps: {
-      emissions, loading, page: query.page, pagesCount: Math.ceil(totalRecords / PAGE_SIZE),
+      emissions, loading: loading || loadedQueryKey !== queryKey, page: query.page, pagesCount: Math.ceil(totalRecords / PAGE_SIZE),
       totalRecords, systemUsers: filters.systemUsers,
       onPageChange: (page: number) => setQuery(current => ({ ...current, page })),
     },

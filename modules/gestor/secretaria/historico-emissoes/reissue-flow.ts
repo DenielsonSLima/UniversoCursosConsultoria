@@ -1,5 +1,17 @@
 import type { EmissionLog } from './historico-emissoes.types';
-import type { IssuedDocumentValidation } from '../../../shared/document-validation/document-validation.types';
+import type { IssuedDocumentValidation, PreparedDocumentReissue } from '../../../shared/document-validation/document-validation.types';
+
+export const applyPreparedReissue = (
+  emission: EmissionLog,
+  prepared: PreparedDocumentReissue,
+): EmissionLog => ({
+  ...emission,
+  ultima_emissao_em: prepared.lastIssuedAt || emission.ultima_emissao_em,
+  validade_ate: prepared.expiresAt,
+  validacao_publica: prepared.validationPublic,
+  quantidade_emissoes: prepared.issueCount ?? emission.quantidade_emissoes + 1,
+  dados_emissao: { ...emission.dados_emissao, validationPublic: prepared.validationPublic },
+});
 
 export type PreviewCacheMode = 'shared' | 'fresh';
 
