@@ -153,6 +153,46 @@ test('EAD preview covers the real desktop/mobile viewport and restores focus aft
   }
 });
 
+test('Curso Livre PDF opens above the panel and keeps the actions within the viewport', async () => {
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    const page = await browser.newPage({ viewport });
+    try {
+      await page.goto(origin);
+      await page.getByRole('button', { name: 'Cursos Livres', exact: true }).click();
+      await page.getByRole('button', { name: 'Finalizados', exact: true }).click();
+      const trigger = page.getByTitle('Pré-visualizar', { exact: true });
+      await trigger.click();
+
+      const dialog = page.getByRole('dialog', { name: 'Certificado de Curso Livre', exact: true });
+      const frame = dialog.locator('iframe[data-ead-certificate-pdf-preview]');
+      const actions = dialog.locator('[data-ead-certificate-preview-actions]');
+      await frame.waitFor();
+      assert.deepEqual(await dialog.boundingBox(), { x: 0, y: 0, ...viewport });
+      assert.equal(await dialog.evaluate((element) => element.parentElement === document.body), true);
+      assert.equal(await page.evaluate(() => document.body.style.overflow), 'hidden');
+      const bounds = await frame.boundingBox();
+      const toolbar = await actions.boundingBox();
+      assert.equal(bounds.x, 0);
+      assert.equal(bounds.width, viewport.width);
+      assert.ok(bounds.y >= toolbar.y + toolbar.height);
+      assert.ok(Math.abs(bounds.y + bounds.height - viewport.height) < 1);
+      assert.equal(await dialog.getByRole('button', { name: 'Imprimir', exact: true }).isEnabled(), true);
+      assert.equal(await dialog.getByRole('button', { name: 'Baixar PDF', exact: true }).isEnabled(), true);
+      const close = dialog.getByRole('button', { name: 'Fechar prévia do certificado', exact: true });
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Fechar prévia do certificado');
+      assert.equal(await close.isVisible(), true);
+      await page.keyboard.press('Escape');
+      assert.equal(await dialog.count(), 0);
+      assert.equal(await trigger.evaluate((element) => document.activeElement === element), true);
+      assert.equal(await page.evaluate(() => document.body.style.overflow), '');
+    } finally { await page.close(); }
+  }
+});
+
 test('EAD preview keeps printing blocked when the backend emission snapshot is unavailable', async () => {
   const page = await browser.newPage();
   try {

@@ -4,11 +4,13 @@ import { createPortal } from 'react-dom';
 interface EadCertificatePreviewPortalProps {
   children: React.ReactNode;
   onClose: () => void;
+  label?: string;
 }
 
 const EadCertificatePreviewPortal: React.FC<EadCertificatePreviewPortalProps> = ({
   children,
   onClose,
+  label = 'Certificado EAD',
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -68,7 +70,7 @@ const EadCertificatePreviewPortal: React.FC<EadCertificatePreviewPortalProps> = 
       id="ead-certificate-preview-modal"
       role="dialog"
       aria-modal="true"
-      aria-label="Certificado EAD"
+      aria-label={label}
       tabIndex={-1}
       className="fixed inset-0 z-[2147483000] h-[100dvh] w-screen outline-none"
     >
@@ -77,7 +79,7 @@ const EadCertificatePreviewPortal: React.FC<EadCertificatePreviewPortalProps> = 
   );
 
   // Animated course panels create containing blocks for fixed descendants.
-  // Only the EAD viewer moves to the viewport; the certificate stays intact.
+  // Keep PDF previews outside the animated panels that constrain fixed positioning.
   return typeof document === 'undefined' ? content : createPortal(content, document.body);
 };
 

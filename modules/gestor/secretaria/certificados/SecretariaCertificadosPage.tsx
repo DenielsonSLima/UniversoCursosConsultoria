@@ -219,9 +219,13 @@ const SecretariaCertificadosPage: React.FC = () => {
 
   const previewContent = (
     preview?.status === 'FINALIZADO' && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 p-6 backdrop-blur-sm">
-          <div className="mx-auto max-w-6xl">
-            <div data-ead-certificate-preview-actions className="mb-4 flex justify-end gap-2">
+        <div className={isLivreVectorPreview
+          ? 'flex h-full min-h-0 flex-col bg-slate-950'
+          : 'fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 p-6 backdrop-blur-sm'}>
+          <div className={isLivreVectorPreview ? 'flex min-h-0 flex-1 flex-col' : 'mx-auto max-w-6xl'}>
+            <div data-ead-certificate-preview-actions className={isLivreVectorPreview
+              ? 'flex shrink-0 flex-wrap justify-end gap-2 border-b border-slate-800 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-5'
+              : 'mb-4 flex justify-end gap-2'}>
               <button
                 onClick={() => usesCertificatePdf ? certificatePdf.print() : void handlePrintCertificate()}
                 disabled={modelPending || Boolean(modelError) || validationSnapshotPending || validationSnapshotUnavailable || (usesCertificatePdf && (!certificatePdf.ready || certificatePdf.printing))}
@@ -238,42 +242,44 @@ const SecretariaCertificadosPage: React.FC = () => {
               </button>}
               <button onClick={closePreview} aria-label="Fechar prévia do certificado" className="rounded-xl bg-white p-3 text-slate-600"><X size={18}/></button>
             </div>
-            {modelPending || validationSnapshotPending ? (
-              <div className="flex min-h-80 items-center justify-center gap-3 rounded-3xl bg-white text-xs font-black uppercase tracking-widest text-slate-500">
-                <Loader2 className="animate-spin text-blue-600" size={26} />
-                {modelPending ? 'Atualizando o modelo do certificado...' : 'Conferindo a emissão original...'}
-              </div>
-            ) : modelError ? (
-              <div role="alert" className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-red-200 bg-red-50 p-8 text-center">
-                <h4 className="font-black uppercase text-red-800">Modelo do certificado indisponível</h4>
-                <p className="mt-2 max-w-lg text-sm font-semibold text-red-700">{modelError}</p>
-                <button type="button" onClick={() => void openPreview(preview)} className="mt-5 rounded-xl bg-red-700 px-5 py-3 text-[10px] font-black uppercase tracking-wider text-white">Tentar novamente</button>
-              </div>
-            ) : validationSnapshotUnavailable ? (
-              <div className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-red-200 bg-red-50 p-8 text-center">
-                <h4 className="font-black uppercase text-red-800">Emissão não confirmada</h4>
-                <p className="mt-2 max-w-lg text-sm font-semibold text-red-700">
-                  Não foi possível confirmar o QR e a validade registrados neste certificado. A impressão foi bloqueada para evitar uma segunda via divergente.
-                </p>
-                {previewHasValidationCode && (
-                  <button
-                    type="button"
-                    onClick={() => void validationSnapshotQuery.refetch()}
-                    className="mt-5 rounded-xl bg-red-700 px-5 py-3 text-[10px] font-black uppercase tracking-wider text-white"
-                  >
-                    Tentar novamente
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div ref={certificatePrintRef}>
-                {usesCertificatePdf ? <>{certificatePdf.source}<EadCertificatePdfView {...certificatePdf} /></> : <CertificadoPreview
-                  certificado={preview}
-                  modelo={modelo}
-                  showValidationQrCode={validationSnapshotQuery.data?.validationPublic === true}
-                />}
-              </div>
-            )}
+            <div className={isLivreVectorPreview ? 'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain' : undefined}>
+              {modelPending || validationSnapshotPending ? (
+                <div className="flex min-h-80 items-center justify-center gap-3 rounded-3xl bg-white text-xs font-black uppercase tracking-widest text-slate-500">
+                  <Loader2 className="animate-spin text-blue-600" size={26} />
+                  {modelPending ? 'Atualizando o modelo do certificado...' : 'Conferindo a emissão original...'}
+                </div>
+              ) : modelError ? (
+                <div role="alert" className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-red-200 bg-red-50 p-8 text-center">
+                  <h4 className="font-black uppercase text-red-800">Modelo do certificado indisponível</h4>
+                  <p className="mt-2 max-w-lg text-sm font-semibold text-red-700">{modelError}</p>
+                  <button type="button" onClick={() => void openPreview(preview)} className="mt-5 rounded-xl bg-red-700 px-5 py-3 text-[10px] font-black uppercase tracking-wider text-white">Tentar novamente</button>
+                </div>
+              ) : validationSnapshotUnavailable ? (
+                <div className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-red-200 bg-red-50 p-8 text-center">
+                  <h4 className="font-black uppercase text-red-800">Emissão não confirmada</h4>
+                  <p className="mt-2 max-w-lg text-sm font-semibold text-red-700">
+                    Não foi possível confirmar o QR e a validade registrados neste certificado. A impressão foi bloqueada para evitar uma segunda via divergente.
+                  </p>
+                  {previewHasValidationCode && (
+                    <button
+                      type="button"
+                      onClick={() => void validationSnapshotQuery.refetch()}
+                      className="mt-5 rounded-xl bg-red-700 px-5 py-3 text-[10px] font-black uppercase tracking-wider text-white"
+                    >
+                      Tentar novamente
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div ref={certificatePrintRef} className={isLivreVectorPreview ? 'flex min-h-0 flex-1 flex-col' : undefined}>
+                  {usesCertificatePdf ? <>{certificatePdf.source}<EadCertificatePdfView {...certificatePdf} fillAvailableSpace={isLivreVectorPreview} /></> : <CertificadoPreview
+                    certificado={preview}
+                    modelo={modelo}
+                    showValidationQrCode={validationSnapshotQuery.data?.validationPublic === true}
+                  />}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )
@@ -419,8 +425,11 @@ const SecretariaCertificadosPage: React.FC = () => {
         </div>
       )}
 
-      {preview?.modalidade === 'EAD' ? (
-        <EadCertificatePreviewPortal onClose={closePreview}>
+      {previewContent && usesCertificatePdf ? (
+        <EadCertificatePreviewPortal
+          onClose={closePreview}
+          label={isLivreVectorPreview ? 'Certificado de Curso Livre' : 'Certificado EAD'}
+        >
           {previewContent}
         </EadCertificatePreviewPortal>
       ) : previewContent}

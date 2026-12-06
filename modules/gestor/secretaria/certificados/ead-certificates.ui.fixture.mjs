@@ -17,6 +17,13 @@ const rows = [
   certificate('ead-finalizado', 'EAD', 'FINALIZADO', '01234567890'),
   certificate('ead-pendente', 'EAD', 'PENDENTE', '098.765.432-10'),
   certificate('livre', 'LIVRE', 'PENDENTE'),
+  {
+    ...certificate('livre-finalizado', 'LIVRE', 'FINALIZADO'),
+    metadados: { livreCurriculum: {
+      version: 1, courseId: 'course-fixture', fingerprint: 'programa-sintetico', totalHours: 40,
+      rows: Array.from({ length: 10 }, (_, i) => ({ encontro: i + 1, titulo: 'Atividade ' + (i + 1), cargaHoraria: 4 })),
+    } },
+  },
 ];
 
 export const mockModules = {
@@ -39,7 +46,8 @@ export const mockModules = {
       if (window.testDelayTemplateFetch) await new Promise(resolve => { window.testResolveTemplateFetch = resolve; });
       if (window.testTemplateError) return {isError:true,error:new Error('Falha de consulta sintética')};
       return {data:window.testPersistedModels || [
-        {id:'ead-persisted',tipoCurso:'Educação a Distância (EAD)',testModel:'modelo-ead-configurado'}
+        {id:'ead-persisted',tipoCurso:'Educação a Distância (EAD)',testModel:'modelo-ead-configurado'},
+        {id:'certificado_livre',tipoCurso:'Cursos Livres',testModel:'modelo-livre-configurado'}
       ],isError:false};
     }});
   `,
@@ -51,7 +59,10 @@ export const mockModules = {
       print:()=>{if(enabled)window.testPrints++;},
       download:()=>{if(enabled)window.testDownloads++;},
     });
-    export const EadCertificatePdfView = ({url}) => url ? <div
+    export const EadCertificatePdfView = ({url, fillAvailableSpace}) => url && fillAvailableSpace
+      ? <iframe data-ead-certificate-pdf-preview title="Prévia do certificado de curso livre em PDF"
+          className="min-h-0 w-full flex-1 border-0" srcDoc="<p>PDF sintético de Curso Livre</p>" />
+      : url ? <div
       data-testid="certificate-document" data-model={decodeURIComponent(url.split('/').at(-1))}
       data-pdf-viewer="true" style={{width:'100%',minHeight:420}}>PDF sintético de navegação</div> : null;
   `,
@@ -92,6 +103,8 @@ export const fixtureHtml = `<!doctype html><html><head><meta charset="utf-8">
   [class*="bg-white"]{background:white;color:#334155}.p-6{padding:24px}
   .p-4{padding:16px}.p-7{padding:28px}.p-3{padding:12px}
   .flex{display:flex}.justify-end{justify-content:flex-end}.gap-2{gap:8px}
+  .h-full{height:100%}.min-h-0{min-height:0}.flex-col{flex-direction:column}.flex-1{flex:1 1 0%}
+  .shrink-0{flex-shrink:0}.flex-wrap{flex-wrap:wrap}.w-full{width:100%}.border-0{border:0}
   .mx-auto{margin-left:auto;margin-right:auto}.max-w-6xl{max-width:1152px}
   button{min-height:32px;cursor:pointer}button:disabled{opacity:.4;cursor:default}
   input{display:block;margin:8px;padding:10px}table{min-width:980px}td{padding:12px}

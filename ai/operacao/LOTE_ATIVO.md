@@ -1,7 +1,7 @@
 # Lote ativo
 
-## Lote: 2026-12-06-certificados-evento-contagem-realtime
+## Lote: 2026-12-06-previa-certificado-livre-tela-cheia
 
-A versão 4.8.389 mostra o total histórico e os certificados ativos em eventos de extensão. A aceitação exige atualização automática na turma afetada e preservação dos 65 certificados da Velho Chico Run. Base remota `ca916d9ebb576541e208e68d2eaf4e7771310e61`.
+A versão 4.8.390 abre a prévia em PDF de Curso Livre na janela inteira. O aceite exige botões visíveis e PDF na área abaixo deles, com o mesmo arquivo na prévia, na impressão e no download. Base remota `7e2f5564ff56d368253ad72561a6430c583cb0c4`.
 
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-06-certificados-evento-contagem-realtime.md`.
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-06-previa-certificado-livre-tela-cheia.md`.
