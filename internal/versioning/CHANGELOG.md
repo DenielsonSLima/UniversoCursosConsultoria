@@ -1,3 +1,9 @@
+## [4.8.392] - 2026-12-06
+
+- O Histórico permite selecionar certificados de Curso Livre e emitir as segundas vias em um único PDF.
+
+Histórico 4.8.322 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-322.md).
+
 ## [4.8.391] - 2026-12-06
 
 - O CPF aparece com pontos e hífen no PDF do certificado de Curso Livre.
@@ -492,9 +498,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - Turmas EAD: quatro cartões por linha em telas largas e doze turmas por página, com barra compacta para situação e abertura de turma.
 - Busca de turmas responde à digitação; Realtime recupera listas na reconexão e ao voltar à tela, preservando filtros, paginação e erros de consulta.
 
-## [4.8.322] - 2026-11-12
-
-### Corrigido
-- Parceiros: correção do e-mail de primeiro acesso pendente preserva a conta, o CPF e a senha, invalidando links antigos antes do novo envio.
-- Aluno e Professor apresentam o retorno real da entrega, recuperam a mesma tentativa e preservam contas já utilizadas ou compartilhadas.
-- Falha parcial de salvamento distingue o e-mail já corrigido dos demais dados e atualiza os caches de acesso.

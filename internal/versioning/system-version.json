@@ -1,8 +1,8 @@
 {
-  "version": "4.8.391",
+  "version": "4.8.392",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 400,
+  "revision": 401,
   "releasedAt": "2026-12-06",
-  "summary": "Formata o CPF no certificado de Curso Livre"
+  "summary": "Emite segundas vias de certificados de Curso Livre em lote"
 }

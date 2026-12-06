@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getSecretariaContext } from '../shared/secretaria-documentos.service';
 import {
+  createDocumentReissueKey,
   documentValidationService,
 } from '../../../shared/document-validation/document-validation.service';
 import ToastNotification, { useToast } from '../../components/ToastNotification';
 import EmissionsToolbar from './components/EmissionsToolbar';
 import EmissionsTable from './components/EmissionsTable';
+import LivreHistoryBatch from './components/LivreHistoryBatch';
 import ReprintModal from './components/ReprintModal';
 import { isOfficialVectorDocument } from './historico-emissoes.constants';
 import { historicoEmissoesService } from './historico-emissoes.service';
@@ -22,6 +24,7 @@ import type {
 import type { CertificadoAcademico } from '../certificados/certificados.types';
 import { waitForDocumentAssets } from '../../../shared/qrcode/document-assets';
 import {
+  applyPreparedReissue,
   assertEmissionAlignedWithIssue,
   getEmissionRenderKey,
   waitForCanonicalEmissionRender,
@@ -169,19 +172,7 @@ const SecretariaHistoricoEmissoesPage: React.FC = () => {
       );
       const canonicalEmission =
         await historicoEmissoesService.loadEmissionByCode(prepared.code);
-      const preparedEmission: EmissionLog = {
-        ...canonicalEmission,
-        ultima_emissao_em:
-          prepared.lastIssuedAt || canonicalEmission.ultima_emissao_em,
-        validade_ate: prepared.expiresAt,
-        validacao_publica: prepared.validationPublic,
-        quantidade_emissoes:
-          prepared.issueCount || canonicalEmission.quantidade_emissoes + 1,
-        dados_emissao: {
-          ...(canonicalEmission.dados_emissao || {}),
-          validationPublic: prepared.validationPublic,
-        },
-      };
+      const preparedEmission = applyPreparedReissue(canonicalEmission, prepared);
       const resources = isContractDocument(preparedEmission.documento)
         ? {
             template: null,
@@ -352,10 +343,31 @@ const SecretariaHistoricoEmissoesPage: React.FC = () => {
     <div className="space-y-6 text-xs font-sans animate-fadeIn">
       <EmissionsToolbar {...listing.toolbarProps} />
       {listing.error && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800">{listing.error}</p>}
-      <EmissionsTable
-        {...listing.tableProps}
-        onOpenPreview={handleOpenPreview}
-      />
+      {listing.toolbarProps.activeTab === 'certificado_livre' ? (
+        <div key={JSON.stringify([context.userId, listing.batchScope])}>
+          <LivreHistoryBatch
+            tableProps={{ ...listing.tableProps, onOpenPreview: handleOpenPreview }}
+            poloId={context.poloId}
+            userId={context.userId}
+            ready={listing.batchReady}
+            loadPage={listing.loadBatchPage}
+            createPdf={async (emission, preview, getContainer) => {
+              const { blob } = await prepareEadHistoryPdf(emission, preview, getContainer, null);
+              return blob;
+            }}
+            services={{
+              createKey: createDocumentReissueKey,
+              prepare: documentValidationService.prepareReissue,
+              loadEmission: historicoEmissoesService.loadEmissionByCode,
+              loadPreview: emission => historicoEmissoesService.loadPreview(emission, context.poloId),
+              confirm: documentValidationService.reissue,
+            }}
+            onHistoryChanged={() => setReloadVersion(version => version + 1)}
+          />
+        </div>
+      ) : (
+        <EmissionsTable {...listing.tableProps} onOpenPreview={handleOpenPreview} />
+      )}
       {isPreviewOpen && selectedEmission && (
         <ReprintModal
           emission={selectedEmission}

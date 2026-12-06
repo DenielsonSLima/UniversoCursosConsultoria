@@ -27,6 +27,8 @@ jobs:
         env:
           HISTORY_JSDOM_PATH: ${{ runner.temp }}/history-tests/node_modules/jsdom
         run: node scripts/test-history-emission-filters.mjs
+      - name: Segundas vias de Curso Livre em lote
+        run: node --test modules/gestor/secretaria/historico-emissoes/livre-batch-reissue.test.mjs
       - name: RPC real em PostgreSQL isolado
         env:
           PGLITE_MODULE_PATH: ${{ runner.temp }}/history-tests/node_modules/@electric-sql/pglite/dist/index.js

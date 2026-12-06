@@ -33,8 +33,9 @@ export const historicoEmissoesListService = {
 
   async loadEmissions(params: {
     poloId: string; activeTab: string; turmaId: string;
-    modalidade?: string; cursoId?: string; search: string; page: number;
+    modalidade?: string; cursoId?: string; search: string; page: number; pageSize?: number;
   }): Promise<{ emissions: EmissionLog[]; total: number }> {
+    const pageSize = params.pageSize ?? PAGE_SIZE;
     const { data, error } = await supabase.rpc('search_secretaria_emissions_filtered_secure', {
       p_polo_id: params.poloId,
       p_documento: params.activeTab === 'todos' ? null : params.activeTab,
@@ -42,8 +43,8 @@ export const historicoEmissoesListService = {
       p_modalidade: !params.modalidade || params.modalidade === 'todos' ? null : params.modalidade,
       p_curso_id: !params.cursoId || params.cursoId === 'todos' ? null : params.cursoId,
       p_search: params.search.trim(),
-      p_offset: (params.page - 1) * PAGE_SIZE,
-      p_limit: PAGE_SIZE,
+      p_offset: (params.page - 1) * pageSize,
+      p_limit: pageSize,
     });
     if (error) throw error;
     return { emissions: data?.items || [], total: Number(data?.total || 0) };
