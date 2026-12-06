@@ -1,3 +1,7 @@
+## [4.8.391] - 2026-12-06
+
+- O CPF aparece com pontos e hífen no PDF do certificado de Curso Livre.
+
 ## [4.8.390] - 2026-12-06
 
 - A prévia em PDF de Curso Livre ocupa a janela toda e mantém os botões de impressão, download e fechamento visíveis.

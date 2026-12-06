@@ -1,8 +1,8 @@
 {
-  "version": "4.8.390",
+  "version": "4.8.391",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 399,
+  "revision": 400,
   "releasedAt": "2026-12-06",
-  "summary": "Abre a prévia do certificado de Curso Livre em tela cheia"
+  "summary": "Formata o CPF no certificado de Curso Livre"
 }
