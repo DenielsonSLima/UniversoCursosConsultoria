@@ -1,3 +1,9 @@
+## [4.8.389] - 2026-12-06
+
+- O resumo do evento de extensão mostra os certificados emitidos e os ativos. Uma revogação atualiza a turma automaticamente.
+
+Histórico 4.8.319 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-319.md).
+
 ## [4.8.388] - 2026-12-06
 
 - A Gestão apresenta eventos de extensão encerrados em Cursos Livres com resumo, participantes e programação registrada no certificado.
@@ -488,10 +494,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 ### Alterado
 - Início: remove cabeçalho e data repetidos para elevar atalhos e cartões.
 - A Receber: KPIs, abas e filtros seguem a ordem de Contas a Pagar; datas inicial e final ficam após a busca, sem períodos predefinidos nem resumo repetido.
-
-## [4.8.319] - 2026-11-12
-
-### Corrigido
-- Retorno de emissão e cancelamento acompanhado automaticamente, com atualização das listas e dos detalhes quando houver confirmação.
-- Lote aprovado continua nas próximas notas após a confirmação da anterior, preservando pausa explícita, validade e envio único.
-- Continuidade da fila e leituras de acompanhamento separadas do limite de envio fiscal; consulta manual deixa de ser etapa do fluxo.

@@ -26,8 +26,10 @@ const turma = {
 
 const evento = {
   cargaHoraria: 40,
-  participantes: 1,
-  certificados: 1,
+  participantes: 65,
+  certificados: 64,
+  certificadosEmitidos: 65,
+  certificadosAtivos: 64,
   programacao: Array.from({ length: 10 }, (_, index) => ({
     encontro: index + 1,
     titulo: `Atividade ${index + 1}`,
@@ -79,7 +81,7 @@ test('o evento apresenta somente as áreas autorizadas e mantém o fluxo regular
   const { Details, parseLivreEvento, academicLifecycleKeys } = await import(pathToFileURL(outfile).href);
 
   const client = new QueryClient();
-  client.setQueryData([...academicLifecycleKeys.turma(turma.id), 'evento-extensao'], evento);
+  client.setQueryData(academicLifecycleKeys.eventoExtensao(turma.id), evento);
   client.setQueryData(academicLifecycleKeys.alunos(turma.id), [{
     matricula_id: 'matricula-teste',
     nome: 'Participante sintético',
@@ -103,7 +105,7 @@ test('o evento apresenta somente as áreas autorizadas e mantém o fluxo regular
   assert.match(summary, /Evento de extensão/);
   assert.match(summary, /23\/11\/2026 a 29\/11\/2026/);
   assert.match(summary, /40 h/);
-  assert.match(summary, /Certificados emitidos/);
+  assert.match(summary, /Certificados emitidos<\/dt><dd[^>]*>65<\/dd><dd[^>]*>64 ativos<\/dd>/);
   assert.match(summary, /Participantes confirmados/);
   assert.match(summary, /Conclusão registrada por evidência administrativa/);
   assert.doesNotMatch(summary, /Diários|Financeiro|Grade &amp; Profs|Configurações|Turno|INTEGRAL|TurmaResumo/);
@@ -131,6 +133,12 @@ test('o evento apresenta somente as áreas autorizadas e mantém o fluxo regular
 
   assert.deepEqual(parseLivreEvento(evento), evento);
   assert.throws(() => parseLivreEvento({ ...evento, cargaHoraria: 39 }));
-  assert.throws(() => parseLivreEvento({ ...evento, certificados: 2 }));
+  assert.deepEqual(parseLivreEvento({ ...evento, certificados: 0, certificadosAtivos: 0 }), {
+    ...evento, certificados: 0, certificadosAtivos: 0,
+  });
+  assert.throws(() => parseLivreEvento({ ...evento, certificados: 65 }));
+  assert.throws(() => parseLivreEvento({ ...evento, certificadosEmitidos: 66 }));
+  assert.throws(() => parseLivreEvento({ ...evento, certificados: 66, certificadosAtivos: 66 }));
+  assert.throws(() => parseLivreEvento({ ...evento, certificadosEmitidos: '65' }));
   assert.throws(() => parseLivreEvento(null));
 });

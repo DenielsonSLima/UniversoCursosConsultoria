@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../../../lib/supabase';
 import { academicLifecycleKeys } from '../tecnicos/detalhes/academic-lifecycle.keys';
+import { LIVRE_EVENTO_CERTIFICADOS_SOURCE } from '../livres/detalhes/evento/livre-evento.realtime';
 
 export type TurmaPresencialModalidade = 'LIVRE' | 'ESPECIALIZACAO';
 
@@ -19,7 +20,9 @@ export function useTurmaPresencialRealtime({ turmaId, modalidade, channelPrefix 
 
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     let refreshFinanceiro = false;
+    let refreshAcademico = false;
     let subscribedOnce = false;
+    const eventoKey = academicLifecycleKeys.eventoExtensao(turmaId);
     const turmaKeys = [
       academicLifecycleKeys.turma(turmaId),
       ['turma-plano-financeiro-unico', turmaId] as const,
@@ -30,25 +33,35 @@ export function useTurmaPresencialRealtime({ turmaId, modalidade, channelPrefix 
       ['diario-alunos', turmaId] as const,
     ];
 
-    const scheduleRefresh = (financeiro = false) => {
+    const scheduleRefresh = (financeiro = false, somenteEvento = false) => {
       refreshFinanceiro ||= financeiro;
-      turmaKeys.forEach((queryKey) => {
-        void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
-      });
+      refreshAcademico ||= !somenteEvento;
+      if (somenteEvento) {
+        void queryClient.invalidateQueries({ queryKey: eventoKey, exact: true, refetchType: 'none' });
+      } else {
+        turmaKeys.forEach((queryKey) => {
+          void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
+        });
+      }
       if (financeiro) {
         void queryClient.invalidateQueries({ queryKey: ['financeiro-tecnico-recebiveis'], refetchType: 'none' });
         void queryClient.invalidateQueries({ queryKey: ['financeiro-aluno-receivables'], refetchType: 'none' });
       }
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => {
-        turmaKeys.forEach((queryKey) => {
-          void queryClient.refetchQueries({ queryKey, type: 'active', stale: true });
-        });
+        if (refreshAcademico) {
+          turmaKeys.forEach((queryKey) => {
+            void queryClient.refetchQueries({ queryKey, type: 'active', stale: true });
+          });
+        } else {
+          void queryClient.refetchQueries({ queryKey: eventoKey, exact: true, type: 'active', stale: true });
+        }
         if (refreshFinanceiro) {
           void queryClient.refetchQueries({ queryKey: ['financeiro-tecnico-recebiveis'], type: 'active', stale: true });
           void queryClient.refetchQueries({ queryKey: ['financeiro-aluno-receivables'], type: 'active', stale: true });
         }
         refreshFinanceiro = false;
+        refreshAcademico = false;
       }, 300);
     };
 
@@ -57,7 +70,13 @@ export function useTurmaPresencialRealtime({ turmaId, modalidade, channelPrefix 
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'gestao_realtime_events', filter: `turma_id=eq.${turmaId}` },
-        () => scheduleRefresh(),
+        (payload) => {
+          if (payload.new.source_table === LIVRE_EVENTO_CERTIFICADOS_SOURCE) {
+            if (modalidade === 'LIVRE') scheduleRefresh(false, true);
+            return;
+          }
+          scheduleRefresh();
+        },
       )
       .on(
         'postgres_changes',

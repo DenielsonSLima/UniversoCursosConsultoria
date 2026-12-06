@@ -1,8 +1,8 @@
 {
-  "version": "4.8.388",
+  "version": "4.8.389",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 397,
+  "revision": 398,
   "releasedAt": "2026-12-06",
-  "summary": "Apresenta eventos de extensão encerrados em Cursos Livres"
+  "summary": "Distingue certificados emitidos e ativos nos eventos de extensão"
 }
