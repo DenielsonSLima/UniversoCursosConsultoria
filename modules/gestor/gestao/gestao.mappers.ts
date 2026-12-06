@@ -61,6 +61,9 @@ const readCanonicalAcademicCount = (
 export const mapTurma = (t: any): Turma => {
   const matriculas = t.matriculas || [];
   const isEad = t.cursos?.modalidade === 'EAD';
+  const eventoExtensao = t.cursos?.modalidade === 'LIVRE'
+    && t.evento_extensao === true
+    && t.status === 'FINALIZADA';
   const statuses = matriculas.map((matricula: any) => normalizeStatus(matricula.status));
   const alunosAtivos = statuses.filter((status: string) => (
     isEad ? EAD_ACTIVE_STATUSES.has(status) : status === 'ATIVO'
@@ -104,6 +107,10 @@ export const mapTurma = (t: any): Turma => {
     dataPrevisaoTermino: t.data_previsao_termino,
     turno: t.turno,
     status: t.status,
+    ...(eventoExtensao ? {
+      eventoExtensao: true,
+      participantesConcluidosEvento: statuses.filter((status: string) => status === 'CONCLUIDO').length,
+    } : {}),
     alunosMatriculados,
     alunosAtivos,
     alunosPendentes,

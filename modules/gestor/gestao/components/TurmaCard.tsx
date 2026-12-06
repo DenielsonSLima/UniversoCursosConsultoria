@@ -63,7 +63,7 @@ const TurmaCard: React.FC<TurmaCardProps> = ({
              </span>
              {turma.status === 'FINALIZADA' && (
                 <span className="text-[10px] font-medium px-2 py-0.5 rounded flex items-center gap-1 bg-slate-100 text-slate-500">
-                  <CheckCircle2 size={10} /> Finalizada
+                  <CheckCircle2 size={10} /> {turma.eventoExtensao ? 'Evento finalizado' : 'Finalizada'}
                 </span>
              )}
           </div>
@@ -86,7 +86,7 @@ const TurmaCard: React.FC<TurmaCardProps> = ({
             <span className="min-w-0 break-words">{turma.cursoNome}</span>
           </p>
         </div>
-        <div className="relative shrink-0">
+        {!turma.eventoExtensao && <div className="relative shrink-0">
           <button
             type="button"
             onClick={(event) => {
@@ -120,27 +120,27 @@ const TurmaCard: React.FC<TurmaCardProps> = ({
               </button>
             </div>
           )}
-        </div>
+        </div>}
       </div>
 
       <div className="flex flex-col gap-2 mb-3 relative z-10 flex-1">
         <div className="flex items-center justify-between gap-3 text-[11px] font-normal text-[#607286] py-1">
            <div className="flex items-center gap-2">
               <Calendar size={14} className="text-slate-400" />
-              <span>Período Previsto</span>
+              <span>{turma.eventoExtensao ? 'Período de realização' : 'Período Previsto'}</span>
            </div>
            <span className="font-medium text-[#122b42]">{formatCivilDate(turma.dataInicio)} - {formatCivilDate(turma.dataPrevisaoTermino)}</span>
         </div>
 
-        <div className="flex items-center justify-between gap-3 text-[11px] font-normal text-[#607286] py-1">
+        {!turma.eventoExtensao && <div className="flex items-center justify-between gap-3 text-[11px] font-normal text-[#607286] py-1">
            <div className="flex items-center gap-2">
               <Clock size={14} className="text-slate-400" />
               <span>Turno de Aulas</span>
            </div>
            <span className="font-medium text-[#122b42] uppercase">{turma.turno}</span>
-        </div>
+        </div>}
 
-        {showDisciplineProgress && (
+        {showDisciplineProgress && !turma.eventoExtensao && (
           <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
             <div className="mb-2 flex items-center justify-between gap-3">
               <span className="flex items-center gap-2 text-[11px] font-medium text-slate-500">
@@ -193,8 +193,12 @@ const TurmaCard: React.FC<TurmaCardProps> = ({
         )}
       </div>
 
-      {/* Barra de Progresso / Alunos */}
-      <div className="mt-auto relative z-10 pt-3 border-t border-slate-100">
+      {turma.eventoExtensao ? (
+        <div className="mt-auto flex items-center gap-2 border-t border-slate-100 pt-3 text-[13px] font-medium text-[#122b42]">
+          <Users size={16} className={colors.text} aria-hidden="true" />
+          <span>{turma.participantesConcluidosEvento} participantes com conclusão registrada</span>
+        </div>
+      ) : <div className="mt-auto relative z-10 pt-3 border-t border-slate-100">
         <div className="flex justify-between items-center gap-3 mb-2">
           <div className="flex flex-col">
             <span className="text-[11px] font-normal text-[#738498] mb-1">Ocupação da Turma</span>
@@ -232,7 +236,7 @@ const TurmaCard: React.FC<TurmaCardProps> = ({
             style={{ width: `${percentualOcupacao}%` }}
           ></div>
         </div>
-      </div>
+      </div>}
 
     </div>
   );

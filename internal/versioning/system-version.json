@@ -1,8 +1,8 @@
 {
-  "version": "4.8.387",
+  "version": "4.8.388",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 396,
-  "releasedAt": "2026-12-05",
-  "summary": "Exibe a carga horária registrada no validador de Curso Livre"
+  "revision": 397,
+  "releasedAt": "2026-12-06",
+  "summary": "Apresenta eventos de extensão encerrados em Cursos Livres"
 }
