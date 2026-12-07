@@ -497,9 +497,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 ### Corrigido
 - Pix Copia e Cola destacado e selecionável nas duas vias do boleto Banese.
 - Financeiro EAD do aluno oferece Copiar Pix apenas para cobranças abertas com código oficial disponível e sem pagamento.
-
-## [4.8.323] - 2026-11-12
-
-- Turmas EAD: quatro cartões por linha em telas largas e doze turmas por página, com barra compacta para situação e abertura de turma.
-- Busca de turmas responde à digitação; Realtime recupera listas na reconexão e ao voltar à tela, preservando filtros, paginação e erros de consulta.
-
