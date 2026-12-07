@@ -1,3 +1,8 @@
+## [4.8.393] - 2026-12-07
+
+- O Proesc usa o índice existente para conferir o histórico de cancelamentos e renegociações e aguarda antes de repetir uma coleta completa com falha.
+- Páginas técnicas de ciclos com falha há mais de 30 dias são compactadas em lotes, com restauração verificada e sem alterar cobranças ou pagamentos.
+
 ## [4.8.392] - 2026-12-06
 
 - O Histórico permite selecionar certificados de Curso Livre e emitir as segundas vias em um único PDF.
