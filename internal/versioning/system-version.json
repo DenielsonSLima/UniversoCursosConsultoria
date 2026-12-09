@@ -1,8 +1,8 @@
 {
-  "version": "4.8.392",
+  "version": "4.8.393",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 401,
-  "releasedAt": "2026-12-06",
-  "summary": "Emite segundas vias de certificados de Curso Livre em lote"
+  "revision": 402,
+  "releasedAt": "2026-12-07",
+  "summary": "Evita novas varreduras após falhas no Proesc e compacta registros técnicos antigos"
 }
