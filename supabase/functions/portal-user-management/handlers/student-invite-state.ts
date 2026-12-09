@@ -1,6 +1,7 @@
 import type { HandlerContext, Partner } from "../types.ts";
 import type { StudentAccessPatch } from "../student-access.ts";
 import { isUuid } from "../permissions.ts";
+import { normalizeEmail } from "../auth-users.ts";
 
 export const STUDENT_INVITE_CAS_RPC =
   "portal_atualizar_acesso_aluno_por_gestor_cas";
@@ -116,6 +117,9 @@ export const createStudentInviteState = (
 
   return {
     write,
+    matchesUnlinkedEmail: (email: string) => !snapshot.auth_user_id &&
+      normalizeEmail(snapshot.email) === email &&
+      normalizeEmail(snapshot.auth_login_email) === email,
     check: () => write({}),
     markInviteSent: () => {
       inviteSent = true;

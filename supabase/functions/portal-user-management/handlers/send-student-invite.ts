@@ -19,6 +19,7 @@ import { createStudentInviteFailureResponder } from "./student-invite-failure.ts
 import { hasCreatedStudentPassword } from "./student-first-access-state.ts";
 import { createStudentInviteState } from "./student-invite-state.ts";
 import { handleStudentInviteRecovery } from "./student-invite-recovery.ts";
+import { alignUnpreparedStudentEmail } from "./align-unprepared-student-email.ts";
 
 type AuthUserRecord = {
   id: string;
@@ -51,7 +52,7 @@ export const handleSendStudentInvite = async (
   }
 
   const contactEmail = normalizeEmail(options.email || partner.email);
-  const authEmail = normalizeEmail(
+  let authEmail = normalizeEmail(
     partner.auth_login_email || options.email || partner.email,
   );
   const passwordWasCreated = hasCreatedStudentPassword(partner);
@@ -59,7 +60,7 @@ export const handleSendStudentInvite = async (
     partner.acesso_status === "ativo" &&
     partner.troca_senha_obrigatoria === false;
   const state = createStudentInviteState(context, partner);
-  const { failAccess, failInternal } = createStudentInviteFailureResponder(
+  let { failAccess, failInternal } = createStudentInviteFailureResponder(
     context,
     authEmail,
     passwordWasCreated,
@@ -69,7 +70,8 @@ export const handleSendStudentInvite = async (
   if (!authEmail) {
     return failAccess("Identidade de acesso do aluno não configurada.");
   }
-  const canDeliverByEmail = Boolean(
+
+  let canDeliverByEmail = Boolean(
     contactEmail &&
       contactEmail === authEmail &&
       !authEmail.endsWith("@acesso.universocc.invalid"),
@@ -86,6 +88,27 @@ export const handleSendStudentInvite = async (
     );
   }
   const finalRedirect = redirectResolution.redirectTo;
+  if (!canDeliverByEmail && !isSyntheticAuthEmail && !passwordWasCreated) {
+    try {
+      const aligned = await alignUnpreparedStudentEmail(
+        context, partner, options.email, state,
+      );
+      if (aligned) {
+        authEmail = aligned;
+        canDeliverByEmail = true;
+        partner = { ...partner, auth_login_email: aligned };
+        ({ failAccess, failInternal } = createStudentInviteFailureResponder(
+          context, authEmail, passwordWasCreated, state,
+        ));
+      }
+    } catch {
+      if (state.hasFailure()) return state.failureResponse(context);
+      return json({
+        success: false,
+        error: "Não foi possível alinhar o e-mail do primeiro acesso. Atualize o cadastro antes de tentar novamente.",
+      }, 409);
+    }
+  }
 
   if (!passwordWasCreated) {
     const processing = await state.write({
