@@ -1,8 +1,8 @@
 {
-  "version": "4.8.392",
+  "version": "4.8.394",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 401,
-  "releasedAt": "2026-12-06",
-  "summary": "Emite segundas vias de certificados de Curso Livre em lote"
+  "revision": 403,
+  "releasedAt": "2026-12-09",
+  "summary": "Alinha o e-mail de contato na preparação do primeiro acesso do aluno"
 }

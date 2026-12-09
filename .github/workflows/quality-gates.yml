@@ -83,13 +83,13 @@ jobs:
             supabase/functions/portal-user-management/handlers/handler-error-log.test.ts \
             supabase/functions/portal-user-management/handlers/issue-student-temporary-password.test.ts \
             supabase/functions/portal-user-management/handlers/list-partner-email-statuses.test.ts \
+            supabase/functions/portal-user-management/handlers/align-unprepared-student-email.test.ts \
             supabase/functions/portal-user-management/handlers/send-student-invite.error-sanitization.test.ts \
             supabase/functions/portal-user-management/handlers/send-student-invite.test.ts \
             supabase/functions/portal-user-management/handlers/send-student-invite.shared-identity.test.ts \
             supabase/functions/portal-user-management/runtime-contract.test.ts \
             supabase/functions/portal-user-management/student-access.test.ts \
             supabase/tests/student_temporary_password_access.contract.test.ts
-
       - name: Testar acesso e primeiro login do Responsável
         run: |
           deno test --allow-read --allow-env=PORTAL_ALLOWED_REDIRECT_ORIGINS,ALLOWED_REDIRECT_ORIGINS,PUBLIC_SITE_URL,SITE_URL,APP_URL,VITE_PUBLIC_SITE_URL \
