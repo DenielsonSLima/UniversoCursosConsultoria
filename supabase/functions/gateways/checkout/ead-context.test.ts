@@ -196,6 +196,9 @@ Deno.test("titulo existente ignora janela e vagas sem recalcular seus termos", a
       email: "multiacesso@example.com",
     },
     receivable: {
+      gateway_provider: "banese_card",
+      gateway_submission_status: "API_AMBIGUOUS",
+      gateway_status: "CREATING",
       valor: 89.9,
       data_vencimento: "2026-06-10",
       descricao: "Inscricao EAD contratada",
@@ -223,6 +226,51 @@ Deno.test("titulo existente ignora janela e vagas sem recalcular seus termos", a
   assert.equal(context.charge.description, "Inscricao EAD contratada");
   assert.equal(rpcCalls, 1);
   assert.equal(context.checkoutAttempt?.action, "AWAITING_CONFIRMATION");
+});
+
+Deno.test("novo BolePix com cadastro incompleto não reserva cobrança", async () => {
+  const runtime = buildRuntime() as any;
+  runtime.body.alunoId = ALUNO_ID;
+  runtime.body.turmaId = TURMA_ID;
+  runtime.body.presentation = "PIX";
+  let rpcCalls = 0;
+  runtime.admin.rpc = async () => {
+    rpcCalls += 1;
+    return { data: { action: "AWAITING_CONFIRMATION", matriculaId: MATRICULA_ID, attemptId: ATTEMPT_ID,
+      receivableId: RECEIVABLE_ID, inscricaoId: ALUNO_ID, creationToken: null,
+      receivable: { id: RECEIVABLE_ID, matricula_id: MATRICULA_ID, ead_checkout_attempt_id: ATTEMPT_ID,
+        valor: 89.9, data_vencimento: "2026-06-10", descricao: "Inscricao EAD contratada" } }, error: null };
+  };
+  await assert.rejects(() => buildEadCheckoutContext(runtime, {
+    receivableId: "77777777-7777-4777-8777-777777777777",
+    alunoId: ALUNO_ID,
+    courseId: COURSE_ID,
+    turmaId: TURMA_ID,
+    aluno: {
+      id: ALUNO_ID,
+      tipo: "Aluno",
+      email: "multiacesso@example.com",
+    },
+    receivable: {
+      valor: 89.9,
+      data_vencimento: "2026-06-10",
+      descricao: "Inscricao EAD contratada",
+    },
+    turma: {
+      id: TURMA_ID,
+      curso_id: COURSE_ID,
+      polo_id: "66666666-6666-4666-8666-666666666666",
+      status: "ENCERRADA",
+      vagas_totais: 1,
+      matriculas: [{ status: "ATIVO" }],
+    },
+    matricula: {
+      id: MATRICULA_ID,
+      aluno_id: ALUNO_ID,
+      turma_id: TURMA_ID,
+    },
+  }), /Complete seu cadastro/);
+  assert.equal(rpcCalls, 0);
 });
 
 Deno.test("rota Asaas antiga falha fechada para nova cobranca", async () => {
