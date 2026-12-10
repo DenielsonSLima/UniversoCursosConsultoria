@@ -23,7 +23,13 @@ const runtime = (overrides: Record<string, unknown> = {}) => {
     if (table === 'cursos') return { id: courseId, nome: 'Curso sintético', modalidade: fixture.modalidade || 'EAD',
       valor: 129.9, publicar_site: !fixture.private, status: fixture.active ? 'ATIVO' : 'INATIVO',
       financeiro_config: { metodosRecebimento: { pix: fixture.pix, boleto: true, cartao: false } } };
-    if (table === 'parceiros') return { id: alunoId, tipo: 'Aluno' };
+    if (table === 'parceiros') return {
+      id: alunoId, tipo: 'Aluno', nome: 'Aluno Sintético', cpf_cnpj: '12345678900',
+      endereco: fixture.incompletePayer ? '' : 'Rua de Teste',
+      bairro: 'Centro', cep: fixture.incompletePayer ? '' : '49950000',
+      cidade: 'Japoatã', uf: 'SE',
+    };
+    if (table === 'ead_checkout_attempts') return null;
     if (table === 'turmas') return [{ id: fixture.turma, curso_id: courseId, polo_id: poloId, matriculas: [] }];
     if (table === 'payment_gateway_runtime_config') return { enabled: true, active_environment: 'sandbox' };
     if (table === 'payment_gateway_routes') return [{ provider_code: 'banese_card', enabled: true,
@@ -136,4 +142,10 @@ Deno.test('aluno comum continua bloqueado para curso privado sem flag', async ()
 Deno.test('curso sem Pix permite boleto configurado para matrícula pelo gestor', async () => {
   const { value } = runtime({ pix: false });
   assert.equal((await buildEadCheckoutContext(value))?.charge.method, 'BOLETO');
+});
+
+Deno.test('gestor recebe os campos faltantes antes de reservar BolePix', async () => {
+  const { value, calls } = runtime({ incompletePayer: true });
+  await assert.rejects(() => buildEadCheckoutContext(value), /rua, CEP válido/);
+  assert.equal(calls.length, 0);
 });
