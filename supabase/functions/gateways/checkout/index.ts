@@ -9,6 +9,7 @@ import {
 import type { CheckoutRuntime } from "./types.ts";
 import { normalizeErrorMessage, providerLabelFor } from "./utils.ts";
 import { buildEadCheckoutContext } from "./ead-context.ts";
+import { EadBanesePayerIncomplete } from "./ead-banese-payer-preflight.ts";
 import {
   echoCheckoutPresentation,
   loadStudentEadCheckoutTarget,
@@ -141,6 +142,9 @@ Deno.serve(async (req: Request) => {
       req,
     );
   } catch (error) {
+    if (error instanceof EadBanesePayerIncomplete) {
+      return json({ error: error.message, code: "ead_banese_payer_incomplete" }, 422, req);
+    }
     const message = normalizeErrorMessage(error);
     console.error("Erro no payment-checkout:", error);
 
