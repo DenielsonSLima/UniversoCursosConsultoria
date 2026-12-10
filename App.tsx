@@ -29,6 +29,7 @@ const CursosTecnicosPublicPage = lazy(() => import('./modules/public/cursos-tecn
 const CursoTecnicoDetailPage = lazy(() => import('./modules/public/cursos-tecnicos/CursoTecnicoDetailPage'));
 const CursosLivresPublicPage = lazy(() => import('./modules/public/cursos-livres/CursosLivresPublicPage'));
 const CursoLivreDetailPage = lazy(() => import('./modules/public/cursos-livres/CursoLivreDetailPage'));
+const VelhoChicoRunPage = lazy(() => import('./modules/public/cursos-livres/velho-chico-run/VelhoChicoRunPage'));
 const EspecializacaoPublicPage = lazy(() => import('./modules/public/especializacao/EspecializacaoPublicPage'));
 const EspecializacaoDetailPage = lazy(() => import('./modules/public/especializacao/EspecializacaoDetailPage'));
 const EadPublicPage = lazy(() => import('./modules/public/ead/EadPublicPage'));
@@ -109,6 +110,7 @@ const App: React.FC = () => {
         <Route path={TECHNICAL_LANDING_ROUTE_PATTERN} element={<TechnicalLandingRoute />} />
         <Route path="/cursos-livres" element={<CursosLivresPublicPage />} />
         <Route path="/cursos-livres/detalhes/:id" element={<CursoLivreDetailPage />} />
+        <Route path="/velhochicorun26" element={<VelhoChicoRunPage />} />
         <Route path="/especializacao" element={<EspecializacaoPublicPage />} />
         <Route path="/especializacao/detalhes/:id" element={<EspecializacaoDetailPage />} />
 

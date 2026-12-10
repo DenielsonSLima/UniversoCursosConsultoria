@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-type TurnstileAction = 'login' | 'recover' | 'signup' | 'support';
+type TurnstileAction = 'login' | 'recover' | 'signup' | 'support' | 'velhochicorun26';
 export type TurnstileStatus =
   | 'loading'
   | 'verifying'
