@@ -481,10 +481,9 @@ export const buildEadCheckoutContext = async (
     route,
     managerEnrollment,
   };
-  if (checkoutTarget) {
-    assertTargetedEadBanesePayer(aluno, checkoutTarget.receivable, route.providerCode, charge.method);
-  }
+  if (checkoutTarget) assertTargetedEadBanesePayer(aluno, checkoutTarget.receivable, route.providerCode, charge.method);
   const checkoutAttempt = await prepareEadCheckoutAttempt(preparedContext);
+  if (checkoutTarget && checkoutAttempt.action === "CREATE") assertTargetedEadBanesePayer(aluno, {}, route.providerCode, charge.method);
   const receivable = checkoutAttempt.receivable;
   return {
     ...preparedContext,
