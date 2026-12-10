@@ -1,5 +1,8 @@
 {
   "functions": {
+    "api/velho-chico-render.js": {
+      "includeFiles": "{tmp/race-certificate-renderer/**,node_modules/@sparticuz/chromium/bin/**}"
+    },
     "api/social-preview.js": {
       "includeFiles": "dist/_social-share/**"
     }

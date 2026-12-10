@@ -16,13 +16,6 @@ import {
   getEmissionRenderKey,
   waitForCanonicalEmissionRender,
 } from '../reissue-flow';
-import {
-  listPendingRacePdfs,
-  materializeRacePdfs,
-  storeRacePdf,
-  VELHO_CHICO_RUN_POLO_ID,
-  type RacePdfProgress,
-} from '../velho-chico-run-pdfs';
 import EmissionDocumentPages from './EmissionDocumentPages';
 import EmissionsTable from './EmissionsTable';
 import LivreBatchDialog from './LivreBatchDialog';
@@ -60,29 +53,15 @@ export default function LivreHistoryBatch({ tableProps, poloId, userId, ready, l
   const [processed, setProcessed] = useState(0);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [racePendingCount, setRacePendingCount] = useState(0);
-  const [raceProgress, setRaceProgress] = useState<RacePdfProgress | null>(null);
-  const [racePublishing, setRacePublishing] = useState(false);
-  const [raceError, setRaceError] = useState<string | null>(null);
   const renderRef = useRef<HTMLDivElement>(null);
   const active = useRef<AbortController | null>(null);
   const reissueKeys = useRef(new Map<string, string>());
 
   useEffect(() => () => active.current?.abort(), []);
-  useEffect(() => {
-    if (poloId !== VELHO_CHICO_RUN_POLO_ID || !userId) return;
-    const controller = new AbortController();
-    void listPendingRacePdfs(controller.signal).then(items => {
-      if (!controller.signal.aborted) setRacePendingCount(items.length);
-    }).catch(() => {
-      if (!controller.signal.aborted) setRacePendingCount(0);
-    });
-    return () => controller.abort();
-  }, [poloId, userId]);
 
   const eligibleOnPage = tableProps.emissions.filter(item => canReissueLivreInBatch(item, poloId));
   const selectableIds = new Set(eligibleOnPage.map(item => item.id));
-  const selectionDisabled = !ready || selectingAll || batch !== null || racePublishing;
+  const selectionDisabled = !ready || selectingAll || batch !== null;
   const toggleSelection = (items: readonly EmissionLog[]) => {
     if (selectionDisabled || active.current || !items.length) return;
     setSelectionError(null);
@@ -125,36 +104,6 @@ export default function LivreHistoryBatch({ tableProps, poloId, userId, ready, l
       return await createPdf(emission, preview, () => source);
     } finally {
       if (!active.current?.signal.aborted) setRenderTarget(null);
-    }
-  };
-
-  const prepareRacePdfs = async () => {
-    if (active.current || batch || !racePendingCount || poloId !== VELHO_CHICO_RUN_POLO_ID) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    active.current = controller;
-    setRacePublishing(true);
-    setRaceProgress(null);
-    setRaceError(null);
-    try {
-      const items = await listPendingRacePdfs(signal);
-      signal.throwIfAborted();
-      setRacePendingCount(items.length);
-      await materializeRacePdfs(items, {
-        signal,
-        loadEmission: services.loadEmission,
-        loadPreview: services.loadPreview,
-        buildPdf,
-        upload: storeRacePdf,
-        onProgress: setRaceProgress,
-      });
-      const pending = await listPendingRacePdfs(signal);
-      if (!signal.aborted) setRacePendingCount(pending.length);
-    } catch {
-      if (!signal.aborted) setRaceError('Não foi possível concluir a preparação do lote. Você pode retomar os pendentes.');
-    } finally {
-      active.current = null;
-      if (!signal.aborted) setRacePublishing(false);
     }
   };
 
@@ -234,31 +183,6 @@ export default function LivreHistoryBatch({ tableProps, poloId, userId, ready, l
 
   return (
     <div className="space-y-3">
-      {poloId === VELHO_CHICO_RUN_POLO_ID && (racePendingCount > 0 || raceProgress || raceError) && (
-        <section aria-label="Certificados da Velho Chico Run" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-          <div className="space-y-1">
-            <p className="text-xs font-semibold text-slate-800">Certificados da Velho Chico Run</p>
-            <p className="text-xs text-slate-600" role="status">
-              {racePublishing && !raceProgress ? 'Consultando certificados pendentes…'
-                : racePublishing && raceProgress
-                  ? `${raceProgress.prepared + raceProgress.alreadyStored + raceProgress.failed} de ${raceProgress.total} certificados processados.`
-                  : `${racePendingCount} ${racePendingCount === 1 ? 'certificado pendente' : 'certificados pendentes'}.`}
-            </p>
-            {!racePublishing && raceProgress && raceProgress.total > 0 && (
-              <p className="text-xs text-slate-600" role="status">
-                {raceProgress.prepared} preparados · {raceProgress.alreadyStored} já disponíveis · {raceProgress.failed} com falha
-              </p>
-            )}
-            {raceError && <p className="text-xs text-rose-800" role="alert">{raceError}</p>}
-          </div>
-          {racePendingCount > 0 && (
-            <button type="button" className={buttonClass} disabled={selectionDisabled}
-              onClick={() => void prepareRacePdfs()}>
-              {racePublishing ? 'Preparando PDFs…' : 'Preparar PDFs da Velho Chico Run'}
-            </button>
-          )}
-        </section>
-      )}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5">
         <span className="text-xs font-semibold text-slate-700" aria-live="polite">
           {selected.size === 1 ? '1 certificado selecionado' : `${selected.size} certificados selecionados`}

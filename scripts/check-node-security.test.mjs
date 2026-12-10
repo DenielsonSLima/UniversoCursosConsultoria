@@ -45,8 +45,13 @@ test('runtime CLI rejects missing or unknown arguments', () => {
 test('build gate precedes existing build pipeline', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.engines.node, '24.x');
-  assert.equal(pkg.scripts.build,
-    'node scripts/check-node-security.mjs && npm run check:version && vite build && node scripts/generate-social-share-pages.mjs');
+  assert.deepEqual(pkg.scripts.build.split(' && '), [
+    'node scripts/check-node-security.mjs',
+    'npm run check:version',
+    'vite build',
+    'node scripts/build-race-certificate-renderer.mjs',
+    'node scripts/generate-social-share-pages.mjs',
+  ]);
 });
 
 test('social preview preserves responses and logs version only once', async () => {

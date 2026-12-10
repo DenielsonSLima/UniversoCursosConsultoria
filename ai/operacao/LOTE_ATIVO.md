@@ -1,7 +1,7 @@
 # Lote ativo
 
-## Lote: 2026-12-09-certificados-velho-chico-run
+## Lote: 2026-12-10-velho-chico-certificados-automaticos
 
-Disponibiliza os certificados oficiais da Velho Chico Run 2026 no Polo Propriá. Aceite: consulta protegida por primeiro nome e CPF, certificado ativo da turma, prévia e download do mesmo PDF. Base remota `f98d383166c4de4e68277d31b398123ce7f7320a`.
+Gera automaticamente na consulta o PDF oficial já emitido da Velho Chico Run. Aceite: emissão ativa disponível por primeiro nome e CPF, com prévia e download do PDF original, sem preparo manual ou nova emissão. Base remota `e860f6bbed1ed085ecec602b712d13856946cb46`.
 
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-09-certificados-velho-chico-run.md`.
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-10-velho-chico-certificados-automaticos.md`.

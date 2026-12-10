@@ -12,7 +12,7 @@ export async function fetchRaceCertificate(firstName: string, cpf: string, turns
     body: JSON.stringify({ firstName, cpf, turnstileToken }),
     cache: 'no-store',
     credentials: 'omit',
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(70_000),
   }).catch(() => { throw new Error(unavailable); });
 
   if (response.status === 404) {
