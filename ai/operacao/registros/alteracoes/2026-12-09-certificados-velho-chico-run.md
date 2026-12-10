@@ -27,8 +27,9 @@ A página `/velhochicorun26` da versão 4.8.395 atende a turma de extensão do P
 - `ai/operacao/LOTE_ATIVO.md`
 - `ai/operacao/qualidade/limite-linhas-manifestos.json`
 - `ai/operacao/registros/alteracoes/2026-12-09-certificados-velho-chico-run.md`
+- `modules/gestor/secretaria/historico-emissoes/ead-history-print.fixture.mjs`
 
-Total: 23 arquivos.
+Total: 24 arquivos.
 
 ## Validação antes da publicação
 

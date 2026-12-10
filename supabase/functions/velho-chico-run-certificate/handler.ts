@@ -10,7 +10,7 @@ const TURNSTILE_URL =
   "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const BODY_LIMIT = 4096;
 const PDF_LIMIT = 16 * 1024 * 1024;
-const FIRST_NAME = /^\p{L}[\p{L}\p{M}'’\-]{0,79}$/u;
+const FIRST_NAME = /^\p{L}[\p{L}\p{M}'’-]{0,79}$/u;
 const CPF = /^(?:[0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2})$/;
 const VERSIONED_PDF =
   /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/[0-9a-f]{32}\.pdf$/;
@@ -76,7 +76,7 @@ async function readInput(request: Request) {
   }
 
   const reader = request.body.getReader();
-  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const decoder = new globalThis.TextDecoder("utf-8", { fatal: true });
   let bytes = 0;
   let raw = "";
   try {
