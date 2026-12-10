@@ -32,8 +32,9 @@ A consulta de `/velhochicorun26` usa o modelo oficial e a grade congelada da emi
 - `ai/operacao/qualidade/limite-linhas-retired-paths.json`
 - `ai/operacao/registros/alteracoes/2026-12-10-velho-chico-certificados-automaticos.md`
 - `supabase/migrations/20261210031237_velho_chico_preserve_emission_period.sql`
+- `scripts/check-node-security.test.mjs`
 
-Total: 28 arquivos.
+Total: 29 arquivos.
 
 ## Retirada
 
