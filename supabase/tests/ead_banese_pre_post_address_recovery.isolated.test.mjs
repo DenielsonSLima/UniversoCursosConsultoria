@@ -60,7 +60,7 @@ try {
     create function public.banese_ead_replacement_bypass_valid(uuid) returns boolean language sql as $$ select false $$;
     create function internal_contas.mercado_pago_direct_release_transition(public.contas_receber,public.contas_receber) returns boolean language sql as $$ select false $$;
   `);
-  await db.exec(readFileSync(new URL('../migrations/20261210185000_ead_banese_pre_post_address_recovery.sql', import.meta.url),'utf8'));
+  await db.exec(readFileSync(new URL('../migrations/20261210185104_ead_banese_pre_post_address_recovery.sql', import.meta.url),'utf8'));
   await db.exec(`
     create trigger real_external_submission_fence before update on public.contas_receber
     for each row execute function public.enforce_receivable_gateway_submission_fence();
