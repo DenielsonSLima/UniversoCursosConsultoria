@@ -65,6 +65,10 @@
       "destination": "/_social-share/home.html"
     },
     {
+      "source": "/velhochicorun26",
+      "destination": "/_social-share/velhochicorun26.html"
+    },
+    {
       "source": "/ead",
       "destination": "/_social-share/ead.html"
     },

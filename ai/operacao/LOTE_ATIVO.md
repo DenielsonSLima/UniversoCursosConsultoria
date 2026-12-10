@@ -1,7 +1,9 @@
 # Lote ativo
 
-## Lote: 2026-12-10-velho-chico-certificados-automaticos
+## Lote: 2026-12-10-velho-chico-assinaturas
 
-Gera automaticamente na consulta o PDF oficial já emitido da Velho Chico Run. Aceite: emissão ativa disponível por primeiro nome e CPF, com prévia e download do PDF original, sem preparo manual ou nova emissão. Base remota `e860f6bbed1ed085ecec602b712d13856946cb46`.
+Ajusta a posição vertical das assinaturas da diretoria e do aluno na frente dos certificados do curso da Velho Chico Run do Polo Propriá. A consulta pública e a segunda via devem apresentar o modelo atualizado para as emissões existentes. O link compartilhado no WhatsApp deve exibir a identificação visual da corrida.
 
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-10-velho-chico-certificados-automaticos.md`.
+Base remota `3ffdb604b93f88030d6d1f2b5f582bc329f01a0a`.
+
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-10-velho-chico-assinaturas.md`.
