@@ -2,6 +2,8 @@
 
 - O portal EAD mostra os campos de cadastro que faltam antes de gerar Pix ou boleto e preserva a consulta das cobranças já em processamento.
 
+Histórico 4.8.328 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-328.md).
+
 ## [4.8.398] - 2026-12-10
 
 - A aba Participantes dos eventos de extensão exibe o CPF formatado ao lado do nome.
@@ -493,5 +495,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 
 ### Corrigido
 - Notas emitidas compartilham as mesmas colunas e o espaço das ações, inclusive quando a última nota não possui menu de operação, mantendo a interface compacta e responsiva.
-
-Histórico 4.8.328 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-328.md).
