@@ -382,3 +382,28 @@ Deno.test("Endereço incompleto não bloqueia título Banese já registrado", as
   assert.deepEqual(result.options.map((option) => option.id), ["PIX", "BOLETO"]);
   assert.equal(result.bankNotice, undefined);
 });
+
+Deno.test("Tentativa ambígua não vira erro de endereço sem evidência de erro local", async () => {
+  const { runtime } = buildRuntime({
+    payerOverrides: { endereco: "" },
+    titleOverrides: { gateway_provider: "banese_card", gateway_submission_status: "API_AMBIGUOUS" },
+  });
+  const result = await resolveStudentEadPaymentOptions(runtime as any);
+  assert.deepEqual(result.options.map((option) => option.id), ["PIX", "BOLETO"]);
+  assert.equal(result.bankNotice, undefined);
+});
+
+Deno.test("Erro local de endereço já gravado orienta o aluno sem liberar outra emissão", async () => {
+  const { runtime } = buildRuntime({
+    payerOverrides: { endereco: "", cep: "" },
+    titleOverrides: {
+      gateway_provider: "banese_card",
+      gateway_status: "CREATING",
+      gateway_submission_status: "API_AMBIGUOUS",
+      gateway_last_error: "Boleto Banese requer endereco, CEP, bairro, cidade e UF completos do pagador.",
+    },
+  });
+  const result = await resolveStudentEadPaymentOptions(runtime as any);
+  assert.deepEqual(result.options, []);
+  assert.match(result.bankNotice ?? "", /rua, CEP válido\./);
+});
