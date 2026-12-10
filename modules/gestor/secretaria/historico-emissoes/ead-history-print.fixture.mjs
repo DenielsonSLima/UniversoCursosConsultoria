@@ -12,6 +12,12 @@ export const historyPrintIo = {
       loadPreview:async()=>resources(),loadPreviewFresh:async()=>resources(),
       loadEmissionByCode:async()=>structuredClone(window.historyFixture.emission),
     };`,
+  '../velho-chico-run-pdfs': `
+    export const VELHO_CHICO_RUN_POLO_ID='test-event-polo';
+    const unexpectedRaceOperation=async()=>{throw Error('Unexpected race certificate operation in history fixture')};
+    export const listPendingRacePdfs=unexpectedRaceOperation;
+    export const materializeRacePdfs=unexpectedRaceOperation;
+    export const storeRacePdf=unexpectedRaceOperation;`,
   './emission-browser-pdf': `export const createBrowserEmissionDocumentsPdf=async()=>{throw Error('EAD must use its canonical compositor')};`,
   './contract-history-pdf': `export const createContractHistoryPdf=async()=>{throw Error('EAD is not a contract')};`,
   '../useUpdateDocumentIdentity': `export const canUpdateDocumentIdentity=()=>false;export const useUpdateDocumentIdentity=()=>({isUpdating:false,error:null});`,

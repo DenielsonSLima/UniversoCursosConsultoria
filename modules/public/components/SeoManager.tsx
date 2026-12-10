@@ -97,6 +97,12 @@ const ROUTE_METADATA: Record<string, RouteMetadata> = {
     image: '/social-share/validador.jpg',
     robots: 'noindex, follow',
   },
+  '/velhochicorun26': {
+    title: 'Certificados Velho Chico Run 2026 | Universo Cursos e Consultoria',
+    description: 'Consulte seu certificado de participação na Velho Chico Run 2026, no Polo Propriá.',
+    image: '/whatsapp-share.jpg',
+    robots: 'noindex, nofollow',
+  },
 };
 
 const setMetaContent = (selector: string, attribute: 'name' | 'property', key: string, content: string) => {
@@ -110,6 +116,7 @@ const setMetaContent = (selector: string, attribute: 'name' | 'property', key: s
 };
 
 const getMetadataPath = (pathname: string) => {
+  if (pathname === '/velhochicorun26/') return '/velhochicorun26';
   if (pathname === '/cursos-tecnicos' || pathname.startsWith('/cursos-tecnicos/')) return '/cursos-tecnicos';
   if (pathname === '/cursos-livres' || pathname.startsWith('/cursos-livres/')) return '/cursos-livres';
   if (pathname === '/especializacao' || pathname.startsWith('/especializacao/')) return '/especializacao';

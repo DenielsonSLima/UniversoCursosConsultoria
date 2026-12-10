@@ -1,3 +1,7 @@
+## [4.8.395] - 2026-12-09
+
+- Participantes da Velho Chico Run podem consultar certificados ativos da turma do Polo Propriá e baixar o PDF oficial.
+
 ## [4.8.394] - 2026-12-09
 
 - No primeiro acesso do aluno, o convite utiliza o e-mail de contato salvo quando ainda não existe nenhuma conta de acesso. Senhas e logins existentes são preservados.
@@ -490,9 +494,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 ### Corrigido
 - Retorno automático da NFS-e: validação de token do canal privado sem interrupção por expressão regular inválida.
 - Resposta fiscal com identificador NFS aceita somente com chave coincidente e XML comprovando a mesma DPS.
-
-## [4.8.325] - 2026-11-12
-
-### Corrigido
-- Pix Copia e Cola destacado e selecionável nas duas vias do boleto Banese.
-- Financeiro EAD do aluno oferece Copiar Pix apenas para cobranças abertas com código oficial disponível e sem pagamento.
