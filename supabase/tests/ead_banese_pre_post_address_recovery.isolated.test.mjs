@@ -56,6 +56,7 @@ try {
     create function internal_financial_correction.reset_transition_valid(public.contas_receber,public.contas_receber) returns boolean language sql as $$ select false $$;
     create function internal_academic.technical_manual_due_date_correction_bypass_valid(uuid) returns boolean language sql as $$ select false $$;
     create function internal_academic.technical_manual_banese_reissue_bypass_valid(uuid) returns boolean language sql as $$ select false $$;
+    create function internal_academic.technical_manual_banese_expected_terms(public.contas_receber) returns jsonb language sql as $ select null::jsonb $;
     create function public.banese_ead_replacement_bypass_valid(uuid) returns boolean language sql as $$ select false $$;
     create function internal_contas.mercado_pago_direct_release_transition(public.contas_receber,public.contas_receber) returns boolean language sql as $$ select false $$;
   `);
