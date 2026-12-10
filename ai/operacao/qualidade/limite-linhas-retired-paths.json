@@ -75,6 +75,11 @@
       "path": "modules/gestor/emissor-nfse/homologacao/nfse-homologation.css",
       "retiredInManifest": "ai/operacao/registros/alteracoes/2026-11-10-nfse-producao-individual-cancelamento.md",
       "reason": "Interface técnica paralela retirada por solicitação do usuário; emissão integrada às preparações reais de Serviços e alunos."
+    },
+    {
+      "path": "modules/gestor/secretaria/historico-emissoes/velho-chico-run-pdfs.ts",
+      "retiredInManifest": "ai/operacao/registros/alteracoes/2026-12-10-velho-chico-certificados-automaticos.md",
+      "reason": "A consulta da corrida compõe o certificado no servidor e dispensa a ação de preparo manual."
     }
   ]
 }

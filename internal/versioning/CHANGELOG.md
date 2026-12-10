@@ -1,3 +1,7 @@
+## [4.8.396] - 2026-12-10
+
+- A Velho Chico Run passou a gerar automaticamente o PDF oficial de certificados ativos já emitidos, direto na consulta.
+
 ## [4.8.395] - 2026-12-09
 
 - Participantes da Velho Chico Run podem consultar certificados ativos da turma do Polo Propriá e baixar o PDF oficial.
@@ -488,9 +492,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 ### Adicionado
 - Serviços NFS-e geram recebíveis obrigatórios após autorização, com planejamento financeiro, parcelas e opção BolePix em Financeiro > A Receber > Serviços.
 - Cancelamento fiscal encaminha a baixa dos boletos não pagos, com confirmação bancária; pagamentos são preservados e documentos exibem número da NFS-e e descrição integral do serviço.
-
-## [4.8.326] - 2026-11-12
-
-### Corrigido
-- Retorno automático da NFS-e: validação de token do canal privado sem interrupção por expressão regular inválida.
-- Resposta fiscal com identificador NFS aceita somente com chave coincidente e XML comprovando a mesma DPS.

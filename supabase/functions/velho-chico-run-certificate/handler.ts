@@ -1,5 +1,10 @@
 import { isIP } from "node:net";
 import { normalizeCpf } from "../_shared/whatsapp-flow/format.ts";
+import {
+  loadRenderPayload,
+  renderCertificate,
+  validRenderTicket,
+} from "./render.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://www.universocc.com.br",
@@ -22,6 +27,7 @@ const encoder = new TextEncoder();
 type RateLimit = { allowed: boolean; retryAfterSeconds: number };
 
 export type CertificateServices = {
+  cachePdf?: (objectName: string, pdf: Blob, signal: AbortSignal) => Promise<void>;
   turnstileSecret: string;
   rateLimitSecret: string;
   rateLimit: (
@@ -35,7 +41,13 @@ export type CertificateServices = {
     cpf: string,
     signal: AbortSignal,
   ) => Promise<string | null>;
-  downloadPdf: (objectName: string, signal: AbortSignal) => Promise<Blob>;
+  downloadPdf: (
+    objectName: string,
+    signal: AbortSignal,
+  ) => Promise<Blob | null>;
+  startRender: (objectName: string, signal: AbortSignal) => Promise<string>;
+  claimRender: (ticket: string, signal: AbortSignal) => Promise<unknown>;
+  downloadSignature: (path: string, signal: AbortSignal) => Promise<Blob>;
   fetch?: typeof fetch;
 };
 
@@ -65,7 +77,9 @@ function clientIp(request: Request) {
   ) ?? "unknown";
 }
 
-async function readInput(request: Request) {
+async function readJsonObject(
+  request: Request,
+): Promise<Record<string, unknown> | null> {
   const type = request.headers.get("content-type")?.split(";")[0].trim()
     .toLowerCase();
   if (
@@ -89,19 +103,8 @@ async function readInput(request: Request) {
     }
 
     const input = JSON.parse(raw + decoder.decode());
-    if (
-      !input || typeof input.firstName !== "string" ||
-      typeof input.cpf !== "string" ||
-      typeof input.turnstileToken !== "string"
-    ) return null;
-
-    const firstName = input.firstName.normalize("NFC").trim();
-    const rawCpf = input.cpf.trim();
-    const cpf = CPF.test(rawCpf) ? normalizeCpf(rawCpf) : "";
-    const turnstileToken = input.turnstileToken.trim();
-    return FIRST_NAME.test(firstName) && cpf && turnstileToken &&
-        turnstileToken.length <= 2048
-      ? { firstName, cpf, turnstileToken }
+    return input !== null && typeof input === "object" && !Array.isArray(input)
+      ? input
       : null;
   } catch {
     return null;
@@ -109,6 +112,23 @@ async function readInput(request: Request) {
     void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
+}
+
+async function readInput(request: Request) {
+  const input = await readJsonObject(request);
+  if (
+    typeof input?.firstName !== "string" || typeof input.cpf !== "string" ||
+    typeof input.turnstileToken !== "string"
+  ) return null;
+
+  const firstName = input.firstName.normalize("NFC").trim();
+  const rawCpf = input.cpf.trim();
+  const cpf = CPF.test(rawCpf) ? normalizeCpf(rawCpf) : "";
+  const turnstileToken = input.turnstileToken.trim();
+  return FIRST_NAME.test(firstName) && cpf && turnstileToken &&
+      turnstileToken.length <= 2048
+    ? { firstName, cpf, turnstileToken }
+    : null;
 }
 
 async function verifyChallenge(
@@ -148,7 +168,7 @@ export function createCertificateHandler(services: CertificateServices) {
     : null;
 
   async function limit(
-    scope: "ip" | "cpf" | "global",
+    scope: "ip" | "cpf" | "global" | "render-ip",
     identifier: string,
     maxAttempts: number,
     signal: AbortSignal,
@@ -171,7 +191,47 @@ export function createCertificateHandler(services: CertificateServices) {
     );
   }
 
+  async function serveRenderPayload(request: Request) {
+    const headers = responseHeaders("");
+    const error = (status: number, code: string) =>
+      Response.json({ error: code }, { status, headers });
+    if (request.headers.has("origin")) return error(403, "forbidden");
+    if (request.method !== "POST") {
+      headers.set("Allow", "POST");
+      return error(405, "method_not_allowed");
+    }
+
+    try {
+      const input = await readJsonObject(request);
+      if (
+        !input || !validRenderTicket(input.ticket) ||
+        Object.keys(input).length !== 1
+      ) {
+        return error(400, "invalid_input");
+      }
+      const signal = AbortSignal.any([
+        request.signal,
+        AbortSignal.timeout(12_000),
+      ]);
+      const rate = await limit("render-ip", clientIp(request), 600, signal);
+      if (!rate.allowed) return error(429, "rate_limited");
+
+      const payload = await services.claimRender(input.ticket, signal);
+      if (payload === null) return error(404, "not_found");
+      return Response.json(
+        await loadRenderPayload(payload, services.downloadSignature, signal),
+        { headers },
+      );
+    } catch {
+      return error(503, "service_unavailable");
+    }
+  }
+
   return async (request: Request) => {
+    if (new URL(request.url).pathname.split("/").at(-1) === "render-payload") {
+      return serveRenderPayload(request);
+    }
+
     const origin = request.headers.get("origin") ?? "";
     const headers = responseHeaders(origin);
     const error = (status: number, code: string) =>
@@ -214,7 +274,7 @@ export function createCertificateHandler(services: CertificateServices) {
 
       const signal = AbortSignal.any([
         request.signal,
-        AbortSignal.timeout(22_000),
+        AbortSignal.timeout(60_000),
       ]);
       const ip = clientIp(request);
       const ipRate = await limit("ip", ip, 120, signal);
@@ -251,12 +311,27 @@ export function createCertificateHandler(services: CertificateServices) {
         return error(503, "service_unavailable");
       }
 
-      const pdf = await services.downloadPdf(objectName, signal);
+      const cachedPdf = await services.downloadPdf(objectName, signal);
+      const pdf = cachedPdf ??
+        await renderCertificate(
+          fetcher,
+          await services.startRender(objectName, signal),
+          signal,
+        );
       if (
         pdf.size < 6 || pdf.size > PDF_LIMIT ||
         await pdf.slice(0, 5).text() !== "%PDF-"
       ) {
         return error(503, "service_unavailable");
+      }
+      const currentObjectName = await services.findCertificate(
+        input.firstName,
+        input.cpf,
+        signal,
+      );
+      if (currentObjectName !== objectName) return error(404, "not_found");
+      if (!cachedPdf && services.cachePdf) {
+        await services.cachePdf(objectName, pdf, signal).catch(() => {});
       }
 
       headers.set("Content-Type", "application/pdf");

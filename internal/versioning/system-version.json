@@ -1,8 +1,8 @@
 {
-  "version": "4.8.395",
+  "version": "4.8.396",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 404,
-  "releasedAt": "2026-12-09",
-  "summary": "Disponibiliza os certificados oficiais da Velho Chico Run 2026 no Polo Propriá"
+  "revision": 405,
+  "releasedAt": "2026-12-10",
+  "summary": "Gera automaticamente na consulta o PDF oficial já emitido da Velho Chico Run"
 }

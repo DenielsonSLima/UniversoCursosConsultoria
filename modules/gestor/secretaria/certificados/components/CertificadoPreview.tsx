@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Award } from 'lucide-react';
-import { getBlocks, getTemplateBackgroundUrl } from '../../../cadastros/modelos-documentos/diploma/components/DiplomaPreview';
+import { getBlocks } from '../../../cadastros/modelos-documentos/diploma/components/diploma-preview.blocks';
+import { getTemplateBackgroundUrl } from '../../../cadastros/modelos-documentos/diploma/components/diploma-preview.model';
 import type { CertificadoAcademico, EadCertificateCurriculum, EadCertificateCurriculumTable, EadCertificatePage } from '../certificados.types';
 import EadCertificateBlock from './EadCertificateBlock';
 import CertificateProgrammaticTable from './CertificateProgrammaticTable';
@@ -10,7 +11,7 @@ import {
 } from './livre-certificate-curriculum';
 import { curriculumTextToHtml, getCertificateCurriculumText, getEadCertificateCurriculum, getEadCertificateCurriculumTable, MISSING_EAD_CURRICULUM, MISSING_EAD_CURRICULUM_TABLE } from './ead-certificate-curriculum';
 import { hasEadCurriculumTableBlock } from './ead-certificate-layout';
-import { assinaturasService, AssinaturasData } from '../../../configuracoes/assinaturas/assinaturas.service';
+import { assinaturasService, type AssinaturasData } from '../../../configuracoes/assinaturas/assinaturas.service';
 import { DocumentValidationQrCodeImage } from '../../../../shared/document-validation/DocumentValidationQrCodeImage';
 import { getDocumentValidationUrl } from '../../../../shared/document-validation/document-validation.url';
 import { sanitizedHtml } from '../../../../../lib/htmlSanitizer';
@@ -32,6 +33,7 @@ interface CertificadoPreviewProps {
   pdfMode?: boolean;
   showValidationQrCode?: boolean;
   validationCode?: string;
+  signatures?: AssinaturasData;
 }
 
 const CertificadoPreview: React.FC<CertificadoPreviewProps> = ({
@@ -44,6 +46,7 @@ const CertificadoPreview: React.FC<CertificadoPreviewProps> = ({
   pdfMode = false,
   showValidationQrCode = true,
   validationCode,
+  signatures,
 }) => {
   const isTecnico = certificado.modalidade === 'TECNICO';
   const isEad = certificado.modalidade === 'EAD';
@@ -70,7 +73,7 @@ const CertificadoPreview: React.FC<CertificadoPreviewProps> = ({
       : removePublicValidationReferences(content)
   );
   const validationUrl = getDocumentValidationUrl(canonicalValidationCode);
-  const [assinaturas, setAssinaturas] = useState<AssinaturasData>(() => assinaturasService.getSignaturesSync());
+  const [assinaturas, setAssinaturas] = useState<AssinaturasData>(() => signatures ?? assinaturasService.getSignaturesSync());
   const [signatureReadiness, setSignatureReadiness] = useState<
     'loading' | 'ready' | 'error'
   >('loading');
@@ -108,14 +111,18 @@ const CertificadoPreview: React.FC<CertificadoPreviewProps> = ({
       setSignatureReadiness('ready');
     };
 
-    void assinaturasService.getSignatures().then(settleSignatures).catch(() => {
-      settleSignatures(assinaturasService.getSignaturesSync());
-    });
+    if (signatures) {
+      settleSignatures(signatures);
+    } else {
+      void assinaturasService.getSignatures().then(settleSignatures).catch(() => {
+        settleSignatures(assinaturasService.getSignaturesSync());
+      });
+    }
 
     return () => {
       active = false;
     };
-  }, [modelo, shouldRenderVisualTemplate]);
+  }, [modelo, shouldRenderVisualTemplate, signatures]);
 
   const getSignatureUrl = (block: any) => {
     if (!block.signatureSource || block.signatureSource === 'none') {
@@ -469,4 +476,3 @@ const CertificadoPreview: React.FC<CertificadoPreviewProps> = ({
 };
 
 export default CertificadoPreview;
-
