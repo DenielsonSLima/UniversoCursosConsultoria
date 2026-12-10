@@ -1,6 +1,7 @@
 ## [4.8.399] - 2026-12-10
 
 - O portal EAD mostra os campos de cadastro que faltam antes de gerar Pix ou boleto e preserva a consulta das cobranças já em processamento.
+- Uma tentativa comprovadamente interrompida por endereço incompleto antes de chegar ao banco pode ser retomada no mesmo recebível, com registro de auditoria.
 
 Histórico 4.8.328 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-328.md).
 
