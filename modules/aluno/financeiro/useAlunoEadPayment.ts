@@ -85,6 +85,7 @@ const useAlunoEadPayment = ({
         ? 'Pix indisponível neste ambiente.' : 'O Banese ainda não disponibilizou o Pix deste boleto.';
     }
     if (!isEad) return 'O título Banese ainda não está disponível.';
+    if (paymentOptionsQuery.data?.bankNotice) return 'Complete o cadastro para usar esta opção.';
     if (paymentOptionsQuery.isPending) return 'Consultando as opções do curso.';
     if (paymentOptionsQuery.isError) return 'Não foi possível consultar esta opção.';
     return paymentOptions.some(option => option.id === presentation && option.checkoutMethod === 'BOLETO')
@@ -259,6 +260,7 @@ const useAlunoEadPayment = ({
       const message = alunoEadPaymentErrorMessage(error, 'CHECKOUT');
       renderPaymentWindowError(paymentWindow, message);
       showNotice(message, 5500);
+      void paymentOptionsQuery.refetch();
     } finally {
       setIsStarting(false);
     }
@@ -270,8 +272,10 @@ const useAlunoEadPayment = ({
     disabledReasons,
     card,
     cardTarget,
-    paymentOptionsError: isEad && !registeredSummary && paymentOptionsQuery.isError
-      ? alunoEadPaymentErrorMessage(paymentOptionsQuery.error, 'CHECKOUT')
+    paymentOptionsError: isEad && !registeredSummary
+      ? paymentOptionsQuery.data?.bankNotice || (paymentOptionsQuery.isError
+        ? alunoEadPaymentErrorMessage(paymentOptionsQuery.error, 'CHECKOUT')
+        : null)
       : null,
     isStarting,
     panel,
