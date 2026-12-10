@@ -1,8 +1,8 @@
 {
-  "version": "4.8.397",
+  "version": "4.8.398",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 406,
+  "revision": 407,
   "releasedAt": "2026-12-10",
-  "summary": "Ajusta as assinaturas dos certificados e a prévia da Velho Chico Run no WhatsApp"
+  "summary": "Exibe o CPF na lista de participantes dos eventos de extensão"
 }

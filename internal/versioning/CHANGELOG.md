@@ -1,3 +1,7 @@
+## [4.8.398] - 2026-12-10
+
+- A aba Participantes dos eventos de extensão exibe o CPF formatado ao lado do nome.
+
 ## [4.8.397] - 2026-12-10
 
 - As assinaturas do aluno e da diretoria ficam mais abaixo na frente dos certificados da Velho Chico Run do Polo Propriá, com espaço para o código de validação.
@@ -491,9 +495,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 ### Adicionado
 - Caixa identifica Serviços NFS-e realizados, incluindo pagamentos parciais, sem duplicar receitas de Outros Créditos.
 - PDF em tela cheia oferece Completo e Resumido; o resumo usa os agregados canônicos em duas páginas com os mesmos recursos institucionais.
-
-## [4.8.327] - 2026-11-12
-
-### Adicionado
-- Serviços NFS-e geram recebíveis obrigatórios após autorização, com planejamento financeiro, parcelas e opção BolePix em Financeiro > A Receber > Serviços.
-- Cancelamento fiscal encaminha a baixa dos boletos não pagos, com confirmação bancária; pagamentos são preservados e documentos exibem número da NFS-e e descrição integral do serviço.
