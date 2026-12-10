@@ -51,6 +51,7 @@ jobs:
           node supabase/tests/ead_checkout_expiration.isolated.test.mjs
           node supabase/tests/ead_checkout_expiration_release_gate.isolated.test.mjs
           node supabase/tests/ead_checkout_attempts.isolated.test.mjs
+          node supabase/tests/ead_banese_pre_post_address_recovery.isolated.test.mjs
           node supabase/tests/ead_expiration_schedule.isolated.test.mjs
           node supabase/tests/ead_financial_classifier_cache.isolated.test.mjs
           node supabase/tests/ead_expiration_recovery_review.isolated.test.mjs
@@ -68,6 +69,7 @@ jobs:
             supabase/functions/banese/core/adapter/boleto-query-receipt-deadline.test.ts \
             supabase/functions/banese/internal/receipt-deadline.test.ts \
             supabase/functions/gateways/checkout/ead-context.test.ts \
+            supabase/functions/gateways/checkout/ead-banese-local-failure-retry.test.ts \
             supabase/functions/gateways/checkout/ead-checkout-attempt.test.ts \
             supabase/functions/gateways/online-inscription.test.ts \
             supabase/functions/gateways/online-inscription-attempts.test.ts
