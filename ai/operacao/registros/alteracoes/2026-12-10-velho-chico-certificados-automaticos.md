@@ -1,6 +1,6 @@
 # Geração automática dos certificados da Velho Chico Run
 
-A consulta de `/velhochicorun26` usa o modelo oficial e a grade congelada da emissão. O servidor valida a identidade, usa ticket de resgate único e entrega apenas o PDF. O mesmo arquivo alimenta a prévia e o download. O Histórico perde a ação de preparo manual da corrida e mantém o fluxo de segundas vias. A migration `20261210030546` instala as funções privadas de busca e resgate. A transição usa a função Supabase com `verify_jwt=false` e desafio próprio.
+A consulta de `/velhochicorun26` usa o modelo oficial e a grade congelada da emissão. O servidor valida a identidade, usa ticket de resgate único e entrega apenas o PDF. O mesmo arquivo alimenta a prévia e o download. O Histórico perde a ação de preparo manual da corrida e mantém o fluxo de segundas vias. A migration `20261210030546` instala as funções privadas de busca e resgate. A migration `20261210031237` mantém a origem e o período acadêmico da emissão no DTO. A transição usa a função Supabase com `verify_jwt=false` e desafio próprio.
 
 ## Manifesto explícito
 
@@ -31,8 +31,9 @@ A consulta de `/velhochicorun26` usa o modelo oficial e a grade congelada da emi
 - `ai/operacao/qualidade/limite-linhas-manifestos.json`
 - `ai/operacao/qualidade/limite-linhas-retired-paths.json`
 - `ai/operacao/registros/alteracoes/2026-12-10-velho-chico-certificados-automaticos.md`
+- `supabase/migrations/20261210031237_velho_chico_preserve_emission_period.sql`
 
-Total: 27 arquivos.
+Total: 28 arquivos.
 
 ## Retirada
 
