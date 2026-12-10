@@ -1,3 +1,5 @@
+import type { EadCheckoutContext } from "./types.ts";
+
 type Payer = {
   nome?: unknown; cpf_cnpj?: unknown; endereco?: unknown; cep?: unknown;
   bairro?: unknown; cidade?: unknown; uf?: unknown; estado?: unknown;
@@ -69,4 +71,19 @@ export function assertTargetedEadBanesePayer(
   if (mayBeAwaitingBank(title) || hasRegisteredTitle(title)) return;
   const notice = eadBanesePayerNotice(payer, title);
   if (notice) throw new EadBanesePayerIncomplete(notice);
+}
+
+export async function assertNewEadBanesePayer(
+  context: Omit<EadCheckoutContext, "matricula" | "checkoutAttempt">,
+): Promise<void> {
+  if (context.route.providerCode !== "banese_card" || context.charge.method !== "BOLETO") return;
+  // Free coupons use a distinct gratuity operation. The existing coupon
+  // contract still owns discount eligibility and reservation.
+  const notice = eadBanesePayerNotice(context.aluno, {});
+  if (!notice) return;
+  const { data: active, error } = await context.admin.from("ead_checkout_attempts")
+    .select("state").eq("aluno_id", context.aluno.id).eq("turma_id", context.turma.id)
+    .eq("is_current", true).maybeSingle();
+  if (error) throw error;
+  if (!active || active.state === "EXPIRED") throw new EadBanesePayerIncomplete(notice);
 }
