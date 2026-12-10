@@ -1,4 +1,4 @@
-import type { EadCheckoutContext } from "./types.ts";
+import type { EadCheckoutContext, StudentEadCheckoutTarget } from "./types.ts";
 
 type Payer = {
   nome?: unknown; cpf_cnpj?: unknown; endereco?: unknown; cep?: unknown;
@@ -73,7 +73,7 @@ export function assertTargetedEadBanesePayer(
   if (notice) throw new EadBanesePayerIncomplete(notice);
 }
 
-export async function assertNewEadBanesePayer(
+async function assertNewEadBanesePayer(
   context: Omit<EadCheckoutContext, "matricula" | "checkoutAttempt">,
 ): Promise<void> {
   if (context.route.providerCode !== "banese_card" || context.charge.method !== "BOLETO") return;
@@ -86,4 +86,15 @@ export async function assertNewEadBanesePayer(
     .eq("is_current", true).maybeSingle();
   if (error) throw error;
   if (!active || active.state === "EXPIRED") throw new EadBanesePayerIncomplete(notice);
+}
+
+type BeforeReservationContext = Omit<EadCheckoutContext, "matricula" | "checkoutAttempt">;
+export async function assertEadPayerBeforeReservation(
+  context: BeforeReservationContext, target?: StudentEadCheckoutTarget | null,
+) {
+  if (target) {
+    assertTargetedEadBanesePayer(context.aluno, target.receivable, context.route.providerCode, context.charge.method);
+  } else {
+    await assertNewEadBanesePayer(context);
+  }
 }
