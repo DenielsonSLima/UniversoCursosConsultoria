@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Loader2 } from 'lucide-react';
+import { formatCpf } from '../../../../../../lib/documentFormatters';
 import type { Turma } from '../../../gestao.types';
 import { formatCivilDate } from '../../../gestao-date.utils';
 import { academicLifecycleKeys } from '../../../tecnicos/detalhes/academic-lifecycle.keys';
@@ -58,11 +59,12 @@ function TurmaLivreEventoParticipantes({ turmaId }: { turmaId: string }) {
   }
 
   return (
-    <section aria-label="Participantes do evento" className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <table className="w-full table-fixed border-collapse text-left text-[13px]">
+    <section aria-label="Participantes do evento" className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <table className="w-full min-w-[24rem] table-fixed border-collapse text-left text-[13px]">
         <thead className="bg-slate-50 text-xs text-slate-600">
           <tr>
-            <th scope="col" className="px-3 py-2.5 font-semibold sm:px-4">Participante</th>
+            <th scope="col" className="px-3 py-2.5 font-semibold sm:w-1/2 sm:px-4">Participante</th>
+            <th scope="col" className="w-32 px-3 py-2.5 font-semibold sm:w-auto sm:px-4">CPF</th>
             <th scope="col" className="w-28 px-3 py-2.5 font-semibold sm:w-40 sm:px-4">Situação</th>
           </tr>
         </thead>
@@ -70,6 +72,7 @@ function TurmaLivreEventoParticipantes({ turmaId }: { turmaId: string }) {
           {query.data.map((student) => (
             <tr key={student.matricula_id}>
               <th scope="row" className="break-words px-3 py-2.5 font-medium text-slate-800 sm:px-4">{student.nome}</th>
+              <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-600 sm:px-4">{formatCpf(student.cpf) || '—'}</td>
               <td className="break-words px-3 py-2.5 text-slate-600 sm:px-4">
                 {participantStatuses[student.status] || student.status.replace(/_/g, ' ')}
               </td>

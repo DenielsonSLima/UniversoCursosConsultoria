@@ -1,7 +1,7 @@
 # Lote ativo
 
-## Lote: 2026-12-10-velho-chico-assinaturas
+## Lote: 2026-12-10-cpf-participantes-eventos
 
-Ajusta as assinaturas dos certificados da corrida em Propriá, inclusive nas segundas vias, e a prévia da página no WhatsApp. Base remota `3ffdb604b93f88030d6d1f2b5f582bc329f01a0a`.
+Exibe o CPF na aba Participantes dos eventos de extensão da Gestão. Base de produção `8bab73e9233eefe63563934d3e22c80bf798a54e`.
 
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-10-velho-chico-assinaturas.md`.
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-10-cpf-participantes-eventos.md`.

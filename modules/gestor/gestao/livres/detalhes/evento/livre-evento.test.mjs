@@ -85,8 +85,13 @@ test('o evento apresenta somente as áreas autorizadas e mantém o fluxo regular
   client.setQueryData(academicLifecycleKeys.alunos(turma.id), [{
     matricula_id: 'matricula-teste',
     nome: 'Participante sintético',
-    cpf: 'CPF-FIXTURE',
+    cpf: '01234567890',
     status: 'CONCLUIDO',
+  }, {
+    matricula_id: 'matricula-sem-cpf',
+    nome: 'Sem documento',
+    cpf: null,
+    status: 'ATIVO',
   }]);
   t.after(() => client.clear());
 
@@ -117,9 +122,10 @@ test('o evento apresenta somente as áreas autorizadas e mantém o fluxo regular
   assert.doesNotMatch(program, /Certificados emitidos|Financeiro/);
 
   const roster = render(['alunos']);
-  assert.match(roster, /Participante sintético/);
-  assert.match(roster, /Concluído/);
-  assert.doesNotMatch(roster, /CPF-FIXTURE|Frequência|Transferir|Concluir com evidência|Adicionar participantes/);
+  assert.match(roster, />Participante<\/th><th[^>]*>CPF<\/th><th[^>]*>Situação<\/th>/);
+  assert.match(roster, /Participante sintético<\/th><td[^>]*>012\.345\.678-90<\/td><td[^>]*>Concluído</);
+  assert.match(roster, /Sem documento<\/th><td[^>]*>—<\/td><td[^>]*>Registrado</);
+  assert.doesNotMatch(roster, /Frequência|Transferir|Concluir com evidência|Adicionar participantes/);
 
   assert.match(render(['financeiro']), /Nenhuma área da turma liberada/);
 
