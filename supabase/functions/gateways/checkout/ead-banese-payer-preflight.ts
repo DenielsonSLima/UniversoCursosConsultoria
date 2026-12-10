@@ -7,16 +7,35 @@ type ExistingTitle = {
   gateway_payment_id?: string | null;
   gateway_boleto_issued_at?: string | null;
   gateway_submission_status?: string | null;
+  gateway_status?: string | null;
+  gateway_creation_token?: string | null;
+  gateway_boleto_nosso_numero?: string | null;
+  gateway_last_error?: string | null;
 };
 const value = (raw: unknown) => String(raw ?? "").trim();
 const digits = (raw: unknown) => value(raw).replace(/\D/g, "");
 
-export function eadBanesePayerNotice(payer: Payer, title: ExistingTitle): string | null {
-  // Titles already registered are payable as issued; this is a gate for creation only.
-  if (title.gateway_provider === "banese_card" && (
+const hasRegisteredTitle = (title: ExistingTitle) =>
+  title.gateway_provider === "banese_card" && Boolean(
     value(title.gateway_payment_id) || value(title.gateway_boleto_issued_at) ||
     title.gateway_submission_status === "API_REGISTERED"
-  )) return null;
+  );
+
+const mayBeAwaitingBank = (title: ExistingTitle) =>
+  title.gateway_provider === "banese_card" && Boolean(
+    value(title.gateway_creation_token) || value(title.gateway_boleto_nosso_numero) ||
+    title.gateway_status === "CREATING" ||
+    ["API_AMBIGUOUS", "API_REVIEW"].includes(title.gateway_submission_status ?? "")
+  );
+
+const knownLocalAddressError = (title: ExistingTitle) =>
+  !value(title.gateway_boleto_nosso_numero) &&
+  title.gateway_last_error ===
+    "Boleto Banese requer endereco, CEP, bairro, cidade e UF completos do pagador.";
+
+export function eadBanesePayerNotice(payer: Payer, title: ExistingTitle): string | null {
+  // Titles already registered are payable as issued; this is a gate for creation only.
+  if (hasRegisteredTitle(title) || (mayBeAwaitingBank(title) && !knownLocalAddressError(title))) return null;
 
   const fields = [];
   if (!value(payer.nome)) fields.push("nome completo");
@@ -45,6 +64,9 @@ export function assertTargetedEadBanesePayer(
   method: string,
 ): void {
   if (provider !== "banese_card" || method !== "BOLETO") return;
+  // Let the canonical reservation RPC recognize an earlier attempt, without
+  // interpreting its snapshot as permission to start another bank request.
+  if (mayBeAwaitingBank(title) || hasRegisteredTitle(title)) return;
   const notice = eadBanesePayerNotice(payer, title);
   if (notice) throw new EadBanesePayerIncomplete(notice);
 }
