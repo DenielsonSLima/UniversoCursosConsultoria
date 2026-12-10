@@ -26,6 +26,8 @@ const createAdmin = ({
   receivableValue = 89.9,
   receivableStatus = "PENDENTE",
   paidAt = null,
+  payerOverrides = {},
+  titleOverrides = {},
 }: {
   ownerId?: string;
   pixEnabled?: boolean;
@@ -35,10 +37,14 @@ const createAdmin = ({
   receivableValue?: number;
   receivableStatus?: string;
   paidAt?: string | null;
+  payerOverrides?: Record<string, unknown>;
+  titleOverrides?: Record<string, unknown>;
 } = {}) => {
   const queriedRouteMethods: string[] = [];
   const rows: Record<string, Array<Record<string, any>>> = {
-    parceiros: [{ id: ALUNO_ID, tipo: "Aluno", auth_user_id: AUTH_USER_ID }],
+    parceiros: [{ id: ALUNO_ID, tipo: "Aluno", auth_user_id: AUTH_USER_ID,
+      nome: "Aluno de Teste", cpf_cnpj: "123.456.789-00", endereco: "Rua de Teste",
+      cep: "49950-000", bairro: "Centro", cidade: "Japoatã", uf: "SE", ...payerOverrides }],
     contas_receber: [{
       id: RECEIVABLE_ID,
       cliente_id: ownerId,
@@ -50,6 +56,7 @@ const createAdmin = ({
       valor: receivableValue,
       data_vencimento: "2026-08-30",
       descricao: "Inscricao EAD contratada",
+      ...titleOverrides,
     }],
     matriculas: [{ id: MATRICULA_ID, aluno_id: ALUNO_ID, turma_id: TURMA_ID }],
     turmas: [{ id: TURMA_ID, curso_id: COURSE_ID }],
@@ -161,6 +168,8 @@ const buildRuntime = (options: {
   receivableValue?: number;
   receivableStatus?: string;
   paidAt?: string | null;
+  payerOverrides?: Record<string, unknown>;
+  titleOverrides?: Record<string, unknown>;
 } = {}) => {
   const fixture = createAdmin(options);
   return {
@@ -352,4 +361,24 @@ Deno.test("presentation Pix e validada somente sobre BOLETO Banese", () => {
       ),
     /nao permite a apresentacao PIX/i,
   );
+});
+
+Deno.test("Bloqueia Pix e boleto antes da emissão e lista só os campos faltantes", async () => {
+  const { runtime } = buildRuntime({
+    payerOverrides: { endereco: "", numero: "10", cep: "000", bairro: "" },
+  });
+  const result = await resolveStudentEadPaymentOptions(runtime as any);
+  assert.deepEqual(result.options, []);
+  assert.match(result.bankNotice ?? "", /rua, CEP válido, bairro\./);
+  assert.doesNotMatch(result.bankNotice ?? "", /cidade|UF|CPF/);
+});
+
+Deno.test("Endereço incompleto não bloqueia título Banese já registrado", async () => {
+  const { runtime } = buildRuntime({
+    payerOverrides: { endereco: "", bairro: "" },
+    titleOverrides: { gateway_provider: "banese_card", gateway_submission_status: "API_REGISTERED" },
+  });
+  const result = await resolveStudentEadPaymentOptions(runtime as any);
+  assert.deepEqual(result.options.map((option) => option.id), ["PIX", "BOLETO"]);
+  assert.equal(result.bankNotice, undefined);
 });
