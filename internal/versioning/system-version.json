@@ -1,8 +1,8 @@
 {
-  "version": "4.8.398",
+  "version": "4.8.399",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 407,
+  "revision": 408,
   "releasedAt": "2026-12-10",
-  "summary": "Exibe o CPF na lista de participantes dos eventos de extensão"
+  "summary": "Informa os dados de cadastro exigidos para gerar Pix ou boleto EAD"
 }

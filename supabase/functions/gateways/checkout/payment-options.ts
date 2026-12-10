@@ -17,6 +17,7 @@ import type {
   StudentEadCheckoutTarget,
 } from "./types.ts";
 import { UUID_RE } from "./utils.ts";
+import { eadBanesePayerNotice } from "./ead-banese-payer-preflight.ts";
 
 export type EadCheckoutPresentation = "BOLETO" | "PIX";
 
@@ -275,7 +276,10 @@ export const resolveStudentEadPaymentOptions = async (
   );
   const options: PublicEadPaymentOption[] = [];
 
-  if (boleto?.providerCode === "banese_card") {
+  const bankNotice = boleto?.providerCode === "banese_card"
+    ? eadBanesePayerNotice(target.aluno, target.receivable)
+    : null;
+  if (boleto?.providerCode === "banese_card" && !bankNotice) {
     if (courseAllowsPresentation(course, "PIX")) {
       options.push({
         id: "PIX",
@@ -301,7 +305,12 @@ export const resolveStudentEadPaymentOptions = async (
     });
   }
 
-  return { success: true, modalidade: "EAD" as const, options };
+  return {
+    success: true,
+    modalidade: "EAD" as const,
+    options,
+    ...(bankNotice ? { bankNotice } : {}),
+  };
 };
 
 export const validateCheckoutPresentation = (

@@ -71,6 +71,7 @@ export interface StudentEadPaymentOptionsResult {
   success: true;
   modalidade: 'EAD';
   options: StudentEadPaymentOption[];
+  bankNotice?: string;
 }
 
 export interface EnrollmentPaymentOption {

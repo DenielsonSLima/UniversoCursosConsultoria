@@ -1,3 +1,10 @@
+## [4.8.399] - 2026-12-10
+
+- O portal EAD mostra os campos de cadastro que faltam antes de gerar Pix ou boleto e preserva a consulta das cobranças já em processamento.
+- Uma tentativa comprovadamente interrompida por endereço incompleto antes de chegar ao banco pode ser retomada no mesmo recebível, com registro de auditoria.
+
+Histórico 4.8.328 preservado em [arquivo de versões](./changelog/2026-11-12-versao-4-8-328.md).
+
 ## [4.8.398] - 2026-12-10
 
 - A aba Participantes dos eventos de extensão exibe o CPF formatado ao lado do nome.
@@ -489,9 +496,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 
 ### Corrigido
 - Notas emitidas compartilham as mesmas colunas e o espaço das ações, inclusive quando a última nota não possui menu de operação, mantendo a interface compacta e responsiva.
-
-## [4.8.328] - 2026-11-12
-
-### Adicionado
-- Caixa identifica Serviços NFS-e realizados, incluindo pagamentos parciais, sem duplicar receitas de Outros Créditos.
-- PDF em tela cheia oferece Completo e Resumido; o resumo usa os agregados canônicos em duas páginas com os mesmos recursos institucionais.
