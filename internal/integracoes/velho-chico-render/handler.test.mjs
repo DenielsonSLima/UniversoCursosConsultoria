@@ -55,6 +55,7 @@ test('o documento de render só lê imagens do bucket público autorizado', asyn
   await routeRenderAsset(intercept('https://kfekgwyqozhicpfuunpo.supabase.co/storage/v1/object/public/assinaturas/x.png', 'image'), fetcher);
   await routeRenderAsset(intercept('https://kfekgwyqozhicpfuunpo.supabase.co/storage/v1/object/public/documentos/template.png', 'script'), fetcher);
   await routeRenderAsset(intercept('https://kfekgwyqozhicpfuunpo.supabase.co/storage/v1/object/public/documentos/template.png', 'image'), fetcher);
+  await routeRenderAsset(intercept('https://kfekgwyqozhicpfuunpo.supabase.co/storage/v1/object/public/documentos/template.png', 'fetch'), fetcher);
   assert.equal(aborted, 3);
-  assert.equal(fetches, 1);
+  assert.equal(fetches, 2);
 });

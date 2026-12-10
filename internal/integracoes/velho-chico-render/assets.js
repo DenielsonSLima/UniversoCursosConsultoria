@@ -36,7 +36,8 @@ export async function routeRenderAsset(request, fetcher = fetch) {
       await request.continue();
       return;
     }
-    if (request.method() === 'GET' && request.resourceType() === 'image' && isAllowedImage(url)) {
+    const isImageRead = ['image', 'fetch'].includes(request.resourceType());
+    if (request.method() === 'GET' && isImageRead && isAllowedImage(url)) {
       const response = await fetcher(url, { redirect: 'error', signal: AbortSignal.timeout(7000) });
       const mime = response.headers.get('content-type')?.split(';')[0];
       if (response.ok && allowedImageTypes.has(mime)) {
