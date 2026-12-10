@@ -9,7 +9,7 @@ import type {
 } from "./types.ts";
 import { resolveEadCharge, resolveTargetedEadCharge } from "./ead-finance.ts";
 import { prepareEadCheckoutAttempt } from "./ead-checkout-attempt.ts";
-import { assertTargetedEadBanesePayer, assertNewEadBanesePayer } from "./ead-banese-payer-preflight.ts";
+import { assertTargetedEadBanesePayer, assertEadPayerBeforeReservation } from "./ead-banese-payer-preflight.ts";
 import { claimEadBaneseLocalAddressRetry } from "./ead-banese-local-failure-retry.ts";
 import { assertStoredProviderAdapterReady } from "../api/config.ts";
 import {
@@ -482,8 +482,7 @@ export const buildEadCheckoutContext = async (
     route,
     managerEnrollment,
   };
-  if (checkoutTarget) assertTargetedEadBanesePayer(aluno, checkoutTarget.receivable, route.providerCode, charge.method);
-  else await assertNewEadBanesePayer(preparedContext);
+  await assertEadPayerBeforeReservation(preparedContext, checkoutTarget);
   const checkoutAttempt = await claimEadBaneseLocalAddressRetry(preparedContext, checkoutTarget ?? null) ?? await prepareEadCheckoutAttempt(preparedContext);
   if (checkoutAttempt.action === "CREATE") assertTargetedEadBanesePayer(aluno, {}, route.providerCode, charge.method);
   const receivable = checkoutAttempt.receivable;
