@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import sharp from 'sharp';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PUBLIC_PAGES, PUBLIC_NAVIGATION_PATHS, PUBLIC_SITE_URL } from '../modules/public/seo/public-pages.ts';
@@ -80,9 +81,25 @@ test('gerador real produz páginas públicas legíveis sem JavaScript e isola os
   try {
     await createFixture(temporary);
     const stdout = runGenerator(temporary);
-    assert.match(stdout, /30 páginas geradas/);
+    assert.match(stdout, /31 páginas geradas/);
     const output = path.join(temporary, '_social-share');
-    assert.equal((await readdir(output)).filter(filename => filename.endsWith('.html')).length, 31, '30 rotas e um shell neutro');
+    assert.equal((await readdir(output)).filter(filename => filename.endsWith('.html')).length, 32, '31 rotas e um shell neutro');
+
+    await t.test('WhatsApp recebe a imagem da corrida e o endereço oficial sem executar JavaScript', async () => {
+      const document = documentOf(await readFile(path.join(output, 'velhochicorun26.html'), 'utf8'));
+      const raceUrl = 'https://www.universocc.com.br/velhochicorun26';
+      const image = 'https://www.universocc.com.br/social-share/velho-chico-run-2026-certificado-v1.jpg';
+      assert.equal(document.querySelector('link[rel="canonical"]').href, raceUrl);
+      assert.equal(document.querySelector('meta[property="og:url"]').content, raceUrl);
+      for (const selector of ['[property="og:image"]', '[property="og:image:secure_url"]', '[name="twitter:image"]']) {
+        assert.equal(document.querySelector(`meta${selector}`).content, image);
+      }
+      assert.equal(document.querySelector('meta[property="og:title"]').content, 'Velho Chico Run 2026 | Emita seu certificado');
+      assert.equal(document.querySelector('meta[name="twitter:title"]').content, document.title);
+      const metadata = await sharp(path.join(temporary, new URL(image).pathname.slice(1))).metadata();
+      assert.deepEqual([metadata.format, metadata.width, metadata.height], ['jpeg', 1200, 630]);
+      assertBootScript(document);
+    });
 
     await t.test('cada rota pública contém heading, texto, navegação e metadados únicos do manifesto', async () => {
       for (const page of PUBLIC_PAGES) {
@@ -205,6 +222,8 @@ test('escape e renderer preservam config com HTML e sequências de replace como 
 
 test('Vercel encaminha todo o manifesto público e mantém detalhes e fallback separados da Home', async () => {
   const config = JSON.parse(await readFile(path.join(projectRoot, 'vercel.json'), 'utf8'));
+  assert.deepEqual(config.rewrites.find(rewrite => rewrite.source === '/velhochicorun26'),
+    { source: '/velhochicorun26', destination: '/_social-share/velhochicorun26.html' });
   for (const page of PUBLIC_PAGES) {
     const exact = config.rewrites.filter(rewrite => rewrite.source === page.path);
     assert.equal(exact.length, 1, page.path);

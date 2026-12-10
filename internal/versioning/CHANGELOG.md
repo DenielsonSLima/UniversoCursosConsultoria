@@ -1,3 +1,8 @@
+## [4.8.397] - 2026-12-10
+
+- As assinaturas do aluno e da diretoria ficam mais abaixo na frente dos certificados da Velho Chico Run do Polo Propriá, com espaço para o código de validação.
+- O link do evento usa título e imagem da corrida na prévia de compartilhamento no WhatsApp.
+
 ## [4.8.396] - 2026-12-10
 
 - A Velho Chico Run passou a gerar automaticamente o PDF oficial de certificados ativos já emitidos, direto na consulta.

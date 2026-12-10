@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PUBLIC_PAGES, PUBLIC_SITE_URL } from '../modules/public/seo/public-pages.ts';
 import { addPublicPageHtml, clearPublicPageHtml, renderPublicSitemap } from './seo/public-page-html.mjs';
+import { generateVelhoChicoShareImage, RACE_SHARE_SLUG } from './seo/velho-chico-share-image.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, '..');
@@ -33,6 +34,16 @@ const ROUTES = [
   ...PUBLIC_PAGES.map(page => publicRoute(page.path, page.imageSlug, page.title, page.description, {
     canonicalPath: page.canonicalPath, publicPage: page,
   })),
+  publicRoute(
+    '/velhochicorun26',
+    RACE_SHARE_SLUG,
+    'Velho Chico Run 2026 | Emita seu certificado',
+    'Participou da 2ª edição em Propriá? Consulte e baixe seu certificado de participação com o primeiro nome e o CPF da inscrição.',
+    {
+      siteUrl: 'https://www.universocc.com.br',
+      imageAlt: 'Participantes da Velho Chico Run em Propriá, com as marcas da corrida e da Universo. Emita seu certificado.',
+    },
+  ),
   publicRoute(
     '/ead',
     'ead',
@@ -202,10 +213,11 @@ const setAppleTouchIcon = (html, href) => {
 
 const buildRouteHtml = (sourceHtml, metadata) => {
   const canonicalPath = metadata.canonicalPath || metadata.route;
-  const canonicalUrl = `${SITE_URL}${canonicalPath === '/' ? '/' : canonicalPath}`;
+  const siteUrl = metadata.siteUrl || SITE_URL;
+  const canonicalUrl = `${siteUrl}${canonicalPath === '/' ? '/' : canonicalPath}`;
   const imageSlug = metadata.imageSlug || metadata.slug;
-  const imageUrl = `${SITE_URL}/social-share/${imageSlug}.jpg`;
-  const imageAlt = `${metadata.title} — Universo Cursos e Consultoria`;
+  const imageUrl = `${siteUrl}/social-share/${imageSlug}.jpg`;
+  const imageAlt = metadata.imageAlt || `${metadata.title} — Universo Cursos e Consultoria`;
 
   let html = setTitle(sourceHtml, metadata.title);
   if (metadata.alunoPwa) {
@@ -258,6 +270,7 @@ const assertImageExists = async (slug) => {
 
 const sourceHtml = clearPublicPageHtml(await readFile(SOURCE_HTML_PATH, 'utf8'));
 await mkdir(OUTPUT_DIR, { recursive: true });
+await generateVelhoChicoShareImage(PROJECT_ROOT, DIST_DIR);
 
 for (const metadata of ROUTES) {
   const filename = metadata.outputFile || (metadata.route === '/'

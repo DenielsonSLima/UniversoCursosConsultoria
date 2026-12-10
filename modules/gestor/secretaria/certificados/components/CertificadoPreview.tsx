@@ -15,6 +15,7 @@ import { assinaturasService, type AssinaturasData } from '../../../configuracoes
 import { DocumentValidationQrCodeImage } from '../../../../shared/document-validation/DocumentValidationQrCodeImage';
 import { getDocumentValidationUrl } from '../../../../shared/document-validation/document-validation.url';
 import { sanitizedHtml } from '../../../../../lib/htmlSanitizer';
+import { getLivreSignatureY } from './livre-signature-position';
 import { replaceVars, replaceVarsPlain } from './certificado-preview.utils';
 import {
   getMissingRequiredSignatureSources,
@@ -346,7 +347,8 @@ const CertificadoPreview: React.FC<CertificadoPreviewProps> = ({
           </div>
         )}
         {blocks.map((block: any) => {
-          const blockStyle: React.CSSProperties = { left: `${block.x}%`, top: `${block.y}%` };
+          const y = getLivreSignatureY(block, certificado, modelo?.frontSignatureOffsets);
+          const blockStyle: React.CSSProperties = { left: `${block.x}%`, top: `${y}%` };
 
           if (block.type === 'signatureImage' && block.signatureBlend !== false) {
             blockStyle.mixBlendMode = 'multiply';
