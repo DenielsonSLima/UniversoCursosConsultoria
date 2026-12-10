@@ -47,9 +47,11 @@ const queryResultFor = (
       environment: "sandbox",
     }];
   }
-  if (table === "usuarios_sistema") return null;
+  if (table === "usuarios_sistema" || table === "ead_checkout_attempts") return null;
   if (table === "parceiros") {
-    return { id: ALUNO_ID, auth_user_id: AUTH_USER_ID, tipo: "Aluno", email: "aluno@example.com" };
+    return { id: ALUNO_ID, auth_user_id: AUTH_USER_ID, tipo: "Aluno", email: "aluno@example.com",
+      nome: "Aluno de Teste", cpf_cnpj: "12345678900", endereco: "Rua de Teste",
+      cep: "49950-000", bairro: "Centro", cidade: "Japoatã", uf: "SE" };
   }
   if (table === "turmas") {
     return turmasOverride || [{
@@ -353,4 +355,20 @@ Deno.test("recompra reutiliza a reserva do próprio aluno sem ocupar outra vaga"
   }]) as any);
   assert.equal(context?.matricula.id, MATRICULA_ID);
   assert.equal(context?.checkoutAttempt?.receivableId, RECEIVABLE_ID);
+});
+
+Deno.test("compra nova do catálogo mostra endereço faltante antes da reserva", async () => {
+  const runtime = buildRuntime() as any;
+  runtime.admin.from = (table: string) => {
+    const query = createQuery(table);
+    if (table === "parceiros") query.maybeSingle = async () => ({
+      data: { ...queryResultFor(table), endereco: "", cep: "", bairro: "" },
+      error: null,
+    });
+    return query;
+  };
+  let reserved = false;
+  runtime.admin.rpc = async () => { reserved = true; return { data: null, error: null }; };
+  await assert.rejects(() => buildEadCheckoutContext(runtime), /rua, CEP válido, bairro/);
+  assert.equal(reserved, false);
 });
