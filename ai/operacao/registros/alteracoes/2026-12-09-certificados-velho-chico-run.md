@@ -20,7 +20,7 @@ A página `/velhochicorun26` da versão 4.8.395 atende a turma de extensão do P
 - `supabase/functions/velho-chico-run-certificate/handler.ts`
 - `supabase/functions/velho-chico-run-certificate/index.ts`
 - `supabase/functions/velho-chico-run-certificate/handler.test.ts`
-- `supabase/migrations/20261209235500_velho_chico_run_public_certificates.sql`
+- `supabase/migrations/20261210023751_velho_chico_run_public_certificates.sql`
 - `internal/versioning/system-version.json`
 - `internal/versioning/CHANGELOG.md`
 - `internal/versioning/changelog/2026-11-12-versao-4.8.325.md`
