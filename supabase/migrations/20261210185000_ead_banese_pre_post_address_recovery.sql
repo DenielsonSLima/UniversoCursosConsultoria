@@ -313,3 +313,35 @@ revoke all on function public.ead_claim_banese_pre_post_address_failure(uuid,uui
   from public, anon, authenticated;
 grant execute on function public.ead_claim_banese_pre_post_address_failure(uuid,uuid,uuid,timestamptz,text)
   to service_role;
+
+-- A successful normal bind is the only event that closes the old local review.
+-- A timeout/negative response keeps the old review open for reconciliation.
+create function internal_contas.ead_close_recovered_local_address_review()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if new.state='OPEN' and new.transaction_id is not null
+    and (old.state is distinct from new.state or old.transaction_id is distinct from new.transaction_id)
+    and exists (
+      select 1 from internal_contas.ead_banese_local_failure_claims k
+      join public.contas_receber c on c.id=k.receivable_id
+      join public.payment_gateway_transactions t on t.id=new.transaction_id and t.receivable_id=c.id
+      where k.attempt_id=new.id and k.receivable_id=new.receivable_id
+        and c.gateway_submission_status='API_REGISTERED'
+        and c.gateway_boleto_issued_at is not null and c.gateway_creation_token is null
+        and c.gateway_payment_id=t.remote_payment_id and t.provider_code='banese_card'
+        and t.payment_method='BOLETO' and t.environment=c.gateway_environment
+    )
+  then
+    update public.ead_payment_reviews
+    set state='RESOLVED', resolution_action='PRE_POST_ADDRESS_VALIDATION_RECOVERED',
+      resolved_at=pg_catalog.clock_timestamp(),updated_at=pg_catalog.clock_timestamp()
+    where attempt_id=new.id and receivable_id=new.receivable_id
+      and reason='CHECKOUT_CREATION_UNCERTAIN' and state='OPEN' and other_attempt_id is null;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function internal_contas.ead_close_recovered_local_address_review() from public, anon, authenticated, service_role;
+create trigger ead_close_recovered_local_address_review
+after update of state, transaction_id on public.ead_checkout_attempts
+for each row execute function internal_contas.ead_close_recovered_local_address_review();
