@@ -191,7 +191,29 @@ export function toCamel(s: any) {
   return s.tipo === 'Aluno' ? uppercaseAlunoTextFields(result) : result;
 }
 
-export function toSnake(c: any) {
+function mapInitialAccessState(source: any) {
+  return {
+    aceitou_termos_uso: source.aceitouTermosUso ?? source.aceitou_termos_uso ?? false,
+    aceitou_termos_uso_em: source.aceitouTermosUsoEm || source.aceitou_termos_uso_em || null,
+    termos_uso_versao: source.termosUsoVersao || source.termos_uso_versao || null,
+    ...(Object.prototype.hasOwnProperty.call(source, 'trocaSenhaObrigatoria')
+      || Object.prototype.hasOwnProperty.call(source, 'troca_senha_obrigatoria')
+      ? {
+        troca_senha_obrigatoria:
+          source.trocaSenhaObrigatoria ?? source.troca_senha_obrigatoria ?? false,
+      }
+      : {}),
+    ...(source.acessoStatus || source.acesso_status
+      ? { acesso_status: source.acessoStatus || source.acesso_status }
+      : {}),
+    ...(Object.prototype.hasOwnProperty.call(source, 'acessoErro')
+      || Object.prototype.hasOwnProperty.call(source, 'acesso_erro')
+      ? { acesso_erro: source.acessoErro ?? source.acesso_erro ?? null }
+      : {}),
+  };
+}
+
+export function toSnake(c: any, operation: 'insert' | 'update' = 'insert') {
   if (!c) return null;
 
   const source = c.tipo === 'Aluno' ? uppercaseAlunoTextFields(c) : c;
@@ -299,23 +321,7 @@ export function toSnake(c: any) {
     tipo_parceria_id: source.tipoParceriaId || source.tipo_parceria_id || null,
     tipo_pj: source.tipoPj || null,
     tipo_convenio: source.tipoConvenio || null,
-    aceitou_termos_uso: source.aceitouTermosUso ?? source.aceitou_termos_uso ?? false,
-    aceitou_termos_uso_em: source.aceitouTermosUsoEm || source.aceitou_termos_uso_em || null,
-    termos_uso_versao: source.termosUsoVersao || source.termos_uso_versao || null,
-    ...(Object.prototype.hasOwnProperty.call(source, 'trocaSenhaObrigatoria')
-      || Object.prototype.hasOwnProperty.call(source, 'troca_senha_obrigatoria')
-      ? {
-        troca_senha_obrigatoria:
-          source.trocaSenhaObrigatoria ?? source.troca_senha_obrigatoria ?? false,
-      }
-      : {}),
-    ...(source.acessoStatus || source.acesso_status
-      ? { acesso_status: source.acessoStatus || source.acesso_status }
-      : {}),
-    ...(Object.prototype.hasOwnProperty.call(source, 'acessoErro')
-      || Object.prototype.hasOwnProperty.call(source, 'acesso_erro')
-      ? { acesso_erro: source.acessoErro ?? source.acesso_erro ?? null }
-      : {}),
+    ...(operation === 'insert' ? mapInitialAccessState(source) : {}),
     polo_ids: poloIds,
   };
 }

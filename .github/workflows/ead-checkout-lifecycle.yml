@@ -10,6 +10,11 @@ on:
       - 'supabase/functions/banese-ead-checkout-expiration-worker/**'
       - 'supabase/functions/gateways/**'
       - 'modules/aluno/cursos/**'
+      - 'modules/aluno/shared/*eadBankPayer*'
+      - 'modules/aluno/shared/EadBankPayerNotice.tsx'
+      - 'modules/aluno/perfil/**'
+      - 'modules/aluno/financeiro/*EadPayment*'
+      - 'supabase/functions/_shared/ead-banese-payer-profile.ts'
       - 'modules/gestor/gestao/ead/**'
       - '.github/workflows/ead-checkout-lifecycle.yml'
   push:
@@ -22,6 +27,11 @@ on:
       - 'supabase/functions/banese-ead-checkout-expiration-worker/**'
       - 'supabase/functions/gateways/**'
       - 'modules/aluno/cursos/**'
+      - 'modules/aluno/shared/*eadBankPayer*'
+      - 'modules/aluno/shared/EadBankPayerNotice.tsx'
+      - 'modules/aluno/perfil/**'
+      - 'modules/aluno/financeiro/*EadPayment*'
+      - 'supabase/functions/_shared/ead-banese-payer-profile.ts'
       - 'modules/gestor/gestao/ead/**'
       - '.github/workflows/ead-checkout-lifecycle.yml'
 
@@ -42,8 +52,9 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.9.1
-      - name: Preparar PostgreSQL isolado
-        run: npm install --prefix "$RUNNER_TEMP/ead-lifecycle-qa" --no-audit --no-fund @electric-sql/pglite@0.5.8
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Preparar PostgreSQL e DOM isolados
+        run: npm install --prefix "$RUNNER_TEMP/ead-lifecycle-qa" --no-audit --no-fund @electric-sql/pglite@0.5.8 jsdom@26.1.0
       - name: Contratos financeiros e permissões em PostgreSQL
         env:
           PGLITE_MODULE_PATH: ${{ runner.temp }}/ead-lifecycle-qa/node_modules/@electric-sql/pglite/dist/index.js
@@ -68,10 +79,13 @@ jobs:
             supabase/functions/banese/core/adapter/boleto-cancellation-processing.test.ts \
             supabase/functions/banese/core/adapter/boleto-query-receipt-deadline.test.ts \
             supabase/functions/banese/internal/receipt-deadline.test.ts \
+            supabase/functions/gateways/checkout/ead-banese-payer-preflight.test.ts \
             supabase/functions/gateways/checkout/ead-context.test.ts \
             supabase/functions/gateways/checkout/ead-banese-local-failure-retry.test.ts \
             supabase/functions/gateways/checkout/ead-checkout-attempt.test.ts \
             supabase/functions/gateways/online-inscription.test.ts \
             supabase/functions/gateways/online-inscription-attempts.test.ts
       - name: Estados do aluno e devolução comprovada
-        run: node --test modules/aluno/cursos/eadPurchaseState.test.ts
+        env:
+          EAD_TEST_JSDOM_MODULE: ${{ runner.temp }}/ead-lifecycle-qa/node_modules/jsdom/lib/api.js
+        run: node --test modules/aluno/cursos/eadPurchaseState.test.ts modules/aluno/cursos/eadPayerCheckout.interaction.test.mjs

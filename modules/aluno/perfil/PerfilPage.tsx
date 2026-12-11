@@ -1,4 +1,6 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { eadBankOptionsKey, eadAddressReturnUrl } from '../shared/eadBankPayer';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, KeyRound, ShieldCheck, Syringe, User } from 'lucide-react';
 import PerfilDadosTab from './PerfilDadosTab';
@@ -38,6 +40,9 @@ const PerfilPage: React.FC<PerfilPageProps> = ({
   onTechnicalEnrollmentNoticeResolved,
 }) => {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const addressReturnUrl = eadAddressReturnUrl(searchParams);
   const { toasts, removeToast, toast } = useToast();
   const [activeTab, setActiveTab] = useState<PerfilTabId>(initialTab);
   useDocumentosAlunoRealtime(alunoId);
@@ -78,13 +83,16 @@ const PerfilPage: React.FC<PerfilPageProps> = ({
   const updateProfileMutation = useMutation({
     mutationFn: (payload: PerfilUpdatePayload) => alunoPerfilService.updateProfile(alunoId, profile, payload),
     onSuccess: (updatedProfile) => {
-      queryClient.invalidateQueries({ queryKey: alunoPerfilKeys.profile(alunoId) });
+      queryClient.setQueryData(alunoPerfilKeys.profile(alunoId), updatedProfile);
+      void queryClient.invalidateQueries({ queryKey: alunoPerfilKeys.profile(alunoId) });
+      void queryClient.invalidateQueries({ queryKey: eadBankOptionsKey(alunoId) });
       onTechnicalEnrollmentNoticeResolved?.();
       toast.success('Aluno atualizado', 'Seu cadastro foi salvo com sucesso.', {
         avatarUrl: updatedProfile?.foto || profile?.foto,
         avatarName: updatedProfile?.nomeCompleto || updatedProfile?.nome || profile?.nomeCompleto || profile?.nome,
         contextLabel: 'Meu perfil de aluno',
       });
+      if (addressReturnUrl) navigate(addressReturnUrl, { replace: true });
     },
     onError: (error) => {
       console.error(error);
@@ -278,7 +286,8 @@ const PerfilPage: React.FC<PerfilPageProps> = ({
           profile={profile}
           saving={updateProfileMutation.isPending}
           uploadingPhoto={uploadPhotoMutation.isPending}
-          technicalEnrollmentNotice={technicalEnrollmentNotice}
+          technicalEnrollmentNotice={technicalEnrollmentNotice && !addressReturnUrl}
+          editAddress={Boolean(addressReturnUrl)}
           onSave={(payload) => updateProfileMutation.mutate(payload)}
           onPhotoUpload={(file) => uploadPhotoMutation.mutateAsync(file)}
         />

@@ -9,6 +9,7 @@ export interface EadPurchaseState {
   attemptState: string;
   canRebuy: boolean;
   canPay: boolean;
+  canResumeAfterAddress?: boolean;
   reviewRequired: boolean;
 }
 
@@ -25,8 +26,17 @@ export const parseEadPurchaseStates = (value: unknown): EadPurchaseState[] => {
   });
 };
 
-export const getEadPurchaseUi = (purchase?: Pick<EadPurchaseState, 'attemptState' | 'canRebuy' | 'canPay' | 'reviewRequired'> | null) => {
+type PurchaseActionState = Pick<EadPurchaseState, 'attemptState' | 'canRebuy' | 'canPay' | 'canResumeAfterAddress' | 'reviewRequired'>;
+
+export const canResumeEadAddressFailure = (purchase?: PurchaseActionState | null) =>
+  purchase?.attemptState === 'RESERVED' && purchase.canResumeAfterAddress === true;
+
+export const getEadPurchaseUi = (purchase?: PurchaseActionState | null) => {
   if (!purchase) return { message: '', label: 'Comprar curso', disabled: false };
+  if (canResumeEadAddressFailure(purchase)) return {
+    message: 'Confira os dados do cadastro para continuar esta compra.',
+    label: 'Continuar pagamento', disabled: false,
+  };
   if (purchase.reviewRequired) return {
     message: 'Pagamento em análise. A secretaria está verificando a confirmação ou uma possível duplicidade.',
     label: 'Pagamento em análise', disabled: true,
