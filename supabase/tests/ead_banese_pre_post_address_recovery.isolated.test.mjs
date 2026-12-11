@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const entry = pathToFileURL(process.env.PGLITE_MODULE_PATH);
@@ -62,6 +62,22 @@ try {
   `);
   await db.exec(readFileSync(new URL('../migrations/20261210185104_ead_banese_pre_post_address_recovery.sql', import.meta.url),'utf8'));
   await db.exec(`
+    create function public.current_aluno_id() returns uuid language sql stable as $$
+      select nullif(current_setting('test.aluno',true),'')::uuid
+    $$;
+    alter table public.ead_checkout_attempts add curso_id uuid, add turma_id uuid default '00000000-0000-4000-8000-000000000900',
+      add created_at timestamptz default now();
+    alter table public.matriculas add status text default 'PENDENTE';
+    alter table public.contas_receber add polo_id uuid, add turma_id uuid default '00000000-0000-4000-8000-000000000900';
+    alter table public.inscricoes_online add status text default 'AGUARDANDO_PAGAMENTO', add pago_em timestamptz, add confirmado_em timestamptz;
+    alter table public.payment_gateway_transactions add remote_status text;
+    alter table public.banese_ead_checkout_expiration_jobs add state text;
+  `);
+  const migrations = new URL('../migrations/', import.meta.url);
+  const catalogMigrations = readdirSync(migrations).filter((file) => file.endsWith('_ead_catalog_local_address_retry.sql'));
+  assert.equal(catalogMigrations.length,1);
+  await db.exec(readFileSync(new URL(catalogMigrations[0],migrations),'utf8'));
+  await db.exec(`
     create trigger real_external_submission_fence before update on public.contas_receber
     for each row execute function public.enforce_receivable_gateway_submission_fence();
     set test.role = 'service_role';
@@ -86,12 +102,42 @@ try {
     [x.recv,x.attempt,x.aluno,oldDate],
   )).rows[0].value;
   const fixture = await provision(1);
+  const catalog = async (x) => (await db.query(
+    'select public.ead_get_student_checkout_states($1) as states',[x.aluno],
+  )).rows[0].states[0];
+  await db.exec("set test.role='authenticated'");
+  await assert.rejects(() => catalog(fixture),/outro aluno/);
+  await db.query("select set_config('test.aluno',$1,false)",[fixture.aluno]);
+  await db.exec('set role authenticated');
+  const offered = await catalog(fixture);
+  assert.equal(offered.canResumeAfterAddress,true);
+  assert.equal(offered.canPay,false);
+  assert.equal(offered.reviewRequired,true);
+  assert.equal(offered.receivableId,fixture.recv);
+  await db.exec("reset role; set test.role='service_role'");
+  await db.query("update public.parceiros set endereco=null where id=$1",[fixture.aluno]);
+  assert.equal((await catalog(fixture)).canResumeAfterAddress,true,'Can open the missing-address guidance');
+  assert.equal(await claim(fixture),null,'An incomplete saved address cannot claim the reservation');
+  await db.query("update public.parceiros set endereco='Rua' where id=$1",[fixture.aluno]);
+  const anotherReview = await provision(201);
+  await db.query("insert into public.ead_payment_reviews(attempt_id,other_attempt_id,receivable_id,reason,state) values($1,$2,$3,'DUPLICATE_PAYMENT','OPEN')",
+    [id(910),anotherReview.attempt,anotherReview.recv]);
+  assert.equal((await catalog(anotherReview)).canResumeAfterAddress,false);
+  assert.equal(await claim(anotherReview),null,'A related review arriving after projection also fences issuance');
+  const unknown = await provision(301);
+  await db.query("update public.contas_receber set gateway_last_error='Timeout' where id=$1",[unknown.recv]);
+  assert.equal((await catalog(unknown)).canResumeAfterAddress,false);
+  assert.equal(await claim(unknown),null);
+  const withTransaction = await provision(401);
+  await db.query("insert into public.payment_gateway_transactions(id,receivable_id,remote_payment_id) values($1,$2,'remote')",[id(911),withTransaction.recv]);
+  assert.equal((await catalog(withTransaction)).canResumeAfterAddress,false);
   await assert.rejects(db.query("update public.contas_receber set gateway_submission_status=null where id=$1",[fixture.recv]),/Transicao invalida/);
   await db.exec("set test.role='authenticated'");
   await assert.rejects(claim(fixture),/unauthorized/);
   await db.exec("set test.role='service_role'");
   assert.equal(await claim({...fixture,aluno:id(900)}),null);
   const bank = await provision(101,'123456789');
+  assert.equal((await catalog(bank)).canResumeAfterAddress,false);
   assert.equal(await claim(bank),null);
   const [r1,r2] = await Promise.all([claim(fixture),claim(fixture)]);
   const valid = [r1,r2].filter(Boolean);
@@ -99,6 +145,7 @@ try {
   assert.equal(valid[0].receivableId,fixture.recv);
   assert.equal(valid[0].matriculaId,fixture.matricula);
   assert.notEqual(valid[0].creationToken,fixture.oldToken);
+  assert.equal((await catalog(fixture)).canResumeAfterAddress,false,'The same attempt cannot be reopened after its claim');
   assert.equal(await claim(fixture),null,'Retry after lost response cannot win a second claim');
   assert.equal((await db.query('select state from public.ead_payment_reviews where attempt_id=$1',[fixture.attempt])).rows[0].state,'OPEN');
   const tx = id(800);
@@ -107,6 +154,7 @@ try {
   await db.query("insert into public.payment_gateway_transactions values($1,$2,$3,'123456789','banese_card','BOLETO','sandbox')",[tx,fixture.recv,fixture.insc]);
   await db.query("update public.ead_checkout_attempts set state='OPEN',transaction_id=$2 where id=$1",[fixture.attempt,tx]);
   assert.equal((await db.query('select state from public.ead_payment_reviews where attempt_id=$1',[fixture.attempt])).rows[0].state,'RESOLVED');
+  assert.equal((await catalog(fixture)).canResumeAfterAddress,false);
   console.log('BolePix local retry: access, fence, single claim, replay and confirmed bind verified.');
 } finally {
   await db.close();

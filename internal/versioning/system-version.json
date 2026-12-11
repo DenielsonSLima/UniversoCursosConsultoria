@@ -1,8 +1,8 @@
 {
-  "version": "4.8.399",
+  "version": "4.8.400",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 408,
+  "revision": 409,
   "releasedAt": "2026-12-10",
-  "summary": "Informa os dados de cadastro exigidos para gerar Pix ou boleto EAD"
+  "summary": "Orienta o cadastro de endereço no catálogo EAD e permite continuar a mesma compra após a correção"
 }

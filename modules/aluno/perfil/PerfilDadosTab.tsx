@@ -18,6 +18,7 @@ interface PerfilDadosTabProps {
   saving: boolean;
   uploadingPhoto: boolean;
   technicalEnrollmentNotice?: boolean;
+  editAddress?: boolean;
   onSave: React.Dispatch<PerfilUpdatePayload>;
   onPhotoUpload: (file: File) => void | Promise<void>;
 }
@@ -27,6 +28,7 @@ const PerfilDadosTab: React.FC<PerfilDadosTabProps> = ({
   saving,
   uploadingPhoto,
   technicalEnrollmentNotice = false,
+  editAddress = false,
   onSave,
   onPhotoUpload,
 }) => {
@@ -37,8 +39,8 @@ const PerfilDadosTab: React.FC<PerfilDadosTabProps> = ({
   const form = usePerfilDadosForm({ profile, editing, technicalEnrollmentNotice, onSave });
 
   useEffect(() => {
-    if (technicalEnrollmentNotice) setEditing(true);
-  }, [technicalEnrollmentNotice]);
+    if (technicalEnrollmentNotice || editAddress) setEditing(true);
+  }, [technicalEnrollmentNotice, editAddress]);
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();

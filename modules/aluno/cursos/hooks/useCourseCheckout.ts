@@ -15,7 +15,7 @@ import {
 } from '../../shared/paymentWindow';
 import { fetchBaneseBoletoDocument } from '../../shared/baneseBoletoDocument';
 import { isOperationalCardId } from '../../shared/mercado-pago-card.service';
-import { getEadPurchaseUi } from '../eadPurchaseState';
+import { canResumeEadAddressFailure, getEadPurchaseUi } from '../eadPurchaseState';
 import { useEadCouponCheckout } from '../../../ead/cupons/hooks/useEadCouponCheckout';
 import { assertEadCouponsEnvironment } from '../../../ead/cupons/coupons-environment';
 
@@ -285,6 +285,12 @@ export const useCourseCheckout = ({
       }
     }
     const paymentMethod = String(paymentSelection?.method || '').toUpperCase();
+    const existing = course.eadPurchase;
+    const addressRetry = isEadCheckout && canResumeEadAddressFailure(existing);
+    if (addressRetry && (couponCode || paymentMethod !== 'BOLETO' || !isOperationalCardId(existing.receivableId))) {
+      setCheckoutError('Para continuar esta compra, selecione Pix ou boleto da cobrança original.');
+      return;
+    }
     const wantsInlineBolePix = paymentSelection?.presentation === 'PIX';
     const opensBoletoInNewTab = isEadCheckout
       && paymentMethod === 'BOLETO'
@@ -293,8 +299,7 @@ export const useCourseCheckout = ({
       ? preparePaymentWindow()
       : null;
     const couponKey = JSON.stringify([alunoId, course.id, turma?.id, couponCode, paymentSelection?.method, paymentSelection?.installments, paymentSelection?.presentation]);
-    const existing = course.eadPurchase;
-    const receivableId = isEadCheckout && !couponCode && existing?.canPay === true && isOperationalCardId(existing.receivableId)
+    const receivableId = isEadCheckout && !couponCode && (existing?.canPay === true || addressRetry) && isOperationalCardId(existing.receivableId)
       ? existing.receivableId : null;
     let requestId = couponCode ? couponRequestId || couponRequestIds.current.get(couponKey) : undefined;
     if (!requestId) {

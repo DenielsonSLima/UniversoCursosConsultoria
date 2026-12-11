@@ -22,6 +22,15 @@ test('pagamento em revisão bloqueia outra emissão mesmo com flags antigas', ()
   assert.throws(() => parseEadPurchaseStates([state('OPEN', { canPay: 'true' })]), /incompletos/);
 });
 
+test('retoma somente a reserva com falha de endereço reconhecida pelo servidor', () => {
+  const flags = { canResumeAfterAddress: true, reviewRequired: true };
+  assert.equal(getEadPurchaseUi(state('RESERVED', flags)).label, 'Continuar pagamento');
+  assert.equal(getEadPurchaseUi(state('RESERVED', flags)).disabled, false);
+  assert.equal(getEadPurchaseUi(state('RESERVED', { reviewRequired: true })).disabled, true);
+  assert.equal(getEadPurchaseUi(state('PAID_REVIEW', flags)).disabled, true);
+  assert.equal(getEadPurchaseUi(state('RESERVED', { ...flags, canResumeAfterAddress: 'true' })).disabled, true);
+});
+
 test('feedback de checkout legado mantém confirmação visível e baixa aguarda projeção do acesso', () => {
   assert.equal(getEadBlockedCheckoutUi({ awaitingConfirmation: true })?.label, 'Aguardando confirmação');
   assert.equal(getEadBlockedCheckoutUi({ paymentReviewRequired: true })?.disabled, true);

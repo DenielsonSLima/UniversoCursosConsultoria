@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { RefreshCw, X } from 'lucide-react';
 
+import EadBankPayerNotice from '../shared/EadBankPayerNotice';
 import AlunoPaymentMethodChoices, { type PaymentMethodReasons } from '../shared/AlunoPaymentMethodChoices';
 import {
   formatAlunoFinancialCurrency,
@@ -17,6 +18,7 @@ interface AlunoEadPaymentChoiceModalProps {
   method?: AlunoEadPaymentMethod;
   disabledReasons: PaymentMethodReasons;
   optionsError: string | null;
+  bankNotice?: string | null;
   isStarting: boolean;
   onMethodChange: (method: AlunoEadPaymentMethod) => void;
   onClose: () => void;
@@ -30,6 +32,7 @@ const AlunoEadPaymentChoiceModal: React.FC<AlunoEadPaymentChoiceModalProps> = ({
   method,
   disabledReasons,
   optionsError,
+  bankNotice,
   isStarting,
   onMethodChange,
   onClose,
@@ -115,6 +118,7 @@ const AlunoEadPaymentChoiceModal: React.FC<AlunoEadPaymentChoiceModalProps> = ({
             </div>
           </div>
           <AlunoPaymentMethodChoices reasons={disabledReasons} selected={method} busy={isStarting} onSelect={onMethodChange} />
+          {bankNotice && <EadBankPayerNotice message={bankNotice} />}
           {optionsError && (
             <div className="rounded-2xl border border-rose-100 bg-rose-50 p-4 text-xs font-bold leading-relaxed text-rose-700" role="alert">
               <p>{optionsError}</p>

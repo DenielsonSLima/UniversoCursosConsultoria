@@ -1,3 +1,8 @@
+## [4.8.400] - 2026-12-10
+
+- O catálogo EAD confere o endereço salvo antes de oferecer Pix ou boleto. Quem precisa completar o cadastro pode abrir o perfil e voltar à compra.
+- Uma compra interrompida antes do envio ao banco pode continuar na mesma cobrança após a correção do endereço.
+
 ## [4.8.399] - 2026-12-10
 
 - O portal EAD mostra os campos de cadastro que faltam antes de gerar Pix ou boleto e preserva a consulta das cobranças já em processamento.
@@ -492,7 +497,4 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - Serviços em Contas a Receber segue o padrão de Técnico/EAD, com resumo, filtros, grupos, parcelas e recebimento canônico.
 - Notas canceladas mostram o motivo do bloqueio e preservam o histórico; o servidor impede novas baixas nesse estado.
 
-## [4.8.329] - 2026-11-12
-
-### Corrigido
-- Notas emitidas compartilham as mesmas colunas e o espaço das ações, inclusive quando a última nota não possui menu de operação, mantendo a interface compacta e responsiva.
+Histórico 4.8.329 preservado em [arquivo de versões](./changelog/2026-12-10-versao-4-8-329.md).

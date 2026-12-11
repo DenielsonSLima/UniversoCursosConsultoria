@@ -6,21 +6,24 @@ import {
   buildEadCheckoutSubmission, formatEadCheckoutMoney, resolveEadCheckoutOptions,
 } from '../eadCheckoutOptions';
 import AlunoPaymentMethodChoices, { studentPaymentMethods, type PaymentMethodReasons } from '../../shared/AlunoPaymentMethodChoices';
+import EadBankPayerNotice from '../../shared/EadBankPayerNotice';
 import EadCouponField from './cupons/EadCouponField';
 
 interface Props {
   view: any;
   existingTitle?: boolean;
+  bankNotice?: string | null;
+  allowCoupon?: boolean;
   bankReasons?: Pick<PaymentMethodReasons, 'PIX' | 'BOLETO'>;
   cartaoEmbutido?: { form: React.ReactNode; tracking: boolean; bankBlockReason: string | null; reason: string | null; amount?: number };
 }
 
-export default function EadCheckoutReviewModal({ view, cartaoEmbutido, existingTitle, bankReasons }: Props) {
+export default function EadCheckoutReviewModal({ view, cartaoEmbutido, existingTitle, bankReasons, bankNotice, allowCoupon = true }: Props) {
   const {
     eadCheckoutReview, setEadCheckoutReview, eadPaymentMethod, setEadPaymentMethod,
     setEadInstallments, checkoutMutation, startCheckout, checkoutError,
   } = view;
-  const coupon: EadCouponCheckoutState | undefined = view.eadCoupon;
+  const coupon: EadCouponCheckoutState | undefined = allowCoupon ? view.eadCoupon : undefined;
   const quote = coupon?.quote;
   const trackingCard = cartaoEmbutido?.tracking === true;
   const free = !trackingCard && quote?.discountPercent === 100;
@@ -56,7 +59,7 @@ export default function EadCheckoutReviewModal({ view, cartaoEmbutido, existingT
         onKeyDown={event => {
           if (event.key === 'Escape') { event.stopPropagation(); close(); }
           if (event.key === 'Tab') {
-            const items = dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),iframe,[tabindex="0"]');
+            const items = dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),a[href],iframe,[tabindex="0"]');
             if (!items?.length) return;
             const first = items[0], last = items[items.length - 1];
             if (event.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) { event.preventDefault(); last.focus(); }
@@ -77,6 +80,9 @@ export default function EadCheckoutReviewModal({ view, cartaoEmbutido, existingT
             <p className="mt-1 text-2xl font-black text-[#001a33]">{formatEadCheckoutMoney(amount)}</p>
           </div>
           {coupon && !trackingCard && <EadCouponField coupon={coupon} disabled={busy} />}
+          {bankNotice && !free && !trackingCard && (
+            <EadBankPayerNotice message={bankNotice} courseId={eadCheckoutReview.course.id} />
+          )}
           <AlunoPaymentMethodChoices reasons={reasons} selected={selectedMethod} busy={busy}
             onSelect={method => { setEadPaymentMethod(method); setEadInstallments(1); }} />
           {embeddedCard || (free || selectedMethod) && <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 text-xs font-bold leading-relaxed text-slate-600">

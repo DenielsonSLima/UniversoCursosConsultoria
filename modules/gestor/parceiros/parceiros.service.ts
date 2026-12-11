@@ -49,7 +49,7 @@ const updatePartnerEmail = createPartnerEmailUpdater({
   getIdentity: id => portalActivationService.getPartnerGoogleIdentityStatus(id),
   correct: payload => portalActivationService.correctPartnerEmail(payload),
   save: async (id, data, omitEmail) => {
-    const dbData = toSnake(data);
+    const dbData = toSnake(data, 'update');
     if (omitEmail) delete dbData.email;
     const { data: updated, error } = await supabase.from('parceiros').update(dbData).eq('id', id).select().single();
     if (error) throw error;

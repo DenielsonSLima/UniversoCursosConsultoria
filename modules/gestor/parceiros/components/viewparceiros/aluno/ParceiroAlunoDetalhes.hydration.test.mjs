@@ -73,16 +73,26 @@ const bundle = await build({
         `,
         service: `
           import {fixture} from 'hydration-fixture';
-          import {toSnake} from './modules/gestor/parceiros/utils/parceiro-mappers';
-          import {validateAlunoProfessorIdentity} from './modules/gestor/parceiros/utils/parceiro-validators';
-          export const parceirosService={ getById:id=>fixture.getPartner(id),
-            update:async(id,data)=>{validateAlunoProfessorIdentity(data);
-              fixture.writes.push({id,payload:toSnake(data)});
-              return fixture.updatePartner ? fixture.updatePartner(id,data) : data;} };
+          import {parceirosService as service} from './modules/gestor/parceiros/parceiros.service.ts';
+          service.getById=id=>fixture.getPartner(id);
+          export const parceirosService={getById:service.getById,
+            update:(id,data)=>fixture.updatePartner ? fixture.updatePartner(id,data) : service.update(id,data)};
         `,
         portal: 'export const portalActivationService={};',
         academic: 'export const DEFAULT_CONFIGS={};export const academicosService={};',
-        supabase: 'export const supabase={};',
+        supabase: `
+          import {fixture} from 'hydration-fixture';
+          export const supabase={from(table) {
+            if (table!=='parceiros') throw new Error('Tabela inesperada');
+            return {update(payload) {
+              return {eq(field,id) {
+                if (field!=='id') throw new Error('Filtro inesperado');
+                fixture.writes.push({id,payload});
+                return {select:()=>({single:async()=>({data:{id,...payload},error:null})})};
+              }};
+            }};
+          }};
+        `,
         toast: 'export const useToast=()=>({toasts:[],removeToast(){},toast:{success(){},error(){}}});export default function Toast(){}',
         navigation: 'export const alunoTabs=[{id:"dados",label:"Cadastro"}];export default function Navigation(){}',
       };
@@ -149,7 +159,7 @@ test('resumo global em cache fresco não monta formulário nem permite salvar an
   } finally { session.close(); }
 });
 
-test('resumo apenas no cabeçalho e dados completos no formulário preservam campos e termos ao salvar', async () => {
+test('edição de endereço com rascunho antigo preserva aceite e acesso confirmados desde a abertura', async () => {
   const client=prepare();
   const pending=deferred();fixture.getPartner=()=>pending.promise;
   const session=observe(client);
@@ -158,13 +168,20 @@ test('resumo apenas no cabeçalho e dados completos no formulário preservam cam
     pending.resolve(full);await session.done();
     const mounted=form(render(session.observer));
     const baseline=ui.normalizeAlunoFormData(mounted.props.aluno);
-    await mounted.props.onChange(ui.prepareAlunoSaveData({ ...baseline, observacao:'ATUALIZADA' }, baseline));
+    const address = { endereco:'RUA ATUALIZADA', numero:'41', bairro:'CENTRO',
+      cidade:'MACEIÓ', uf:'AL', cep:'57000-001' };
+    const stale = { ...baseline, aceitouTermosUso:false, aceitouTermosUsoEm:null,
+      termosUsoVersao:null, trocaSenhaObrigatoria:true, acessoStatus:'pendente', acessoErro:'anterior' };
+    await mounted.props.onChange(ui.prepareAlunoSaveData({ ...stale, ...address }, stale));
     const saved=fixture.writes[0];
     assert.equal(saved.id, full.id);
-    for(const [field,value] of Object.entries({email:full.email,endereco:full.endereco,
-      nome_mae:full.nomeMae,pcd:true,aceitou_termos_uso:true,
-      aceitou_termos_uso_em:full.aceitouTermosUsoEm,termos_uso_versao:full.termosUsoVersao})) {
+    for(const [field,value] of Object.entries({...address,email:full.email,nome_mae:full.nomeMae,pcd:true})) {
       assert.equal(saved.payload[field],value,field);
+    }
+    for (const field of ['aceitou_termos_uso','aceitou_termos_uso_em','termos_uso_versao',
+      'troca_senha_obrigatoria','acesso_status','acesso_erro','auth_user_id','auth_login_email',
+      'matricula_acesso','email_validado_gestor_em','senha_atualizada_em']) {
+      assert.equal(Object.hasOwn(saved.payload,field),false,field);
     }
   } finally { session.close(); }
 });

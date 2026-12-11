@@ -328,6 +328,7 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
           method={eadPayment.method}
           disabledReasons={eadPayment.disabledReasons}
           optionsError={eadPayment.paymentOptionsError}
+          bankNotice={eadPayment.bankNotice}
           isStarting={eadPayment.isStarting}
           onMethodChange={eadPayment.setMethod}
           onClose={eadPayment.close}
