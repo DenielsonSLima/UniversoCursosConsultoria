@@ -56,6 +56,7 @@ const ItemActions: React.FC<{
   onPayEad: (item: AlunoFinancialItem) => void;
   onOpenBanese: (item: AlunoFinancialItem) => void;
 }> = ({ item, onCopyLink, onOpenReceipt, onPayEad, onOpenBanese }) => {
+  if (item.statusCode === 'EM_REVISAO') return null;
   if (item.statusCode === 'ABERTO' || item.statusCode === 'ATRASADO') {
     if (hasRegisteredBaneseBoleto(item)) {
       const usesChoices = usesRegisteredStudentPaymentChoices(item.modalidade);
@@ -171,7 +172,7 @@ const AlunoFinanceiroList: React.FC<AlunoFinanceiroListProps> = ({
                         <td className="px-4 py-4 font-bold">{formatAlunoFinancialDate(item.data_vencimento)}</td>
                         <td className="px-4 py-4"><StatusBadge item={item} /></td>
                         <td className="px-4 py-4"><p className={`text-base font-black ${item.isOverdue ? 'text-rose-600' : 'text-[#001a33]'}`}>{formatAlunoFinancialCurrency(item.financialSummary.highlightValue)}</p><p className="text-[9px] font-black uppercase tracking-widest text-slate-400">{item.financialSummary.highlightLabel}</p></td>
-                        <td className="px-4 py-4">{item.statusCode === 'PAGO' ? <span className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">{formatAlunoFinancialDate(item.data_pagamento)} via {formatAlunoPaymentMethod(item.forma_pagamento)}</span> : <span className="text-[10px] font-bold text-slate-400">Aguardando pagamento</span>}</td>
+                        <td className="px-4 py-4">{item.statusCode === 'PAGO' ? <span className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">{formatAlunoFinancialDate(item.data_pagamento)} via {formatAlunoPaymentMethod(item.forma_pagamento)}</span> : <span className="text-[10px] font-bold text-slate-400">{item.statusCode === 'EM_REVISAO' ? 'Valor em conferência' : 'Aguardando pagamento'}</span>}</td>
                         <td className="px-4 py-4 text-right">{renderActions(item)}</td>
                       </tr>
                       <tr className="border-b border-slate-100 bg-slate-50/45"><td colSpan={7} className="px-4 py-3"><FinancialDetails item={item} /></td></tr>

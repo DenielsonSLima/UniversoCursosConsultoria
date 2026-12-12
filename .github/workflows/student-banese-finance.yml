@@ -10,11 +10,17 @@ on:
       - 'supabase/functions/banese-boleto-document/**'
       - 'supabase/functions/banese-carnet-document/**'
       - 'supabase/functions/banese/internal/**'
+      - 'supabase/functions/banese-reconciliation-worker/**'
+      - 'supabase/functions/gateways/api/banese*.ts'
+      - 'supabase/functions/gateways/checkout/mercado-pago-banese-card*'
+      - 'supabase/functions/push-notification-dispatcher/**'
       - 'supabase/migrations/**'
-      - 'supabase/tests/banese_student_identity_handlers*'
+      - 'supabase/tests/banese_*'
       - 'supabase/tests/student_banese_discount*'
       - 'supabase/tests/fixtures/student-banese-*'
       - 'modules/aluno/financeiro/**'
+      - 'modules/aluno/inicio/**'
+      - 'modules/gestor/configuracoes/consulta-api-banese/**'
       - 'modules/gestor/parceiros/components/viewparceiros/aluno/**'
       - 'supabase/tests/partner_ead_boleto_read.pglite.mjs'
       - 'supabase/tests/partner_finance_course_groups.pglite.mjs'
@@ -30,11 +36,17 @@ on:
       - 'supabase/functions/banese-boleto-document/**'
       - 'supabase/functions/banese-carnet-document/**'
       - 'supabase/functions/banese/internal/**'
+      - 'supabase/functions/banese-reconciliation-worker/**'
+      - 'supabase/functions/gateways/api/banese*.ts'
+      - 'supabase/functions/gateways/checkout/mercado-pago-banese-card*'
+      - 'supabase/functions/push-notification-dispatcher/**'
       - 'supabase/migrations/**'
-      - 'supabase/tests/banese_student_identity_handlers*'
+      - 'supabase/tests/banese_*'
       - 'supabase/tests/student_banese_discount*'
       - 'supabase/tests/fixtures/student-banese-*'
       - 'modules/aluno/financeiro/**'
+      - 'modules/aluno/inicio/**'
+      - 'modules/gestor/configuracoes/consulta-api-banese/**'
       - 'modules/gestor/parceiros/components/viewparceiros/aluno/**'
       - 'supabase/tests/partner_ead_boleto_read.pglite.mjs'
       - 'supabase/tests/partner_finance_course_groups.pglite.mjs'
@@ -72,10 +84,33 @@ jobs:
             supabase/functions/banese-student-payment/payment-dto.test.ts \
             supabase/functions/banese-boleto-document/document-policy.test.ts \
             supabase/functions/banese-carnet-document/document-policy.test.ts
-      - name: Preparar PostgreSQL isolado
-        run: npm install --prefix "$RUNNER_TEMP/student-banese-sql" --no-save --package-lock=false --ignore-scripts @electric-sql/pglite@0.3.14
-      - name: Validar desconto, estados financeiros e isolamento do aluno
-        run: PGLITE_MODULE_PATH="$RUNNER_TEMP/student-banese-sql/node_modules/@electric-sql/pglite/dist/index.js" node supabase/tests/student_banese_discount.isolated.test.mjs
+      - name: Validar conciliação, revisão de pagamento e bloqueio de nova cobrança
+        run: |
+          deno test --no-config --allow-read --allow-env --sloppy-imports \
+            supabase/functions/banese-reconciliation-worker/portal-pdf-reconciliation.test.ts \
+            supabase/functions/banese-reconciliation-worker/reviewed-payment.test.ts \
+            supabase/functions/gateways/checkout/mercado-pago-banese-card.test.ts
+      - name: Preparar PostgreSQL e DOM isolados
+        run: npm install --prefix "$RUNNER_TEMP/student-banese-sql" --no-save --package-lock=false --ignore-scripts @electric-sql/pglite@0.3.14 jsdom@26.1.0
+      - name: Validar desconto, fila de consultas, revisão e lembretes no PostgreSQL
+        env:
+          PGLITE_MODULE_PATH: ${{ runner.temp }}/student-banese-sql/node_modules/@electric-sql/pglite/dist/index.js
+        run: |
+          node --test supabase/tests/student_banese_discount.isolated.test.mjs \
+            supabase/tests/banese_payment_observations.isolated.test.mjs \
+            supabase/tests/banese_future_receivable_polling.isolated.test.mjs \
+            supabase/tests/banese_payment_reminder_verification.isolated.test.mjs \
+            supabase/tests/banese_polling_strategies.simulation.mjs
+      - name: Validar revisão no portal, no histórico do gestor e no atalho do boleto
+        env:
+          JSDOM_MODULE_PATH: ${{ runner.temp }}/student-banese-sql/node_modules/jsdom
+        run: |
+          node_modules/.bin/esbuild modules/aluno/financeiro/payment-under-review.presentation.test.tsx \
+            modules/gestor/configuracoes/consulta-api-banese/BaneseAttemptsTable.test.tsx \
+            --bundle --platform=node --format=cjs --jsx=automatic '--entry-names=[name]' \
+            --out-extension:.js=.cjs --outdir="$RUNNER_TEMP/banese-review-ui"
+          node --test "$RUNNER_TEMP"/banese-review-ui/*.test.cjs \
+            modules/aluno/financeiro/banese/payment-under-review-deep-link.interaction.test.mjs
       - name: Validar leitura EAD e abertura autenticada
         run: |
           node --test modules/gestor/parceiros/components/viewparceiros/aluno/parceiro-aluno-financeiro.groups.test.ts modules/gestor/parceiros/components/viewparceiros/aluno/ParceiroAlunoFinanceiro.test.mjs modules/gestor/parceiros/components/viewparceiros/aluno/ead-boleto-tab.test.ts supabase/functions/banese-boleto-document/ead-read-access.test.ts

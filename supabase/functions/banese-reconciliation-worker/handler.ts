@@ -12,6 +12,7 @@ import {
   remainingBaneseQueryBudgetMs,
   scheduledLaunchAt,
 } from "./pacing.ts";
+import { reconcileQueuedBaneseReceivable } from "./queued-payment-observation.ts";
 import { safeEqual } from "./request-guards.ts";
 import { handleWorkerActionRequest } from "./worker-action.ts";
 import { json, titleReplacementJson } from "./response.ts";
@@ -353,9 +354,7 @@ export const handleBaneseReconciliationRequest = async (
       // O prazo local cancela apenas OAuth/GET no Banese. A persistência
       // PostgREST termina pelo statement_timeout do PostgreSQL e devolve o
       // erro ao worker, sem abandonar uma transação no servidor.
-      const result = await reconcileBaneseReceivable(admin, receivableId, {
-        queryBoleto: queryWithSharedToken,
-      });
+      const result = await reconcileQueuedBaneseReceivable(admin, receivableId, queryWithSharedToken, runId, attemptStartedAt);
       if (Date.now() > pacing.hardDeadline) {
         // A reconciliação pode já ter aplicado a baixa e ativado o EAD.
         // Depois desse ponto, atraso é telemetria — nunca convertemos sucesso
@@ -365,26 +364,12 @@ export const handleBaneseReconciliationRequest = async (
           errorClass: "LATE_COMPLETION",
         });
       }
-      reconciled += 1;
-      if (result.paid) {
-        paid += 1;
+      if (result.review) {
+        failed += 1;
       } else {
-        pending += 1;
-      }
-      const { error: attemptError } = await admin.rpc(
-        "record_banese_reconciliation_attempt",
-        {
-          p_run_id: runId,
-          p_receivable_id: receivableId,
-          p_result: result.paid ? "PAID" : "PENDING",
-          p_remote_status: result.remoteStatus || null,
-          p_error_class: null,
-          p_http_status: null,
-          p_duration_ms: Date.now() - attemptStartedAt,
-        },
-      );
-      if (attemptError) {
-        throw new Error("SUPABASE_AUDIT_WRITE");
+        reconciled += 1;
+        if (result.paid) paid += 1;
+        else pending += 1;
       }
     } catch (error) {
       failed += 1;

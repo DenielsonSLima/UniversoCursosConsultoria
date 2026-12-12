@@ -7,6 +7,7 @@ import {
   normalizeBanesePixQrImage,
 } from "../banese/internal/pix-validation.ts";
 import { normalizeBaneseFinancialTerms } from "../banese/internal/financial-terms.ts";
+import { isBankPaymentUnderReview } from "../banese/internal/payment-under-review.ts";
 import {
   dependencyBillingSnapshotFrom,
   isDependencyReceivable,
@@ -289,6 +290,7 @@ export const isActiveStudentStatus = (value: unknown) =>
   );
 
 const isPayableCarnetRow = (row: BaneseStudentPaymentRow) =>
+  !isBankPaymentUnderReview(row) &&
   CARNET_LOCAL_STATUSES.has(normalizedUpper(row.status)) &&
   CARNET_BANK_STATUSES.has(normalizedUpper(row.gateway_status));
 

@@ -12,6 +12,7 @@ import {
   isRateLimitExceeded,
 } from "../_shared/http.ts";
 import { buildBaneseBoletoPdf } from "../banese/internal/boletos/boleto-pdf.ts";
+import { bankPaymentReviewMessage, isBankPaymentUnderReview } from "../banese/internal/payment-under-review.ts";
 import type {
   BaneseBoletoDocumentInput,
   BaneseDocumentAddress,
@@ -174,7 +175,8 @@ Deno.serve(async (req: Request) => {
         id, cliente_id, matricula_id, turma_id, polo_id, descricao, valor, data_vencimento, status,
         tipo_lancamento, regra_financeira_dependencia_snapshot,
         gateway_boleto_issued_at,
-        gateway_environment, gateway_payment_id, gateway_pix_payload,
+        gateway_environment, gateway_payment_id, gateway_pix_payload, gateway_provider,
+        gateway_payment_method, gateway_last_error, data_pagamento,
         gateway_pix_encoded_image, gateway_boleto_linha_digitavel,
         gateway_boleto_codigo_barras, gateway_boleto_nosso_numero,
         gateway_boleto_convenio, gateway_boleto_agencia,
@@ -240,6 +242,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    if (isOwner && isBankPaymentUnderReview(row)) throw new HttpError(409, bankPaymentReviewMessage);
     const environment = row.gateway_environment === "production"
       ? "production"
       : "sandbox";
@@ -389,4 +392,3 @@ Deno.serve(async (req: Request) => {
     );
   }
 });
-

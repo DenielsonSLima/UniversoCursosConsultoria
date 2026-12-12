@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { cancelTechnicalBoletoAfterCard } from "./mercado-pago-banese-card.ts";
+import { cancelTechnicalBoletoAfterCard, confirmTechnicalBoletoOpenForCard } from "./mercado-pago-banese-card.ts";
+import { bankPaymentReviewMessage } from "../../banese/internal/payment-under-review.ts";
+import { BANESE_DOCUMENT_FIXTURE as doc } from "../../banese/internal/testing/document-fixture.ts";
+import { fakeAdmin, receivableFixture, RECEIVABLE_ID, PAYER_DOCUMENT } from "../api/banese-test-harness.ts";
+import { MercadoPagoCardCheckoutError } from "../mercado-pago/orders/client.ts";
 import type { BankCancellation, ReceiptBank } from "../../financial-receivable-payment/bank.ts";
 
 const requestId = "00000000-0000-4000-8000-000000000001";
@@ -67,4 +71,70 @@ Deno.test("título ainda aberto, intenção recusada ou sandbox deixam o recebí
     return evidence;
   }));
   assert.equal(reachedBank, false);
+});
+
+const verifyCardTitle = async (options: {
+  row?: Record<string, unknown>; situation?: number; paymentEnvelope?: unknown; paymentsStatus?: number;
+}) => {
+  const db = fakeAdmin(receivableFixture({
+    gateway_environment: "production", gateway_boleto_convenio: doc.beneficiary.agreement,
+    gateway_boleto_agencia: doc.beneficiary.agency, gateway_boleto_linha_digitavel: doc.digitableLine,
+    gateway_boleto_codigo_barras: doc.barcode, gateway_last_error: null, data_pagamento: null,
+    gateway_financial_terms: { nominalAmount: doc.amount, dueDate: doc.dueDate }, ...options.row,
+  }));
+  db.tables.payment_gateway_credentials[0] = { provider_code:"banese_card", environment:"production",
+    metadata:{ baneseBoletoConvenio:doc.beneficiary.agreement, baneseAgencia:doc.beneficiary.agency, baneseConta:doc.beneficiary.account } };
+  const requests: string[] = [];
+  const client = { from:(table: string) => ({
+    select:(fields: string) => {
+      if (table === "contas_receber") {
+        assert.ok(fields.split(",").map(field => field.trim()).includes("gateway_last_error"));
+        assert.ok(fields.split(",").map(field => field.trim()).includes("data_pagamento"));
+      }
+      return db.from(table).select(fields);
+    },
+  }), rpc:async (name: string) => {
+    assert.equal(name, "payment_gateway_get_secret");
+    return {data:"fixture-credential",error:null};
+  }};
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (address, init) => {
+    if (init?.method === "POST") {
+      requests.push("oauth");
+      return Response.json({access_token:"fixture-access",token_type:"Bearer",expires_in:180});
+    }
+    const url = String(address);
+    if (url.endsWith("/pagamentos/efetivados")) {
+      requests.push("GET effective payments");
+      return Response.json(options.paymentEnvelope ?? {PagamentosEfetivados:[]}, {status:options.paymentsStatus ?? 200});
+    }
+    requests.push("GET title");
+    assert.ok(url.endsWith("/boletos/" + doc.ourNumber));
+    return Response.json({ NossoNumero:doc.ourNumber, NumeroDocumento:RECEIVABLE_ID.slice(0,15),
+      IdTituloEmpresa:RECEIVABLE_ID.slice(0,25), NumeroLinhaDigitavel:doc.digitableLine, NumeroCodigoBarras:doc.barcode,
+      Pagador:{TipoPessoa:"F",NumeroCPFCNPJ:PAYER_DOCUMENT}, ValorNominal:doc.amount,
+      DataVencimento:doc.dueDate, CodigoSituacaoBoleto:options.situation ?? 2 });
+  };
+  try {
+    await confirmTechnicalBoletoOpenForCard(client, RECEIVABLE_ID, "production", doc.amount);
+    return {open:true,requests};
+  } catch (error) {
+    assert.ok(error instanceof MercadoPagoCardCheckoutError && error.code === "card_banese_title_unverified");
+    return {open:false,requests};
+  } finally { globalThis.fetch = originalFetch; }
+};
+
+Deno.test("cartão técnico bloqueia parcela em revisão e data de baixa antes de qualquer tráfego bancário", async () => {
+  for (const row of [{gateway_last_error:bankPaymentReviewMessage}, {data_pagamento:"2026-07-10"}]) {
+    assert.deepEqual(await verifyCardTitle({row}),{open:false,requests:[]});
+  }
+});
+
+Deno.test("cartão técnico exige GET efetivado válido e vazio para título bancário em aberto", async () => {
+  const requests = ["oauth","GET title","GET effective payments"];
+  for (const options of [{paymentsStatus:404},{paymentEnvelope:{}},{paymentEnvelope:{PagamentosEfetivados:null}},
+    {paymentEnvelope:{PagamentosEfetivados:[{ValorPago:260}]}}, {situation:5}]) {
+    assert.deepEqual(await verifyCardTitle(options),{open:false,requests});
+  }
+  assert.deepEqual(await verifyCardTitle({}),{open:true,requests});
 });

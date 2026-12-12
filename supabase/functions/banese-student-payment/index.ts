@@ -14,6 +14,7 @@ import {
 import type { BaneseStudentPaymentRow } from "./types.ts";
 import { recoverMissingEadBanesePix } from "../gateways/ead-banese-pix-recovery.ts";
 import { readBaneseStudentIdentity } from "../_shared/banese-student-identity.ts";
+import { isBankPaymentUnderReview } from "../banese/internal/payment-under-review.ts";
 
 const PAYMENT_SELECT = `
   id,
@@ -99,7 +100,11 @@ const readSelectedPayment = async (
     .maybeSingle();
   if (error) throw error;
   if (!data) throw new HttpError(404, "Cobrança não encontrada.");
-  return data as BaneseStudentPaymentRow;
+  const row = data as BaneseStudentPaymentRow;
+  if (isBankPaymentUnderReview(row)) {
+    throw new HttpError(409, "O Banese confirmou o pagamento. O financeiro está conferindo o valor.");
+  }
+  return row;
 };
 
 const readGroupCandidates = async (
@@ -242,4 +247,3 @@ Deno.serve(async (req: Request) => {
     );
   }
 });
-

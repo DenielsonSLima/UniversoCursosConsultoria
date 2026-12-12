@@ -17,6 +17,7 @@ const migrations = [
   '20261008113200_student_banese_confirmed_discount.sql',
   '20261008113210_student_banese_financial_summary.sql',
   '20261008113220_student_banese_financial_list.sql',
+  '20261212180753_banese_student_payment_under_review.sql',
 ];
 
 const newDatabase = async () => {
@@ -82,6 +83,35 @@ const list = async (db, studentId = student, id = null) => (
     $1::uuid, NULL, NULL, NULL, 'TODOS', 'TODOS', 1, 50, $2::uuid
   ) AS payload`, [studentId, id])
 ).rows[0].payload;
+
+test('official payment under review stays visible without an overdue amount or receipt', async () => {
+  const db = await newDatabase();
+  try {
+    await seed(db, {
+      status: 'VENCIDO', gateway_environment: 'production',
+      gateway_last_error: 'Pagamento confirmado pelo Banese, em revisão financeira.',
+    });
+    const payload = (await db.query(
+      'select public.portal_aluno_financeiro_listar($1) as list', [student],
+    )).rows[0].list;
+    const [item] = payload.items;
+    assert.equal(item.statusCode, 'EM_REVISAO');
+    assert.match(item.statusLabel, /Pagamento confirmado pelo Banese/);
+    assert.equal(item.isOverdue, false);
+    assert.equal(item.receiptEligible, false);
+    assert.equal(item.valueOutstanding, 0);
+    assert.equal(item.financial_summary.highlightValue, 0);
+    assert.equal(item.financial_summary.highlightLabel, 'Saldo a pagar');
+    assert.equal(payload.summary.totalPaid, 0);
+    assert.equal(payload.summary.totalPending, 0);
+    await db.query("update public.contas_receber set gateway_last_error = 'Consulta requer revisão'");
+    assert.equal((await list(db)).items[0].statusCode, 'ATRASADO');
+    await db.query("update public.contas_receber set status='PAGO', data_pagamento=current_date, valor_pago=286.15");
+    const [paid] = (await list(db)).items;
+    assert.equal(paid.statusCode, 'PAGO');
+    assert.equal(paid.receiptEligible, true);
+  } finally { await db.close(); }
+});
 
 test('confirmed bank discount: fixed, percentage, inclusive deadline and civil date', async () => {
   const db = await newDatabase();

@@ -277,7 +277,7 @@ Deno.test("entrada autentica antes do diagnóstico e retorna antes de toda manut
   assert.ok(auth > 0 && auth < diagnostic && diagnostic < earlyReturn);
   for (const call of ["await processOneBaneseEadTitleReplacement", "await recoverEadAmbiguousTitlesOnce",
     "await repairMarkedBaneseDiscountBeforeBatch", "await recoverBaneseIncidentBatch",
-    "\"prepare_banese_reconciliation_batch_v3\"", "await reconcileBaneseReceivable"]) {
+    "\"prepare_banese_reconciliation_batch_v3\"", "await reconcileQueuedBaneseReceivable"]) {
     assert.ok(source.indexOf(call) > earlyReturn, call);
   }
 });

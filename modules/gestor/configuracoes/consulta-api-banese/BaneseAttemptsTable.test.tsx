@@ -82,6 +82,12 @@ test('quarantined title preserves local state and audit without promising a resi
   assert.doesNotMatch(html, /Próxima consulta em|Gateway atual:|Consulta recuperada em/);
 });
 
+test('current bank-confirmed variance identifies the payment to the financial reviewer', () => {
+  const html = render({ ...attempt, recovery: { ...recovery, queueState: 'QUARANTINED',
+    latestQueryErrorClass: 'BANK_PAYMENT_VARIANCE', latestQueryResult: 'ERROR' } });
+  assert.match(html, /Pagamento confirmado pelo Banese, em revisão financeira/);
+});
+
 test('a completed or leased queue never advertises its stored next-check date as a future consultation', () => {
   for (const queueState of ['DONE', 'LEASED', null]) {
     const html = render({ ...attempt, recovery: { ...recovery, queueState } });

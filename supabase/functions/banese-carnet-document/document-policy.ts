@@ -3,6 +3,7 @@ import {
   assertBaneseDueDateFactor,
 } from "../banese/internal/bank-fields.ts";
 import { normalizeBaneseFinancialTerms } from "../banese/internal/financial-terms.ts";
+import { isBankPaymentUnderReview } from "../banese/internal/payment-under-review.ts";
 
 export const BANESE_CARNET_MAX_ITEMS = 30;
 export const BANESE_CARNET_ALLOWED_LAUNCH_TYPES = [
@@ -50,6 +51,8 @@ export type BaneseCarnetReceivableRow = {
   gateway_environment: string | null;
   gateway_payment_method: string | null;
   gateway_status: string | null;
+  gateway_last_error?: string | null;
+  data_pagamento?: string | null;
   gateway_pix_payload: string | null;
   gateway_pix_encoded_image: string | null;
   gateway_boleto_issued_at: string | null;
@@ -132,6 +135,7 @@ const environmentOf = (value: unknown) => {
 };
 
 const isPayable = (row: BaneseCarnetReceivableRow) =>
+  !isBankPaymentUnderReview(row) &&
   PAYABLE_LOCAL_STATUSES.has(upper(row.status)) &&
   PAYABLE_BANK_STATUSES.has(upper(row.gateway_status));
 

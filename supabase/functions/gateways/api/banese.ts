@@ -42,6 +42,11 @@ export {
 
 type ReconcileBaneseDependencies = {
   queryBoleto?: typeof queryBaneseBoleto;
+  selectQueueQuery?: (
+    receivable: Record<string, any>,
+    transactions: Record<string, any>[],
+    beneficiaryMetadata: Record<string, any>,
+  ) => typeof queryBaneseBoleto;
   persistReconciliation?: typeof persistBaneseReconciliationSnapshot;
   signal?: AbortSignal;
   repairDiscountRemoval?: typeof repairMarkedBaneseReenrollmentDiscount;
@@ -261,7 +266,9 @@ export const reconcileBaneseReceivable = async (
   }
   const isLegacyImport = Boolean(expectedTransactions[0]?.is_legacy_import);
   const externalReference = String(receivable.id);
-  const snapshot = await (dependencies.queryBoleto ?? queryBaneseBoleto)(
+  const query = dependencies.selectQueueQuery?.(receivable, expectedTransactions, metadata) ??
+    dependencies.queryBoleto ?? queryBaneseBoleto;
+  const snapshot = await query(
     admin,
     environment,
     {

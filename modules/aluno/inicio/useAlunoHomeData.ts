@@ -14,6 +14,7 @@ import {
 } from '../cursos/courseAccessHistory';
 import { alunoCourseAccessKeys } from '../shared/aluno-course-access.queries';
 import useAlunoMobileLayout from '../hooks/useAlunoMobileLayout';
+import { summarizeHomeReceivables } from './home-finance-summary';
 
 type InicioUpcomingEvent = {
   id: string;
@@ -275,6 +276,7 @@ export const useAlunoHomeData = ({ alunoId, canViewCalendar, onNavigate, onOpenC
           valor,
           status,
           data_vencimento,
+          student_banese_payment_under_review,
           asaas_invoice_url,
           turmas!left(nome, cursos!left(nome, modalidade))
         `)
@@ -284,24 +286,7 @@ export const useAlunoHomeData = ({ alunoId, canViewCalendar, onNavigate, onOpenC
 
       if (error) throw error;
 
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const openItems = (data || []).filter((item) => ['PENDENTE', 'VENCIDO'].includes(String(item.status || '').toUpperCase()));
-      const overdueItems = openItems.filter((item) => {
-        const due = item.data_vencimento ? new Date(`${item.data_vencimento}T00:00:00`) : null;
-        return String(item.status || '').toUpperCase() === 'VENCIDO' || (due && due < today);
-      });
-      const nextPayment = openItems.find((item) => {
-        const due = item.data_vencimento ? new Date(`${item.data_vencimento}T00:00:00`) : null;
-        return due && due >= today;
-      }) || openItems[0] || null;
-
-      return {
-        nextPayment,
-        overdueCount: overdueItems.length,
-        overdueTotal: overdueItems.reduce((sum, item) => sum + Number(item.valor || 0), 0),
-        openTotal: openItems.reduce((sum, item) => sum + Number(item.valor || 0), 0),
-      };
+      return summarizeHomeReceivables(data || []);
     }
   });
 

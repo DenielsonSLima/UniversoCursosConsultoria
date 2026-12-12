@@ -17,6 +17,7 @@ import {
   UUID_RE,
 } from "./payment-dto.ts";
 import type { BaneseStudentPaymentRow } from "./types.ts";
+import { isBankPaymentUnderReview } from "../banese/internal/payment-under-review.ts";
 
 const CLIENT_ID = "22222222-2222-4222-8222-222222222222";
 const ENROLLMENT_ID = "33333333-3333-4333-8333-333333333333";
@@ -69,6 +70,19 @@ const rowAt = (
     ...overrides,
   };
 };
+
+Deno.test("pagamento bancário confirmado em revisão não é oferecido no grupo de parcelas", () => {
+  const reviewed = rowAt(2, {
+    gateway_environment: "production",
+    gateway_last_error: "Pagamento confirmado pelo Banese, em revisão financeira.",
+  });
+  assert.equal(isBankPaymentUnderReview(reviewed), true);
+  assert.equal(isBankPaymentUnderReview({ ...reviewed, gateway_last_error: "revisão" }), false);
+  assert.equal(isBankPaymentUnderReview({ ...reviewed, status: "PAGO" }), false);
+  const normal = [0, 1, 3].map((index) => rowAt(index, { gateway_environment: "production" }));
+  assert.deepEqual(selectSafeInstallmentRows(normal[0], [...normal, reviewed]).map(r => r.id),
+    normal.map(r => r.id));
+});
 
 Deno.test("aceita somente UUID de cobranca com formato estrito", () => {
   assert.equal(UUID_RE.test(rowAt(0).id), true);

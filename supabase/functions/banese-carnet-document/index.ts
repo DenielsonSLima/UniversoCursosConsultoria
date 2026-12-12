@@ -42,7 +42,7 @@ const UUID_RE =
 const RECEIVABLE_SELECT = `
   id, cliente_id, matricula_id, turma_id, polo_id, descricao, tipo_lancamento,
   parcela_numero, valor, data_vencimento, status, gateway_provider,
-  gateway_environment, gateway_payment_method, gateway_status,
+  gateway_environment, gateway_payment_method, gateway_status, gateway_last_error, data_pagamento,
   gateway_pix_payload, gateway_pix_encoded_image, gateway_boleto_issued_at,
   gateway_boleto_linha_digitavel, gateway_boleto_codigo_barras,
   gateway_boleto_nosso_numero, gateway_boleto_convenio,
@@ -390,4 +390,3 @@ Deno.serve(async (req: Request) => {
     );
   }
 });
-

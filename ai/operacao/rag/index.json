@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "retrieval": "lexical-bm25-with-source-citations",
-  "builtAt": "2026-11-13T18:42:44.688Z",
+  "builtAt": "2026-12-12T18:11:43.905Z",
   "manifestVersion": 2,
-  "sourceSignature": "4aa54f01f53b2ef65517815519a8638d15bbb3a455cbbb8419bbba46c065975d",
+  "sourceSignature": "061685edfea168a37fa0f1ecbd08d6889c37be3f240ad1e5fc5484a175e4d075",
   "sources": [
     {
       "path": "AGENTS.md",
@@ -11,11 +11,11 @@
     },
     {
       "path": "ai/operacao/LOTE_ATIVO.md",
-      "hash": "52d3c17bc2d918549029c2693861a930d6751811b0f7881153d913c44b438177"
+      "hash": "b84cc1e510dc7e82fb7bacef1b305bcc568845de20665e49ac7e388444afec44"
     },
     {
       "path": "ai/operacao/MEMORIA_CANONICA.md",
-      "hash": "946532201a484334f401d51cf655fa7800811555181308014e8af40375c2e3a0"
+      "hash": "4eefdba7227f11511439cc2538a9f0eb9f85e67a8adc42925d93d6d7695facae"
     },
     {
       "path": "ai/operacao/PROTOCOLO_DE_LOTES.md",
@@ -27,7 +27,7 @@
     },
     {
       "path": "ai/operacao/politicas/INTERFACE.md",
-      "hash": "6a3c9e0f21c1214617647f63f6bb5a67af49d2a2b31a59d24deb371aa83d246e"
+      "hash": "2fc4fcc817e8f1bd2fb7ad09ced2dfe47b62a2d2364a46626363e1e5f21afdf5"
     },
     {
       "path": "ai/operacao/politicas/PDFS_OFICIAIS.md",
@@ -208,13 +208,13 @@
       "part": 1
     },
     {
-      "id": "be97a0b78369529e8c3e",
-      "hash": "be97a0b78369529e8c3e00b6cdeaba476e75e6953c9611a286ddb729d41a5810",
+      "id": "16cc2ab836d7016ea43d",
+      "hash": "16cc2ab836d7016ea43d33e43ecbe3bf6f963146f630739c09a5f5de5dd5d13f",
       "path": "ai/operacao/LOTE_ATIVO.md",
-      "section": "Lote: 2026-11-13-dashboard-atividade-datas",
-      "text": "Objetivo: distinguir data civil de pagamento de timestamps reais na atividade recente. Status: RPC v2 aplicada e contrato real validado; frontend preparado para revisão, CI, Preview e publicação autorizada. Manifesto explícito: `ai/operacao/registros/alteracoes/2026-11-13-dashboard-atividade-datas.md`. Base: main `690f19cc20118bee2d0d423075b2cf800293846c`, 4.8.337; entrega 4.8.338, revisão 347. Aceite: “Ajuste isso pq tá confuso” e autorização de produção após a confirmação de envio ao GitHub e PR draft. Guarda: nenhuma alteração de registros financeiros, matrícula, dados de aluno, cálculos ou permissões; RPC original preservada. Validação: 23 testes Node/PGlite, quatro fusos, build, lint e linhas; consulta real de 20 eventos preservou ordem e conteúdo. Banco: migration `20261113184005` / `dashboard_activity_civil_dates`; ausência de identidade bloqueada, anon sem EXECUTE. Limite: smoke visual/autenticado pendente por indisponibilidade do navegador; status e evidências finais ficam na PR.",
-      "normalizedText": "objetivo distinguir data civil de pagamento de timestamps reais na atividade recente status rpc v2 aplicada e contrato real validado frontend preparado para revisao ci preview e publicacao autorizada manifesto explicito ai operacao registros alteracoes 2026 11 13 dashboard atividade datas md base main 690f19cc20118bee2d0d423075b2cf800293846c 4 8 337 entrega 4 8 338 revisao 347 aceite ajuste isso pq ta confuso e autorizacao de producao apos a confirmacao de envio ao github e pr draft guarda nenhuma alteracao de registros financeiros matricula dados de aluno calculos ou permissoes rpc original preservada validacao 23 testes node pglite quatro fusos build lint e linhas consulta real de 20 eventos preservou ordem e conteudo banco migration 20261113184005 dashboard activity civil dates ausencia de identidade bloqueada anon sem execute limite smoke visual autenticado pendente por indisponibilidade do navegador status e evidencias finais ficam na pr",
-      "tokenCount": 128,
+      "section": "Lote: 2026-12-12-banese-conciliacao-pagamentos",
+      "text": "Objetivo: detectar antecipações de mensalidades, encaminhar pagamentos oficiais com divergência e conferir a situação antes dos lembretes. Status: banco e seis serviços publicados em produção. Onze pagamentos conciliados e conferidos no Caixa. Portal preparado para a versão 4.8.401. Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-12-banese-conciliacao-pagamentos.md`. Aceite: comparar as duas cadências sobre a mesma carteira, testar consulta estrita, baixa única, revisão, retentativa e lembretes. Em produção, conferir título e valor no Banese antes de qualquer baixa autorizada.",
+      "normalizedText": "objetivo detectar antecipacoes de mensalidades encaminhar pagamentos oficiais com divergencia e conferir a situacao antes dos lembretes status banco e seis servicos publicados em producao onze pagamentos conciliados e conferidos no caixa portal preparado para a versao 4 8 401 manifesto explicito ai operacao registros alteracoes 2026 12 12 banese conciliacao pagamentos md aceite comparar as duas cadencias sobre a mesma carteira testar consulta estrita baixa unica revisao retentativa e lembretes em producao conferir titulo e valor no banese antes de qualquer baixa autorizada",
+      "tokenCount": 74,
       "part": 1
     },
     {
@@ -248,13 +248,13 @@
       "part": 1
     },
     {
-      "id": "7f4890b42587489a56e0",
-      "hash": "7f4890b42587489a56e05a17f8eb806c457d9ca822b6ea80bf583d8e6a66ca8f",
+      "id": "37bc298360ab0786bfdc",
+      "hash": "37bc298360ab0786bfdc3c7cc5339314c158d08590cfda14c189e0b5945f12ad",
       "path": "ai/operacao/MEMORIA_CANONICA.md",
       "section": "Arquitetura e qualidade",
-      "text": "- O frontend React/TypeScript/Vite coleta intenção e apresenta o retorno canônico. - Regras acadêmicas, financeiras, autorização, elegibilidade, valores e paginação pertencem ao backend/RPC quando aplicável. - TanStack Query e Realtime usam invalidação pelo menor escopo afetado. - O teto arquitetural é de 500 linhas físicas por arquivo manual. Todo arquivo tocado acima disso deve ser modularizado no próprio lote; a adoção é incremental pelos manifestos auditados. - Migrations já aplicadas permanecem imutáveis mesmo acima do teto. Novas migrations devem ser divididas antes da aplicação quando a separação for tecnicamente segura; gerados, lockfiles, binários e terceiros ficam fora da contagem. - Testes-fonte e migrations permanecem no repositório mesmo depois de executados. - tmp, caches, relatórios e PDFs/PNGs de QA são regeneráveis e podem ser limpos.",
-      "normalizedText": "o frontend react typescript vite coleta intencao e apresenta o retorno canonico regras academicas financeiras autorizacao elegibilidade valores e paginacao pertencem ao backend rpc quando aplicavel tanstack query e realtime usam invalidacao pelo menor escopo afetado o teto arquitetural e de 500 linhas fisicas por arquivo manual todo arquivo tocado acima disso deve ser modularizado no proprio lote a adocao e incremental pelos manifestos auditados migrations ja aplicadas permanecem imutaveis mesmo acima do teto novas migrations devem ser divididas antes da aplicacao quando a separacao for tecnicamente segura gerados lockfiles binarios e terceiros ficam fora da contagem testes fonte e migrations permanecem no repositorio mesmo depois de executados tmp caches relatorios e pdfs pngs de qa sao regeneraveis e podem ser limpos",
-      "tokenCount": 108,
+      "text": "- O frontend React/TypeScript/Vite coleta intenção e apresenta o retorno canônico. - Regras acadêmicas, financeiras, autorização, elegibilidade, valores e paginação pertencem ao backend/RPC quando aplicável. - TanStack Query e Realtime usam invalidação pelo menor escopo afetado. - O teto arquitetural é de 500 linhas físicas por arquivo manual. Todo arquivo tocado acima disso deve ser modularizado no próprio lote; a adoção é incremental pelos manifestos auditados. - Migrations já aplicadas permanecem imutáveis mesmo acima do teto. Novas migrations devem ser divididas antes da aplicação quando a separação for tecnicamente segura; gerados, lockfiles, binários e terceiros ficam fora da contagem. - Testes-fonte e migrations permanecem no repositório mesmo depois de executados. - tmp, caches, relatórios e PDFs/PNGs de QA são regeneráveis e podem ser limpos. - Preferência explícita de 13/11/2026: o Universo usa TanStack Query e Realtime e não deve ter botões manuais para atualizar/recarregar/sincronizar dados. Mutações, eventos e reconexão devem invalidar automaticamente o escopo afetado; recuperação tem retry limitado e feedback de estado.",
+      "normalizedText": "o frontend react typescript vite coleta intencao e apresenta o retorno canonico regras academicas financeiras autorizacao elegibilidade valores e paginacao pertencem ao backend rpc quando aplicavel tanstack query e realtime usam invalidacao pelo menor escopo afetado o teto arquitetural e de 500 linhas fisicas por arquivo manual todo arquivo tocado acima disso deve ser modularizado no proprio lote a adocao e incremental pelos manifestos auditados migrations ja aplicadas permanecem imutaveis mesmo acima do teto novas migrations devem ser divididas antes da aplicacao quando a separacao for tecnicamente segura gerados lockfiles binarios e terceiros ficam fora da contagem testes fonte e migrations permanecem no repositorio mesmo depois de executados tmp caches relatorios e pdfs pngs de qa sao regeneraveis e podem ser limpos preferencia explicita de 13 11 2026 o universo usa tanstack query e realtime e nao deve ter botoes manuais para atualizar recarregar sincronizar dados mutacoes eventos e reconexao devem invalidar automaticamente o escopo afetado recuperacao tem retry limitado e feedback de estado",
+      "tokenCount": 144,
       "part": 1
     },
     {
@@ -478,13 +478,13 @@
       "part": 1
     },
     {
-      "id": "0fb9c7c3876d516da261",
-      "hash": "0fb9c7c3876d516da261897e563c848c8244c7852c567acb507b91688095ad15",
+      "id": "e340ac3660e5d531c0d7",
+      "hash": "e340ac3660e5d531c0d7eb3c3fd922f3341072e31109ddeb84fb9ce36ad14b15",
       "path": "ai/operacao/politicas/INTERFACE.md",
       "section": "Interface e notificações",
-      "text": "- Em manutenção visual, preserve o design system e o padrão já aprovado; não aplique redesign criativo sem pedido explícito. - Não use alert, confirm, Notification.requestPermission ou notificações nativas para feedback comum. - Reutilize ToastNotification e useToast existentes no módulo correspondente. - Ajustes de texto, espaçamento, alinhamento, cor ou estado local seguem o modo rápido quando não tocam domínio crítico. - Valide a viewport e a ação realmente afetadas. Build ou dezenas de testes não substituem o clique/smoke visual. - Se o navegador autenticado estiver indisponível, marque o smoke como pendente em vez de ampliar a implementação.",
-      "normalizedText": "em manutencao visual preserve o design system e o padrao ja aprovado nao aplique redesign criativo sem pedido explicito nao use alert confirm notification requestpermission ou notificacoes nativas para feedback comum reutilize toastnotification e usetoast existentes no modulo correspondente ajustes de texto espacamento alinhamento cor ou estado local seguem o modo rapido quando nao tocam dominio critico valide a viewport e a acao realmente afetadas build ou dezenas de testes nao substituem o clique smoke visual se o navegador autenticado estiver indisponivel marque o smoke como pendente em vez de ampliar a implementacao",
-      "tokenCount": 81,
+      "text": "- Em manutenção visual, preserve o design system e o padrão já aprovado; não aplique redesign criativo sem pedido explícito. - Não use alert, confirm, Notification.requestPermission ou notificações nativas para feedback comum. - Reutilize ToastNotification e useToast existentes no módulo correspondente. - Ajustes de texto, espaçamento, alinhamento, cor ou estado local seguem o modo rápido quando não tocam domínio crítico. - Valide a viewport e a ação realmente afetadas. Build ou dezenas de testes não substituem o clique/smoke visual. - Se o navegador autenticado estiver indisponível, marque o smoke como pendente em vez de ampliar a implementação. - Não oferecer botões manuais para atualizar, recarregar ou sincronizar dados. O sistema usa TanStack Query e Realtime: invalidar o menor escopo após mutações/eventos, recuperar conexão automaticamente e usar retry limitado. Mostrar estado de carregamento/erro sem transferir a atualização dos dados ao usuário.",
+      "normalizedText": "em manutencao visual preserve o design system e o padrao ja aprovado nao aplique redesign criativo sem pedido explicito nao use alert confirm notification requestpermission ou notificacoes nativas para feedback comum reutilize toastnotification e usetoast existentes no modulo correspondente ajustes de texto espacamento alinhamento cor ou estado local seguem o modo rapido quando nao tocam dominio critico valide a viewport e a acao realmente afetadas build ou dezenas de testes nao substituem o clique smoke visual se o navegador autenticado estiver indisponivel marque o smoke como pendente em vez de ampliar a implementacao nao oferecer botoes manuais para atualizar recarregar ou sincronizar dados o sistema usa tanstack query e realtime invalidar o menor escopo apos mutacoes eventos recuperar conexao automaticamente e usar retry limitado mostrar estado de carregamento erro sem transferir a atualizacao dos dados ao usuario",
+      "tokenCount": 120,
       "part": 1
     },
     {
