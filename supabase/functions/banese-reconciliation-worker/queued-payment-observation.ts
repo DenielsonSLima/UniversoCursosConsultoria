@@ -18,6 +18,10 @@ class BankPaymentVariance extends Error {
   }
 }
 
+function assertAuditRecorded(writeError: unknown) {
+  if (writeError) throw new Error("SUPABASE_AUDIT_WRITE");
+}
+
 export const reconcileQueuedBaneseReceivable = async (
   admin: any,
   receivableId: string,
@@ -110,7 +114,7 @@ export const reconcileQueuedBaneseReceivable = async (
       p_minimum: facts.calculatedRange.minimumAmount, p_expected: facts.calculatedRange.expectedAmount,
       p_maximum: facts.calculatedRange.maximumAmount,
     });
-    if (auditError) throw new Error("SUPABASE_AUDIT_WRITE");
+    assertAuditRecorded(auditError);
     return { paid: false, review: true };
   }
 
@@ -126,6 +130,6 @@ export const reconcileQueuedBaneseReceivable = async (
       ...base(), p_result: result.paid ? "PAID" : "PENDING",
       p_remote_status: result.remoteStatus || null, p_error_class: null, p_http_status: null,
     });
-  if (auditError) throw new Error("SUPABASE_AUDIT_WRITE");
+  assertAuditRecorded(auditError);
   return { paid: result.paid, review: false };
 };

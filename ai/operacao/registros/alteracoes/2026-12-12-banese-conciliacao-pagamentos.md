@@ -53,7 +53,7 @@ As quatro migrations estão registradas no histórico remoto com os mesmos prefi
 
 O fechamento individual entre 15h09 e 15h10 conferiu data e valor, uma única transação original e uma entrada de Caixa por parcela. As onze filas estão encerradas. Quinze avisos de vencimento vinculados foram arquivados e nenhum deles permaneceu ativo.
 
-O reconciliador v113, o dispatcher de push v17, a consulta do aluno v14, o documento de boleto v27, o carnê v29 e o checkout v38 ficaram ativos. A conferência dos seis pacotes baixados após publicação encontrou 308 arquivos correspondentes aos pacotes preparados. A primeira execução do reconciliador consultou 17 títulos, com quatro pagamentos e zero falhas.
+O reconciliador v113, o dispatcher de push v17, a consulta do aluno v14, o documento de boleto v27, o carnê v29 e o checkout v38 ficaram ativos. A conferência dos seis pacotes baixados após publicação encontrou 308 arquivos correspondentes aos pacotes preparados. A primeira execução do reconciliador consultou 17 títulos, com quatro pagamentos e zero falhas. Os quatro pertenciam ao grupo dos onze. O reconciliador passou à v114 após unificar o tratamento de falhas na gravação da auditoria. Os 111 arquivos dessa versão foram comparados após o deploy.
 
 A versão do portal é 4.8.401. O workflow do financeiro executa as regressões de banco, integração, apresentação e rota direta com dados fictícios.
 
