@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import type { ServiceDocumentContext } from "../banese/internal/service-document-context.ts";
 import type { BaneseCarnetReceivableRow } from "./document-policy.ts";
+import { isBankPaymentUnderReview } from "../banese/internal/payment-under-review.ts";
 
 const openStatuses = new Set(["PENDENTE", "VENCIDO", "AGUARDANDO_CONFIRMACAO"]);
 const bankStatuses = new Set(["", "2", "PENDING", "OPEN", "REGISTERED", "CREATED"]);
@@ -22,7 +23,7 @@ export function selectServiceCarnetRows(
     || candidates.some(row => !context.receivableIds.includes(row.id))) {
     throw new Error("As parcelas não correspondem ao grupo canônico da NFS-e.");
   }
-  const rows = candidates.filter(row => openStatuses.has(upper(row.status)));
+  const rows = candidates.filter(row => openStatuses.has(upper(row.status)) && !isBankPaymentUnderReview(row));
   if (!rows.some(row => row.id === selected.id)) throw new Error("O boleto selecionado está encerrado ou indisponível.");
   for (const row of rows) {
     if (identity(row) !== identity(selected) || row.gateway_provider !== "banese_card"

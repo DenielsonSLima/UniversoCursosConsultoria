@@ -39,8 +39,40 @@ const loadPortalContext = async (admin: any, receivableId: string) => {
   return { row, nossoNumero, terms, bankNumbers };
 };
 
-// An explicit worker action uses the canonical reconciler, CAS and post-settlement
-// completion. Nothing enables portal imports on the normal cron/queue branch.
+export const verifiedPortalPdfQuery = (
+  receivableId: string, query: typeof queryBaneseBoleto,
+): typeof queryBaneseBoleto =>
+  async (client, environment, input) => {
+    const context = await loadPortalContext(client, receivableId);
+    const agency = digits(input.expectedAgency);
+    const account = digits(input.expectedAccount);
+    if (environment !== "production" || digits(input.nossoNumero) !== context.nossoNumero ||
+      digits(input.convenio) !== digits(context.row.gateway_boleto_convenio) ||
+      Number(input.expectedAmount) !== context.terms.nominalAmount ||
+      input.expectedDueDate !== context.terms.dueDate ||
+      ![11, 14].includes(digits(input.expectedPayerDocument).length) ||
+      !/^\d{3}$/.test(agency) || agency === "000" ||
+      !/^\d{9}$/.test(account) || account === "000000000") {
+      throw new Error("PORTAL_QUERY_IDENTITY_INVALID");
+    }
+    const snapshot = await query(client, environment, {
+      ...input,
+      recoverPix: false,
+      validateTitleIdentity: true,
+      strictEffectivePayments: true,
+      skipEffectivePaymentsWhenOfficiallyUnpaid: false,
+      expectedDocumentNumber: undefined,
+      expectedCompanyTitleId: undefined,
+    });
+    const official = snapshot.raw as Record<string, unknown>;
+    if (digits(official.NumeroLinhaDigitavel ?? official.numeroLinhaDigitavel) !== context.bankNumbers.digitableLine ||
+      digits(official.NumeroCodigoBarras ?? official.numeroCodigoBarras) !== context.bankNumbers.barcode ||
+      snapshot.pixPayload || snapshot.pixEncodedImage) {
+      throw new Error("PORTAL_OFFICIAL_BANK_EVIDENCE_DIVERGENCE");
+    }
+    return snapshot;
+  };
+
 export const reconcilePortalPdfReceivable = async (
   admin: any,
   receivableId: string,
@@ -58,36 +90,7 @@ export const reconcilePortalPdfReceivable = async (
       // The core checks this maintenance marker before invoking queryBoleto.
       // Block it here too, including a marker introduced after the preflight.
       repairDiscountRemoval: async () => { throw new Error("PORTAL_MAINTENANCE_NOT_ALLOWED"); },
-      queryBoleto: async (client, environment, input) => {
-        const context = await loadPortalContext(client, receivableId);
-        const agency = digits(input.expectedAgency);
-        const account = digits(input.expectedAccount);
-        if (environment !== "production" || digits(input.nossoNumero) !== context.nossoNumero ||
-          digits(input.convenio) !== digits(context.row.gateway_boleto_convenio) ||
-          Number(input.expectedAmount) !== context.terms.nominalAmount ||
-          input.expectedDueDate !== context.terms.dueDate ||
-          ![11, 14].includes(digits(input.expectedPayerDocument).length) ||
-          !/^\d{3}$/.test(agency) || agency === "000" ||
-          !/^\d{9}$/.test(account) || account === "000000000") {
-          throw new Error("PORTAL_QUERY_IDENTITY_INVALID");
-        }
-        const snapshot = await (dependencies.queryBoleto ?? queryBaneseBoleto)(client, environment, {
-          ...input,
-          recoverPix: false,
-          validateTitleIdentity: true,
-          strictEffectivePayments: true,
-          skipEffectivePaymentsWhenOfficiallyUnpaid: false,
-          expectedDocumentNumber: undefined,
-          expectedCompanyTitleId: undefined,
-        });
-        const official = snapshot.raw as Record<string, unknown>;
-        if (digits(official.NumeroLinhaDigitavel ?? official.numeroLinhaDigitavel) !== context.bankNumbers.digitableLine ||
-          digits(official.NumeroCodigoBarras ?? official.numeroCodigoBarras) !== context.bankNumbers.barcode ||
-          snapshot.pixPayload || snapshot.pixEncodedImage) {
-          throw new Error("PORTAL_OFFICIAL_BANK_EVIDENCE_DIVERGENCE");
-        }
-        return snapshot;
-      },
+      queryBoleto: verifiedPortalPdfQuery(receivableId, dependencies.queryBoleto ?? queryBaneseBoleto),
     });
     return {
       success: result.success,

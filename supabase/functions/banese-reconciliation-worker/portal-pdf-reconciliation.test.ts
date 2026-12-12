@@ -7,6 +7,7 @@ import { BANESE_POST_SETTLEMENT_PENDING_MESSAGE } from "../gateways/api/banese-p
 import { BANESE_DISCOUNT_REMOVAL_PENDING } from "../gateways/api/banese-discount-removal.ts";
 import { reconcilePortalPdfReceivable } from "./portal-pdf-reconciliation.ts";
 import { handleWorkerActionRequest } from "./worker-action.ts";
+import { reconcileQueuedBaneseReceivable } from "./queued-payment-observation.ts";
 
 const portalAdmin = () => {
   const row = receivableFixture({
@@ -34,6 +35,7 @@ const portalAdmin = () => {
 const withBank = async (
   work: (query: typeof queryBaneseBoleto, requests: string[]) => Promise<void>,
   paymentValue = fixture.amount - 19.9,
+  response: { situation?: number; payments?: unknown; paymentsHttp?: number } = {},
 ) => {
   const originalFetch = globalThis.fetch;
   const requests: string[] = [];
@@ -41,16 +43,16 @@ const withBank = async (
     ...mapBaneseFinancialTermsToPayload(normalizeBaneseFinancialTerms(fixture.financialTerms!)),
     NossoNumero: fixture.ourNumber, NumeroLinhaDigitavel: fixture.digitableLine,
     NumeroCodigoBarras: fixture.barcode, ValorNominal: fixture.amount,
-    DataVencimento: fixture.dueDate, CodigoSituacaoBoleto: 3,
+    DataVencimento: fixture.dueDate, CodigoSituacaoBoleto: response.situation ?? 3,
     Pagador: { TipoPessoa: "F", NumeroCPFCNPJ: PAYER_DOCUMENT },
   };
   globalThis.fetch = async (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
     const payments = url.endsWith("/pagamentos/efetivados");
     requests.push(`${init?.method ?? "GET"} ${payments ? "payments" : "title"}`);
-    return new Response(JSON.stringify(payments ? { PagamentosEfetivados: [{
+    return new Response(JSON.stringify(payments ? response.payments ?? { PagamentosEfetivados: [{
       ValorPago: paymentValue, DataPagamento: fixture.dueDate, BancoRecebedor: "047",
-    }] } : title), { status: 200 });
+    }] } : title), { status: payments ? response.paymentsHttp ?? 200 : 200 });
   };
   const query: typeof queryBaneseBoleto = (admin, environment, input) => {
     assert.equal(input.validateTitleIdentity, true);
@@ -211,4 +213,61 @@ Deno.test("dispatcher retorna ações inválidas/erro sem cair em manutenção e
   const earlyReturn = source.indexOf("if (diagnostic) return diagnostic");
   assert.ok(auth > 0 && auth < dispatcher && dispatcher < earlyReturn);
   assert.ok(earlyReturn < source.indexOf("await processOneBaneseEadTitleReplacement"));
+});
+
+const queuedAdmin = () => {
+  const admin = portalAdmin();
+  const rpc = admin.rpc.bind(admin);
+  const calls: Array<{ name: string; params: Record<string, any> }> = [];
+  admin.tables.payment_gateway_transactions[0].updated_at = admin.tables.contas_receber[0].updated_at;
+  admin.rpc = (name, params) => {
+    if (name === "record_banese_payment_observation" || name === "record_banese_reconciliation_attempt") {
+      calls.push({ name, params });
+      return Promise.resolve({ data: { persisted: true, persistedAt: new Date().toISOString() }, error: null });
+    }
+    return rpc(name, params);
+  };
+  return { admin, calls };
+};
+
+Deno.test("fila usa prova bancária do PDF importado e registra uma só tentativa de pagamento ou revisão", async () => {
+  for (const value of [fixture.amount - 19.9, fixture.amount - 10]) {
+    const { admin, calls } = queuedAdmin();
+    await withBank(async (query, requests) => {
+      const result = await reconcileQueuedBaneseReceivable(admin, RECEIVABLE_ID, query, "run", Date.now());
+      assert.deepEqual(requests, ["GET title","GET payments"]);
+      assert.equal(calls.length, 1);
+      if (value === fixture.amount - 19.9) {
+        assert.deepEqual(result, {paid:true,review:false});
+        assert.equal(calls[0].params.p_result, "PAID");
+        assert.equal(admin.tables.contas_receber[0].status,"PAGO");
+      } else {
+        assert.deepEqual(result, {paid:false,review:true});
+        assert.equal(calls[0].params.p_kind, "BANK_PAYMENT_VARIANCE");
+        assert.equal(calls[0].params.p_amount, value);
+        assert.equal(admin.tables.contas_receber[0].status,"PENDENTE");
+        assert.equal(admin.tables.contas_receber[0].valor_pago, undefined);
+      }
+    }, value);
+  }
+});
+
+Deno.test("selo PENDING da fila exige situação 2, efetivados válidos e versão nova de ambas as projeções", async () => {
+  const ok = queuedAdmin();
+  await withBank(async (query) => {
+    await reconcileQueuedBaneseReceivable(ok.admin, RECEIVABLE_ID, query, "run", Date.now());
+    assert.equal(ok.calls[0].params.p_kind,"VERIFIED_PENDING");
+    assert.equal(ok.calls[0].params.p_title.transactionUpdatedAt, ok.admin.tables.payment_gateway_transactions[0].updated_at);
+    assert.equal(ok.calls[0].params.p_title.receivableUpdatedAt, ok.admin.tables.contas_receber[0].updated_at);
+  }, 0, {situation:2,payments:{PagamentosEfetivados:[]}});
+  for (const response of [
+    {situation:2,payments:{}}, {situation:2,paymentsHttp:404}, {situation:3,payments:{PagamentosEfetivados:[]}},
+    {situation:2,payments:{PagamentosEfetivados:[{ValorPago:0,DataPagamento:fixture.dueDate}]}},
+  ]) {
+    const {admin,calls} = queuedAdmin();
+    await withBank(async (query) => {
+      await assert.rejects(() => reconcileQueuedBaneseReceivable(admin, RECEIVABLE_ID, query, "run", Date.now()));
+      assert.equal(calls.length,0);
+    },0,response);
+  }
 });

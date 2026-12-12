@@ -1,3 +1,10 @@
+## [4.8.401] - 2026-12-12
+
+- As mensalidades Banese passam a ser consultadas por proximidade do vencimento. O portal mostra pagamentos confirmados em revisão e protege o aluno de uma segunda cobrança.
+- Lembretes de mensalidades dependem de confirmação bancária recente. O financeiro recebe a evidência da diferença de valor na primeira consulta confiável.
+
+Histórico 4.8.330 preservado em [arquivo de versões](./changelog/2026-12-12-versao-4-8-330.md).
+
 ## [4.8.400] - 2026-12-10
 
 - O catálogo EAD confere o endereço salvo antes de oferecer Pix ou boleto. Quem precisa completar o cadastro pode abrir o perfil e voltar à compra.
@@ -491,10 +498,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 ### Corrigido
 - Modelos de emissão em lista, com resumo pesquisável de NBS e indicador da operação.
 - Novos serviços usam categoria financeira fixa e valores formatados automaticamente com duas casas decimais.
-
-## [4.8.330] - 2026-11-12
-
-### Corrigido
-- Extrato PDF de Serviços autorizado, completo nos filtros e com resumo canônico por polo.
-- Serviços em Contas a Receber segue o padrão de Técnico/EAD, com resumo, filtros, grupos, parcelas e recebimento canônico.
-- Notas canceladas mostram o motivo do bloqueio e preservam o histórico; o servidor impede novas baixas nesse estado.

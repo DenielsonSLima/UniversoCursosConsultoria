@@ -294,7 +294,8 @@ export const handlePushNotificationDispatch = async (
           publicError = revalidation.reason;
           if (
             error ||
-            revalidation.reason === "PUSH_FINANCIAL_REVALIDATION_FAILED"
+            revalidation.reason === "PUSH_FINANCIAL_REVALIDATION_FAILED" ||
+            revalidation.reason === "BANESE_REMINDER_AWAITING_CHECK"
           ) {
             retryable = true;
             retryDelaySeconds = 60;

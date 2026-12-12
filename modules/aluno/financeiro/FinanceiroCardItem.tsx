@@ -54,6 +54,7 @@ const FinanceiroCardItem: React.FC<FinanceiroCardItemProps> = ({
 
   const renderActions = () => {
     const statusCode = installment.statusCode;
+    if (statusCode === 'EM_REVISAO') return null;
     const isBaneseBoleto = hasRegisteredBaneseBoleto(installment);
     const paymentUrl = installment.gateway_bank_slip_url
       || installment.gateway_invoice_url
@@ -156,7 +157,7 @@ const FinanceiroCardItem: React.FC<FinanceiroCardItemProps> = ({
               {installment.chargeKind || 'Cobrança'}
             </span>
           </div>
-          <div className="shrink-0">
+          <div className="min-w-0 max-w-full">
             {getInstallmentStatusBadge(installment.statusCode)}
           </div>
         </div>
@@ -212,10 +213,12 @@ const FinanceiroCardItem: React.FC<FinanceiroCardItemProps> = ({
                   {summary.hasDiscount ? `- ${formatCurrency(summary.punctualDiscount)}` : formatCurrency(0)}
                 </p>
               </div>
-              <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 min-[390px]:col-span-2">
-                <span className="text-xs font-medium text-emerald-700">Pagando até o vencimento</span>
-                <p className="mt-1 text-lg font-medium text-emerald-700">{formatCurrency(summary.totalUntilDue)}</p>
-              </div>
+              {installment.statusCode !== 'EM_REVISAO' && (
+                <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 min-[390px]:col-span-2">
+                  <span className="text-xs font-medium text-emerald-700">Pagando até o vencimento</span>
+                  <p className="mt-1 text-lg font-medium text-emerald-700">{formatCurrency(summary.totalUntilDue)}</p>
+                </div>
+              )}
               {(installment.statusCode === 'ATRASADO' || summary.hasLateCharge) && (
                 <div className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 min-[390px]:col-span-2">
                   <span className="flex items-center gap-1 text-xs font-medium text-rose-700">

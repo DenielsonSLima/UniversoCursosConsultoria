@@ -9,7 +9,7 @@ import {
 import { loadBaneseExpectedTransactions } from "../gateways/api/banese-reconciliation-persistence.ts";
 import type { BaneseReviewedSettlementApproval } from "../gateways/api/banese-reviewed-settlement.ts";
 import { BANESE_DISCOUNT_REMOVAL_PENDING } from "../gateways/api/banese-discount-removal.ts";
-import { assertPortalPdfBankEvidence, isPortalPdfImport } from "./portal-pdf-evidence.ts";
+import { assertPortalPdfBankEvidence, isPortalPdfImport, verifiedDiscoveredBeneficiary } from "./portal-pdf-evidence.ts";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const digits = (value: unknown) => String(value ?? "").replace(/\D/g, "");
@@ -50,11 +50,18 @@ const loadReviewContext = async (admin: any, input: ReviewedPaymentInput) => {
   }
   const nossoNumero = assertBaneseReceivableTitleCompatible(row);
   const transactions = await loadBaneseExpectedTransactions(admin, { receivableId: input.receivableId, environment: "production" });
-  if (transactions.length !== 1 || transactions[0].is_legacy_import || isPortalPdfImport(transactions[0].raw_payload)) {
+  if (transactions.length !== 1 || isPortalPdfImport(transactions[0].raw_payload)) {
     throw new Error("REVIEWED_PAYMENT_TRANSACTION_INVALID");
   }
   assertBaneseReconciliationProvenance(row, transactions, nossoNumero);
   const bankNumbers = assertPortalPdfBankEvidence(row, transactions[0], nossoNumero);
+  let legacyBeneficiary: { agency: string; account: string } | null = null;
+  if (transactions[0].is_legacy_import) {
+    const { data, error } = await admin.from("payment_gateway_credentials").select("metadata")
+      .eq("provider_code", "banese_card").eq("environment", "production").maybeSingle();
+    if (error) throw new Error("REVIEWED_LEGACY_BENEFICIARY_INVALID");
+    legacyBeneficiary = verifiedDiscoveredBeneficiary(row, transactions[0], nossoNumero, data?.metadata);
+  }
   const terms = normalizeBaneseFinancialTerms(row.gateway_financial_terms);
   if (cents(terms.nominalAmount) !== cents(Number(row.valor)) || terms.dueDate !== String(row.data_vencimento).slice(0, 10) ||
     !digits(row.gateway_boleto_convenio)) throw new Error("REVIEWED_PAYMENT_TERMS_INVALID");
@@ -75,12 +82,28 @@ const loadReviewContext = async (admin: any, input: ReviewedPaymentInput) => {
     }
   } else {
     const { data: queue, error: queueError } = await admin.from("banese_reconciliation_queue")
-      .select("state,last_error_class,last_result,modality,environment").eq("receivable_id", input.receivableId)
+      .select("state,last_error_class,last_result,modality,environment,last_checked_at").eq("receivable_id", input.receivableId)
       .eq("environment", "production").maybeSingle();
-    if (queueError || !queue || queue.state !== "QUARANTINED" || queue.last_error_class !== "REVIEW_REQUIRED" ||
+    if (queueError || !queue || queue.state !== "QUARANTINED" ||
+      !["REVIEW_REQUIRED", "BANK_PAYMENT_VARIANCE"].includes(queue.last_error_class) ||
       queue.last_result !== "ERROR" || queue.modality !== "TECNICO") throw new Error("REVIEWED_PAYMENT_NOT_QUARANTINED");
+    if (queue.last_error_class === "BANK_PAYMENT_VARIANCE") {
+      const evidence = await admin.from("banese_reconciliation_attempts").select("payment_review_evidence")
+        .eq("receivable_id", input.receivableId).eq("environment", "production").eq("result", "ERROR")
+        .eq("remote_status", "PAID").eq("error_class", "BANK_PAYMENT_VARIANCE").eq("created_at", queue.last_checked_at)
+        .maybeSingle();
+      const proof = evidence.data?.payment_review_evidence;
+      if (evidence.error || row.gateway_last_error !== "Pagamento confirmado pelo Banese, em revisão financeira." ||
+        proof?.source !== "PagamentosEfetivados" || proof.paymentDate !== input.expectedPaymentDate ||
+        !sameMoney(Number(proof.amount), input.expectedAmount) ||
+        !sameMoney(Number(proof.minimum), calculatedRange.minimumAmount) ||
+        !sameMoney(Number(proof.expected), calculatedRange.expectedAmount) ||
+        !sameMoney(Number(proof.maximum), calculatedRange.maximumAmount)) {
+        throw new Error("REVIEWED_PAYMENT_RECORDED_EVIDENCE_DIVERGENCE");
+      }
+    }
   }
-  return { row, nossoNumero, bankNumbers, terms, calculatedRange, persisted, replay };
+  return { row, nossoNumero, bankNumbers, terms, calculatedRange, persisted, replay, legacyBeneficiary };
 };
 
 // Explicit worker action only. The automatic reconciler never supplies this
@@ -101,18 +124,21 @@ export const reconcileReviewedPayment = async (
       repairDiscountRemoval: async () => { throw new Error("REVIEWED_PAYMENT_MAINTENANCE_NOT_ALLOWED"); },
       queryBoleto: async (client, environment, queryInput) => {
         const context = await loadReviewContext(client, input);
-        const agency = digits(queryInput.expectedAgency), account = digits(queryInput.expectedAccount);
+        const legacy = context.legacyBeneficiary;
+        const agency = legacy?.agency ?? digits(queryInput.expectedAgency);
+        const account = legacy?.account ?? digits(queryInput.expectedAccount);
+        const expectedDocument = legacy ? undefined : input.receivableId.slice(0, 15);
+        const expectedCompanyTitle = legacy ? undefined : input.receivableId.slice(0, 25);
         if (environment !== "production" || digits(queryInput.nossoNumero) !== context.nossoNumero ||
           digits(queryInput.convenio) !== digits(context.row.gateway_boleto_convenio) ||
           Number(queryInput.expectedAmount) !== context.terms.nominalAmount || queryInput.expectedDueDate !== context.terms.dueDate ||
-          queryInput.expectedDocumentNumber !== input.receivableId.slice(0, 15) ||
-          queryInput.expectedCompanyTitleId !== input.receivableId.slice(0, 25) ||
+          queryInput.expectedDocumentNumber !== expectedDocument || queryInput.expectedCompanyTitleId !== expectedCompanyTitle ||
           ![11, 14].includes(digits(queryInput.expectedPayerDocument).length) ||
           !/^\d{3}$/.test(agency) || agency === "000" || !/^\d{9}$/.test(account) || account === "000000000") {
           throw new Error("REVIEWED_PAYMENT_QUERY_IDENTITY_INVALID");
         }
         const snapshot = await (dependencies.queryBoleto ?? queryBaneseBoleto)(client, environment, {
-          ...queryInput, recoverPix: false, validateTitleIdentity: true,
+          ...queryInput, expectedAgency: agency, expectedAccount: account, recoverPix: false, validateTitleIdentity: true,
           strictEffectivePayments: true, skipEffectivePaymentsWhenOfficiallyUnpaid: false,
         });
         const official = snapshot.raw as Record<string, unknown>;

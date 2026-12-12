@@ -6,6 +6,7 @@ import { fakeAdmin, receivableFixture, RECEIVABLE_ID, PAYER_DOCUMENT } from "../
 import { BANESE_DISCOUNT_REMOVAL_PENDING } from "../gateways/api/banese-discount-removal.ts";
 import { isReviewedPaymentInput, reconcileReviewedPayment } from "./reviewed-payment.ts";
 import { handleWorkerActionRequest } from "./worker-action.ts";
+import { reconcileQueuedBaneseReceivable } from "./queued-payment-observation.ts";
 
 const input = { receivableId: RECEIVABLE_ID, expectedAmount: fixture.amount - 10, expectedPaymentDate: fixture.dueDate };
 const reviewAdmin = () => {
@@ -36,6 +37,8 @@ const withBank = async (
   work: (query: typeof queryBaneseBoleto, requests: string[]) => Promise<void>,
   paymentValue = input.expectedAmount, paymentDate = input.expectedPaymentDate,
   titleOverrides: Record<string, unknown> = {},
+  importedByBankDiscovery = false,
+  recoverPix = false,
 ) => {
   const originalFetch = globalThis.fetch;
   const requests: string[] = [];
@@ -57,11 +60,15 @@ const withBank = async (
   };
   const query: typeof queryBaneseBoleto = (admin, environment, request) => {
     assert.equal(request.validateTitleIdentity, true);
-    assert.equal(request.recoverPix, false);
+    assert.equal(request.recoverPix, recoverPix);
     assert.equal(request.strictEffectivePayments, true);
     assert.equal(request.skipEffectivePaymentsWhenOfficiallyUnpaid, false);
-    assert.equal(request.expectedDocumentNumber, RECEIVABLE_ID.slice(0, 15));
-    assert.equal(request.expectedCompanyTitleId, RECEIVABLE_ID.slice(0, 25));
+    assert.equal(request.expectedDocumentNumber, importedByBankDiscovery ? undefined : RECEIVABLE_ID.slice(0, 15));
+    assert.equal(request.expectedCompanyTitleId, importedByBankDiscovery ? undefined : RECEIVABLE_ID.slice(0, 25));
+    if (importedByBankDiscovery) {
+      assert.equal(request.expectedAgency, fixture.beneficiary.agency);
+      assert.equal(request.expectedAccount, fixture.beneficiary.account.replace(/\D/g, ""));
+    }
     return queryBaneseBoleto(admin, environment, { ...request, accessToken: {
       accessToken: "synthetic-token", tokenType: "Bearer", expiresIn: 3600, scope: null, raw: null,
     } });
@@ -187,4 +194,61 @@ Deno.test("dispatcher valida centavos/data e recusa authority/motivo arbitrário
   assert.equal((await response!.text()).includes("private"), false);
   assert.equal(calls, 1);
   assert.equal(isReviewedPaymentInput(input), true);
+});
+
+Deno.test("revisão de pagamento confirmado por descoberta oficial exige par exato e revalida o replay", async () => {
+  const admin = reviewAdmin();
+  const transaction = admin.tables.payment_gateway_transactions[0];
+  transaction.raw_payload = { importSource: "BANESE_API_LEGACY_DISCOVERY", convenio: fixture.beneficiary.agreement };
+  admin.tables.banese_reconciliation_queue[0].last_error_class = "BANK_PAYMENT_VARIANCE";
+  admin.tables.banese_reconciliation_queue[0].last_checked_at = "2026-08-15T20:00:00Z";
+  admin.tables.banese_reconciliation_attempts = [{ receivable_id: RECEIVABLE_ID, environment: "production", result: "ERROR",
+    remote_status: "PAID", error_class: "BANK_PAYMENT_VARIANCE", created_at: "2026-08-15T20:00:00Z",
+    payment_review_evidence: { source: "PagamentosEfetivados", paymentDate: input.expectedPaymentDate,
+      amount: input.expectedAmount, minimum: fixture.amount - 19.9, expected: fixture.amount - 19.9, maximum: fixture.amount - 19.9 } }];
+  admin.tables.contas_receber[0].gateway_last_error = "Pagamento confirmado pelo Banese, em revisão financeira.";
+  await withBank(async (queryBoleto, requests) => {
+    await assert.rejects(() => reconcileReviewedPayment(admin, { ...input, expectedAmount: input.expectedAmount + 1 }, { queryBoleto }),
+      /RECORDED_EVIDENCE_DIVERGENCE/);
+    const wrongPair: typeof queryBaneseBoleto = async (...args) => {
+      const snapshot = await queryBoleto(...args);
+      return { ...snapshot, raw: { ...snapshot.raw, NumeroLinhaDigitavel: "0".repeat(47) } };
+    };
+    await assert.rejects(() => reconcileReviewedPayment(admin, input, { queryBoleto: wrongPair }), /EVIDENCE_DIVERGENCE/);
+    assert.equal(admin.tables.contas_receber[0].status, "PENDENTE");
+    const first = await reconcileReviewedPayment(admin, input, { queryBoleto });
+    assert.equal(first.paid, true);
+    assert.equal(admin.tables.contas_receber[0].gateway_last_error, null);
+    admin.tables.banese_reconciliation_queue[0].state = "DONE";
+    const replay = await reconcileReviewedPayment(admin, input, { queryBoleto });
+    assert.equal(replay.reviewRecorded, true);
+    assert.equal(admin.tables.payment_gateway_transactions.length, 1);
+    assert.equal(transaction.raw_payload.importSource, "BANESE_API_LEGACY_DISCOVERY");
+    assert.deepEqual(requests, Array(3).fill(["GET title","GET payments"]).flat());
+  }, input.expectedAmount, input.expectedPaymentDate, { NumeroDocumento: undefined, IdTituloEmpresa: undefined }, true);
+});
+
+Deno.test("primeira observação de pago com divergência e QR novo arquiva revisão sem gravar Pix auxiliar", async () => {
+  const admin = reviewAdmin();
+  const calls: string[] = [];
+  const prior = admin.rpc.bind(admin);
+  admin.rpc = (name, args) => {
+    calls.push(name);
+    if (name === "record_banese_payment_observation") {
+      assert.equal(args.p_title.receivableUpdatedAt, admin.tables.contas_receber[0].updated_at);
+      assert.equal(args.p_kind, "BANK_PAYMENT_VARIANCE");
+      return Promise.resolve({ data: { persisted: true, persistedAt: new Date().toISOString() }, error: null });
+    }
+    return prior(name, args);
+  };
+  await withBank(async (query, requests) => {
+    const paidWithQr: typeof queryBaneseBoleto = async (...args) => ({
+      ...await query(...args), pixPayload: "new-qr", pixEncodedImage: "new-image",
+    });
+    const result = await reconcileQueuedBaneseReceivable(admin, RECEIVABLE_ID, paidWithQr, "run", Date.now());
+    assert.equal(result.review, true);
+    assert.deepEqual(requests, ["GET title","GET payments"]);
+    assert.deepEqual(calls, ["record_banese_payment_observation"]);
+    assert.equal(admin.tables.contas_receber[0].status, "PENDENTE");
+  },input.expectedAmount,input.expectedPaymentDate,{},false,true);
 });

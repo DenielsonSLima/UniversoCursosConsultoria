@@ -112,7 +112,11 @@ const CurrentTitle = ({ attempt }: { attempt: BanesePollingAttempt }) => {
   return (
     <div>
       {requiresReview ? (
-        <p className="mb-1 text-[10px] font-semibold text-amber-800">Estado local preservado para revisão</p>
+        <p className="mb-1 text-[10px] font-semibold text-amber-800">
+          {attempt.recovery?.latestQueryErrorClass === 'BANK_PAYMENT_VARIANCE'
+            ? 'Pagamento confirmado pelo Banese, em revisão financeira'
+            : 'Estado local preservado para revisão'}
+        </p>
       ) : null}
       <StatusPill value={attempt.current_receivable_status} />
       <p className="mt-1.5 text-[10px] font-semibold leading-relaxed text-slate-500">

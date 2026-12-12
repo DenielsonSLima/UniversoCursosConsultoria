@@ -91,7 +91,8 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
     selectedBaneseId || '',
   ));
   const focusedPayment = focusedPaymentQuery.data || null;
-  const registeredBaneseSummary = focusedPayment
+  const paymentUnderReview = focusedPayment?.statusCode === 'EM_REVISAO';
+  const registeredBaneseSummary = focusedPayment && !paymentUnderReview
     && hasRegisteredBaneseBoleto(focusedPayment) ? focusedPayment : null;
   const baneseDetailsQuery = useBanesePaymentDetails({
     alunoId,
@@ -154,7 +155,6 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
     const next = new URLSearchParams(window.location.search);
     next.delete('banesePayment');
     next.delete('baneseBoleto');
-    next.delete('baneseView');
     next.set('module', 'financeiro');
     setSearchParams(next, { replace: true });
   }, [navigate, setSearchParams]);
@@ -216,6 +216,9 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
   }, [showNotice]);
 
   if (selectedBaneseId) {
+    if (paymentUnderReview) {
+      return <BanesePaymentStatePage state="under-review" onBack={closeBanese} />;
+    }
     if (focusedPaymentQuery.isPending
         || (registeredBaneseSummary && baneseDetailsQuery.isPending)) {
       return <BanesePaymentStatePage state="loading" onBack={closeBanese} />;
@@ -328,7 +331,6 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
           method={eadPayment.method}
           disabledReasons={eadPayment.disabledReasons}
           optionsError={eadPayment.paymentOptionsError}
-          bankNotice={eadPayment.bankNotice}
           isStarting={eadPayment.isStarting}
           onMethodChange={eadPayment.setMethod}
           onClose={eadPayment.close}

@@ -8,12 +8,17 @@ import BanesePaymentHeader from './components/BanesePaymentHeader';
 import useBanesePaymentOverlay from './hooks/useBanesePaymentOverlay';
 
 interface BanesePaymentStatePageProps {
-  state: 'loading' | 'error' | 'not-found';
+  state: 'loading' | 'error' | 'not-found' | 'under-review';
   onBack: () => void;
   onRetry?: () => Promise<void> | void;
 }
 
 const content = {
+  'under-review': {
+    title: 'Pagamento confirmado pelo Banese',
+    description: 'O financeiro está conferindo o valor. Você pode acompanhar a revisão pelo Financeiro do aluno.',
+    icon: FileQuestion,
+  },
   loading: {
     title: 'Preparando sua cobrança',
     description: 'Estamos carregando os dados bancários protegidos desta cobrança Banese.',

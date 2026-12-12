@@ -211,7 +211,8 @@ test('reserva títulos antes de criar execução e ignora fila vazia sem histór
   assert.match(entrypointHardeningMigration, /banese_reconciliation_runs_no_work_retention_idx/);
 });
 
-test('worker consulta títulos existentes sem importar ou sincronizar parcelas futuras', () => {
+test('worker consulta títulos existentes sem importar ou sincronizar parcelas futuras', async () => {
+  const observations = await readFile(new URL('./queued-payment-observation.ts', workerPath), 'utf8');
   assert.doesNotMatch(worker, /syncRouteAwareFutureInstallments/);
   assert.doesNotMatch(worker, /futureSyncQueue|futureRecovered|projectionRetried/);
   assert.match(worker, /queryBaneseBoleto/);
@@ -227,7 +228,9 @@ test('worker consulta títulos existentes sem importar ou sincronizar parcelas f
   assert.doesNotMatch(worker, /batchController/);
   assert.doesNotMatch(worker, /cancelledByPeer/);
   assert.doesNotMatch(worker, /HALTED_POSTGREST_DRAIN_MS/);
-  assert.match(worker, /SUPABASE_AUDIT_WRITE/);
+  assert.match(worker, /reconcileQueuedBaneseReceivable\(admin, receivableId/);
+  assert.doesNotMatch(observations, /syncRouteAwareFutureInstallments|futureSyncQueue/);
+  assert.match(observations, /SUPABASE_AUDIT_WRITE/);
   assert.match(worker, /Math\.min\(25, Number\(runConfig\.maxConcurrency/);
   assert.match(boletoQuery, /signal: input\.signal/);
   assert.match(authAdapter, /options: \{ signal\?: AbortSignal \}/);

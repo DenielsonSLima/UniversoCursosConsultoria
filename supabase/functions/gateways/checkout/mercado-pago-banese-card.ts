@@ -1,6 +1,7 @@
 import { queryBaneseBoleto } from "../../banese/core/adapter.ts";
 import { calculateBaneseAcceptablePaymentRange } from "../../banese/internal/financial-terms.ts";
 import { assertBaneseFinancialTermsEqual } from "../../banese/internal/financial-terms-response.ts";
+import { isBankPaymentUnderReview } from "../../banese/internal/payment-under-review.ts";
 import { createReceiptBank, receiptBankIdentity } from "../../financial-receivable-payment/bank.ts";
 import type { Claim } from "../../financial-receivable-payment/store.ts";
 import { MercadoPagoCardCheckoutError } from "../mercado-pago/orders/client.ts";
@@ -27,7 +28,7 @@ export async function confirmTechnicalBoletoOpenForCard(
   if (!receivableId) throw unavailable();
   try {
     const [receipt, credentials] = await Promise.all([
-      admin.from("contas_receber").select(`id,cliente_id,valor,data_vencimento,status,origem_pagamento,manual_settlement_id,
+      admin.from("contas_receber").select(`id,cliente_id,valor,data_vencimento,data_pagamento,status,origem_pagamento,manual_settlement_id,gateway_last_error,
         gateway_provider,gateway_environment,gateway_payment_method,gateway_submission_channel,gateway_submission_status,
         gateway_cnab_file_id,gateway_boleto_nosso_numero,gateway_payment_id,gateway_boleto_linha_digitavel,
         gateway_boleto_codigo_barras,gateway_boleto_convenio,gateway_boleto_agencia,gateway_financial_terms,gateway_financial_terms_confirmed_at`)
@@ -35,15 +36,17 @@ export async function confirmTechnicalBoletoOpenForCard(
       admin.from("payment_gateway_credentials").select("metadata").eq("provider_code", "banese_card")
         .eq("environment", environment).maybeSingle(),
     ]);
-    if (receipt.error || credentials.error || receipt.data?.gateway_environment !== environment || !credentials.data) throw unavailable();
+    if (receipt.error || credentials.error || receipt.data?.gateway_environment !== environment || !credentials.data ||
+      receipt.data.data_pagamento != null || isBankPaymentUnderReview(receipt.data)) throw unavailable();
     const { data: payer, error } = await admin.from("parceiros").select("cpf_cnpj").eq("id", receipt.data.cliente_id).maybeSingle();
     if (error || !payer) throw unavailable();
     const identity = receiptBankIdentity({ mode: "CANCEL_ALLOWED", receivable: receipt.data,
       payerDocument: onlyDigits(payer.cpf_cnpj) }, credentials.data.metadata ?? {});
     const bank = await queryBaneseBoleto(admin, environment, {
-      ...identity, validateTitleIdentity: true, signal: AbortSignal.timeout(8000),
+      ...identity, validateTitleIdentity: true, strictEffectivePayments: true,
+      skipEffectivePaymentsWhenOfficiallyUnpaid: false, signal: AbortSignal.timeout(8000),
     });
-    if (bank.situationCode !== 2 || bank.paid || bank.paymentsError || bank.payments.length !== 0 ||
+    if (bank.situationCode !== 2 || bank.remoteStatus !== "PENDING" || bank.paid || bank.paymentsError || bank.payments.length !== 0 ||
       !bank.financialTerms || bank.financialTermsError) throw unavailable();
     assertBaneseFinancialTermsEqual(identity.expectedFinancialTerms, bank.financialTerms);
     const { expectedAmount } = calculateBaneseAcceptablePaymentRange(identity.expectedFinancialTerms, businessDate());

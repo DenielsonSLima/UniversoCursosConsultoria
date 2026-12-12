@@ -185,6 +185,15 @@ Deno.test("catálogo documental aceita um boleto sem relaxar validação bancár
   );
 });
 
+Deno.test("carnê omite título com pagamento oficial em revisão", () => {
+  const normal = [0, 1, 2].map(index => rowAt(index, { gateway_environment: "production" }));
+  const review = rowAt(3, { gateway_environment: "production",
+    gateway_last_error: "Pagamento confirmado pelo Banese, em revisão financeira." });
+  assert.deepEqual(selectBaneseCarnetDocumentRows(normal[0], [...normal, review]).map(row => row.id),
+    normal.map(row => row.id));
+  assert.throws(() => selectBaneseCarnetDocumentRows(review, [...normal, review]));
+});
+
 Deno.test("exclui encerrados e nunca mistura Asaas ou outro emissor", () => {
   const selected = rowAt(0);
   const rows = selectBaneseCarnetDocumentRows(selected, [

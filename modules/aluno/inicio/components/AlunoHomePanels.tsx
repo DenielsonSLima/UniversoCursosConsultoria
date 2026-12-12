@@ -5,6 +5,7 @@ export type HomeFinanceSummary = {
   overdueCount?: number;
   overdueTotal?: number;
   openTotal?: number;
+  reviewCount?: number;
 };
 
 export type HomeUpcomingEvent = { id: string; date: string; title: string; subtitle: string; detail: string };
@@ -35,7 +36,8 @@ export const HomeFinanceAndDocuments = ({ summary, loading, error, onNavigate }:
   const status = loading ? 'Consultando sua situação…'
     : error ? 'Não foi possível consultar agora'
       : overdue ? `${summary?.overdueCount} pagamento(s) em atraso`
-        : summary?.nextPayment ? 'Próximo pagamento' : 'Nenhuma cobrança em aberto';
+        : summary?.nextPayment ? 'Próximo pagamento'
+          : summary?.reviewCount ? 'Pagamento confirmado pelo Banese, em revisão financeira' : 'Nenhuma cobrança em aberto';
 
   return (
     <div className="space-y-3">
