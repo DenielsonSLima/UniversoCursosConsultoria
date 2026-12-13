@@ -1,8 +1,7 @@
 # Lote ativo
 
-## Lote: 2026-12-12-banese-conciliacao-pagamentos
+## Lote: 2026-12-13-banese-quitacao-integral
 
-Objetivo: detectar antecipações de mensalidades, encaminhar pagamentos oficiais com divergência e conferir a situação antes dos lembretes.
-Status: banco e seis serviços publicados em produção. Onze pagamentos conciliados e conferidos no Caixa. Portal preparado para a versão 4.8.401.
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-12-banese-conciliacao-pagamentos.md`.
-Aceite: comparar as duas cadências sobre a mesma carteira, testar consulta estrita, baixa única, revisão, retentativa e lembretes. Em produção, conferir título e valor no Banese antes de qualquer baixa autorizada.
+Objetivo: reconhecer automaticamente a quitação integral de mensalidades técnicas com diferença de até R$ 0,30 em relação ao valor contratual calculado para a data do pagamento.
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-13-banese-quitacao-integral.md`.
+Aceite: vincular as duas consultas ao título, validar as condições de recebimento, registrar uma única entrada pelo valor oficial e manter a revisão quando houver conflito. Conferir a decisão em produção por consulta de leitura.

@@ -2,6 +2,14 @@ import { onlyBaneseDigits } from "./banese-reconciliation-contract.ts";
 import { awaitBaneseRead } from "../../banese/core/adapter/utils.ts";
 import type { BanesePaymentVarianceReview } from "./banese-reviewed-settlement.ts";
 
+export type AutomaticSettlementVariance = {
+  runId: string;
+  expectedAmount: number;
+  minimumAmount: number;
+  maximumAmount: number;
+  evidence: import("../../banese/core/adapter/boleto-settlement-evidence.ts").BaneseSettlementEvidence;
+};
+
 type BankNumbers = {
   digitableLine: string;
   barcode: string;
@@ -93,6 +101,7 @@ export const persistBaneseReconciliationSnapshot = async (
     paymentTotal: number;
     paymentDate: string | null;
     paymentVarianceReview?: BanesePaymentVarianceReview;
+    automaticSettlementVariance?: AutomaticSettlementVariance;
     settlementMethod: string;
     pixPayload: string;
     pixEncodedImage: string;
@@ -113,9 +122,7 @@ export const persistBaneseReconciliationSnapshot = async (
     pixRecovered: Boolean(snapshot.pixPayload),
     ...(input.paymentVarianceReview ? { paymentVarianceReview: input.paymentVarianceReview } : {}),
   };
-  const rpcRequest = admin.rpc(
-    "persist_banese_reconciliation_snapshot",
-    {
+  const args = {
       p_receivable_id: receivable.id,
       p_environment: input.environment,
       p_nosso_numero: input.nossoNumero,
@@ -173,8 +180,12 @@ export const persistBaneseReconciliationSnapshot = async (
       p_expected_transactions: input.expectedTransactions.map(
         transactionCasSnapshot,
       ),
-    },
-  );
+    };
+  const rpcRequest = input.automaticSettlementVariance
+    ? admin.rpc("persist_banese_technical_settlement_variance", {
+        p_snapshot: args, p_policy: input.automaticSettlementVariance,
+      })
+    : admin.rpc("persist_banese_reconciliation_snapshot", args);
   const request = input.signal && typeof rpcRequest?.abortSignal === "function"
     ? rpcRequest.abortSignal(input.signal)
     : rpcRequest;

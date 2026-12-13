@@ -1,6 +1,11 @@
 import { BANESE_POST_SETTLEMENT_PENDING_PREFIX } from "../gateways/api/banese-post-settlement.ts";
+import { banesePaymentEvidenceConflictCode } from "../banese/core/adapter/boleto-settlement-evidence.ts";
+
+export { banesePaymentEvidenceConflictCode };
 
 const reviewDiagnosticCode = (message: string) => {
+  const paymentConflict = banesePaymentEvidenceConflictCode(message);
+  if (paymentConflict) return paymentConflict;
   if (/Cobranca invalida para conciliacao Banese/i.test(message)) {
     return "LOCAL_RECEIVABLE_ID_INVALID";
   }

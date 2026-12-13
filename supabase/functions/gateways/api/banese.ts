@@ -19,6 +19,7 @@ import {
 } from "./banese-reconciliation-contract.ts";
 import { recoverBanesePixBeforeFinancialReconciliation } from "./banese-pix-recovery.ts";
 import {
+  type AutomaticSettlementVariance,
   loadBaneseExpectedTransactions,
   persistBaneseReconciliationSnapshot,
 } from "./banese-reconciliation-persistence.ts";
@@ -27,7 +28,7 @@ import {
   throwBanesePostSettlementPending,
 } from "./banese-post-settlement.ts";
 import { completeBanesePostSettlement } from "./banese-post-settlement-projection.ts";
-import { approveBaneseReviewedSettlement, type BanesePaymentVarianceReview, type BaneseReviewedSettlement } from "./banese-reviewed-settlement.ts";
+import { approveBaneseReviewedSettlement, type BanesePaymentVarianceReview, type BaneseReviewedSettlement, type BaneseReviewedSettlementFacts } from "./banese-reviewed-settlement.ts";
 import {
   BANESE_DISCOUNT_REMOVAL_PENDING,
   repairMarkedBaneseReenrollmentDiscount,
@@ -51,6 +52,7 @@ type ReconcileBaneseDependencies = {
   signal?: AbortSignal;
   repairDiscountRemoval?: typeof repairMarkedBaneseReenrollmentDiscount;
   reviewedSettlement?: BaneseReviewedSettlement;
+  automaticSettlement?: (facts: BaneseReviewedSettlementFacts) => AutomaticSettlementVariance | undefined;
   syncFutureInstallments?: (
     matriculaId: string,
     environment: Environment,
@@ -355,6 +357,7 @@ export const reconcileBaneseReceivable = async (
       "Banese informou boleto pago sem detalhe completo do pagamento; a baixa local foi preservada para conciliacao segura.",
     );
   }
+  let automaticSettlementVariance: AutomaticSettlementVariance | undefined;
   let paymentVarianceReview: BanesePaymentVarianceReview | undefined;
   if (snapshot.paid) {
     const paymentRange = calculateBaneseSettlementRange(
@@ -365,12 +368,16 @@ export const reconcileBaneseReceivable = async (
     const minimumCents = Math.round(paymentRange.minimumAmount * 100);
     const maximumCents = Math.round(paymentRange.maximumAmount * 100);
     if (paymentCents < minimumCents || paymentCents > maximumCents) {
-      paymentVarianceReview = await approveBaneseReviewedSettlement(dependencies.reviewedSettlement, {
+      const facts = {
         receivableId, environment, nossoNumero: snapshotNossoNumero,
         amount: paymentCents / 100, paymentDate: paymentDates.at(-1)!,
         financialTerms: confirmedFinancialTerms,
         calculatedRange: { minimumAmount: minimumCents / 100, expectedAmount: paymentRange.expectedAmount, maximumAmount: maximumCents / 100 },
-      });
+      };
+      automaticSettlementVariance = dependencies.automaticSettlement?.(facts);
+      if (!automaticSettlementVariance) {
+        paymentVarianceReview = await approveBaneseReviewedSettlement(dependencies.reviewedSettlement, facts);
+      }
     }
   }
   const postSettlementRequired = snapshot.paid;
@@ -433,6 +440,7 @@ export const reconcileBaneseReceivable = async (
       paymentTotal,
       paymentDate: paymentDates.at(-1) || null,
       paymentVarianceReview,
+      automaticSettlementVariance,
       settlementMethod,
       pixPayload: candidatePixPayload,
       pixEncodedImage: candidatePixEncodedImage,

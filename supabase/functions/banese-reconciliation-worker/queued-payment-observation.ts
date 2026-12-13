@@ -4,6 +4,9 @@ import type { BaneseReviewedSettlementFacts } from "../gateways/api/banese-revie
 import { assertPortalPdfBankEvidence, isPortalPdfImport, verifiedDiscoveredBeneficiary } from "./portal-pdf-evidence.ts";
 import { verifiedPortalPdfQuery } from "./portal-pdf-reconciliation.ts";
 
+import type { AutomaticSettlementVariance } from "../gateways/api/banese-reconciliation-persistence.ts";
+import { assessTechnicalSettlementVariance, isOpenForTechnicalVariance, isOwnTechnicalInstallment } from "./technical-settlement-variance.ts";
+
 type TitleSnapshot = {
   environment: string;
   ourNumber: string;
@@ -28,11 +31,15 @@ export const reconcileQueuedBaneseReceivable = async (
   query: typeof queryBaneseBoleto,
   runId: string,
   startedAt: number,
+  modality?: string,
 ) => {
   let title: TitleSnapshot | undefined;
   let keepsLegacyPendingTransaction = false;
   let verifiedPending = false;
+  let unverifiedPendingReason: string | undefined;
   let verifiedPaid = false;
+  let variancePolicyReason: string | undefined;
+  let automaticSettlement: ((facts: BaneseReviewedSettlementFacts) => AutomaticSettlementVariance | undefined) | undefined;
 
   // The dedicated maintenance lane processes marked discounts before a batch.
   // A status check must never switch to a bank maintenance operation mid-lease.
@@ -64,9 +71,14 @@ export const reconcileQueuedBaneseReceivable = async (
         }
       }
       return async (client, environment, input) => {
+        const technicalInstallment = modality === "TECNICO" && row.categoria === "MENSALIDADE" && row.tipo_lancamento === "PARCELA";
+        const ownInstallment = isOwnTechnicalInstallment(row, transaction, modality);
         const snapshot = await queryTitle(client, environment, {
           ...input, validateTitleIdentity: !keepsLegacyPendingTransaction || Boolean(discovered), strictEffectivePayments: true,
           ...(discovered ? { expectedAgency: discovered.agency, expectedAccount: discovered.account, recoverPix: false } : {}),
+          requireSettlementEvidence: technicalInstallment,
+          allowUnverifiedEmptyPendingEnvelope: technicalInstallment &&
+            (keepsLegacyPendingTransaction || isPortalPdfImport(transaction?.raw_payload)),
           skipEffectivePaymentsWhenOfficiallyUnpaid: false,
         });
         const official = snapshot.raw as Record<string,unknown>;
@@ -74,13 +86,37 @@ export const reconcileQueuedBaneseReceivable = async (
         const strongIdentity = !keepsLegacyPendingTransaction || Boolean(discovered &&
           digits(official.NumeroLinhaDigitavel ?? official.numeroLinhaDigitavel) === discovered.digitableLine &&
           digits(official.NumeroCodigoBarras ?? official.numeroCodigoBarras) === discovered.barcode);
+        const matchedEnvelope = !technicalInstallment || snapshot.settlementEvidence?.paymentEnvelopeIdentity === "MATCHED";
         if (!snapshot.paymentsError && !snapshot.financialTermsError && Array.isArray(snapshot.payments)) {
-          verifiedPending = environment === "production" && strongIdentity && snapshot.situationCode === 2 &&
+          if (technicalInstallment && snapshot.paid) {
+            if (!matchedEnvelope) throw new Error("BANESE_PAYMENT_EVIDENCE_CONFLICT: PAYMENT_ENVELOPE_UNVERIFIED");
+            if (!strongIdentity) throw new Error("BANESE_PAYMENT_EVIDENCE_CONFLICT: INSTALLMENT_TITLE_UNVERIFIED");
+          }
+          verifiedPending = environment === "production" && strongIdentity && matchedEnvelope && snapshot.situationCode === 2 &&
             snapshot.remoteStatus === "PENDING" && !snapshot.paid && snapshot.payments.length === 0;
+          if (technicalInstallment && !verifiedPending && snapshot.situationCode === 2 &&
+            !snapshot.paid && snapshot.remoteStatus === "PENDING" && snapshot.payments.length === 0) {
+            unverifiedPendingReason = !matchedEnvelope
+              ? snapshot.settlementEvidence?.paymentEnvelopeConflict ?? "PAYMENT_ENVELOPE_UNVERIFIED"
+              : "INSTALLMENT_TITLE_UNVERIFIED";
+          }
           verifiedPaid = environment === "production" && strongIdentity && snapshot.paid && snapshot.payments.length > 0;
           if (!snapshot.paid && snapshot.remoteStatus === "PAID") {
             throw new Error("Banese informou boleto pago sem detalhe completo do pagamento.");
           }
+        }
+        if (technicalInstallment && verifiedPaid) {
+          variancePolicyReason = ownInstallment ? "CONFLICTING_LOCAL_FINANCIAL_STATE" : "OUTSIDE_OWN_TECHNICAL_INSTALLMENT";
+        }
+        if (ownInstallment && verifiedPaid && transaction && snapshot.settlementEvidence &&
+          (isOpenForTechnicalVariance(row, transaction) || row.status === "PAGO" && row.gateway_settlement_evidence?.automaticSettlementVariance)) {
+          const evidence = snapshot.settlementEvidence;
+          automaticSettlement = (facts) => {
+            const decision = assessTechnicalSettlementVariance({ row, transaction, metadata, modality, snapshot,
+              amount: facts.amount, expectedAmount: facts.calculatedRange.expectedAmount });
+            variancePolicyReason = decision.eligible ? undefined : decision.reason;
+            return decision.eligible ? { runId, ...facts.calculatedRange, evidence } : undefined;
+          };
         }
         // A fully paid title has no payable QR to recover. Keep the saved QR and
         // do not interleave a PIX-only write with proof of this same payment.
@@ -90,6 +126,7 @@ export const reconcileQueuedBaneseReceivable = async (
         return snapshot;
       };
     },
+    automaticSettlement: (facts) => automaticSettlement?.(facts),
     reviewedSettlement: async (facts) => {
       if (!title || !verifiedPaid || facts.receivableId !== receivableId ||
         facts.environment !== title.environment || facts.nossoNumero !== title.ourNumber) {
@@ -109,7 +146,8 @@ export const reconcileQueuedBaneseReceivable = async (
     if (!(error instanceof BankPaymentVariance)) throw error;
     const facts = error.facts;
     const { error: auditError } = await admin.rpc("record_banese_payment_observation", {
-      ...base(), p_kind: "BANK_PAYMENT_VARIANCE", p_title: error.title,
+      ...base(), p_kind: "BANK_PAYMENT_VARIANCE",
+      p_title: { ...error.title, ...(variancePolicyReason ? { variancePolicyReason } : {}) },
       p_payment_date: facts.paymentDate, p_amount: facts.amount,
       p_minimum: facts.calculatedRange.minimumAmount, p_expected: facts.calculatedRange.expectedAmount,
       p_maximum: facts.calculatedRange.maximumAmount,
@@ -128,7 +166,7 @@ export const reconcileQueuedBaneseReceivable = async (
     })
     : await admin.rpc("record_banese_reconciliation_attempt", {
       ...base(), p_result: result.paid ? "PAID" : "PENDING",
-      p_remote_status: result.remoteStatus || null, p_error_class: null, p_http_status: null,
+      p_remote_status: result.remoteStatus || null, p_error_class: unverifiedPendingReason ?? null, p_http_status: null,
     });
   assertAuditRecorded(auditError);
   return { paid: result.paid, review: false };

@@ -1,10 +1,33 @@
 import assert from "node:assert/strict";
 import {
+  banesePaymentEvidenceConflictCode,
   classifyBaneseReconciliationError,
   guardBaneseErrorStatusUpdate,
   shouldHaltBaneseReconciliationBatch,
   shouldWriteBaneseReceivableError,
 } from "./error-classification.ts";
+
+Deno.test("conflitos de prova bancária seguem para revisão com motivo enumerado e sem conteúdo remoto", () => {
+  for (const code of [
+    "PAYMENT_ENVELOPE_OUR_NUMBER", "PAYMENT_ENVELOPE_NOMINAL_AMOUNT", "PAYMENT_ENVELOPE_DUE_DATE",
+    "PAYMENT_ENVELOPE_DOCUMENT_NUMBER", "PAYMENT_ENVELOPE_COMPANY_TITLE_ID", "PAYMENT_ENVELOPE_AGREEMENT",
+    "PAYMENT_ENVELOPE_STATUS", "PAYMENT_ENVELOPE_PARTIAL_POLICY", "PAYMENT_ENVELOPE_PARTIAL_COUNT",
+    "PAYMENT_ENVELOPE_ACCEPTED_VALUE_TYPE", "PAYMENT_ENVELOPE_UNVERIFIED", "INSTALLMENT_TITLE_UNVERIFIED",
+    "PAYMENT_ENVELOPE_PAYER", "BANK_REPORTED_EVIDENCE_ERROR",
+    "PAID_WITHOUT_EFFECTIVE_PAYMENT", "PAYMENT_WITH_CONTRADICTORY_STATUS",
+    "INVALID_PAYMENT_AMOUNT_OR_DATE", "REVERSAL_OR_CANCELLATION", "DUPLICATE_OR_AMBIGUOUS_PAYMENT",
+  ]) {
+    const err = new Error("BANESE_PAYMENT_EVIDENCE_CONFLICT: " + code);
+    assert.equal(banesePaymentEvidenceConflictCode(err), code);
+    const classified = classifyBaneseReconciliationError(err);
+    assert.equal(classified.errorClass, "REVIEW_REQUIRED");
+    assert.equal(classified.diagnosticCode, code);
+    assert.equal(classified.result, "ERROR");
+    assert.equal(shouldHaltBaneseReconciliationBatch(classified.errorClass), false);
+  }
+  assert.equal(banesePaymentEvidenceConflictCode({ message: "BANESE_PAYMENT_EVIDENCE_CONFLICT: UNLISTED_PRIVATE_VALUE" }), null);
+  assert.equal(banesePaymentEvidenceConflictCode(new Error("BANESE_PAYMENT_EVIDENCE_CONFLICT: PAYMENT_ENVELOPE_OUR_NUMBER private")), null);
+});
 
 Deno.test("grava erro somente no estado financeiro compatível", () => {
   const calls: Array<[string, string, unknown]> = [];

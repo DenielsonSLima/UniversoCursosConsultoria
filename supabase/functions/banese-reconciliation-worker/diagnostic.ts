@@ -16,6 +16,8 @@ import { loadBaneseExpectedTransactions } from "../gateways/api/banese-reconcili
 import { requireGatewayEnvironment } from "../gateways/api/environment.ts";
 import { readRequestBody } from "./request-guards.ts";
 import { json } from "./response.ts";
+import { assessTechnicalSettlementVariance } from "./technical-settlement-variance.ts";
+import { banesePaymentEvidenceConflictCode } from "./error-classification.ts";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const digits = (value: unknown) => String(value ?? "").replace(/\D/g, "");
@@ -26,6 +28,7 @@ export const diagnoseBaneseReceivable = async (
   admin: any,
   receivableId: string,
   query: typeof queryBaneseBoleto = queryBaneseBoleto,
+  assessVariance = false,
 ) => {
   if (!uuid.test(receivableId)) throw new Error("INVALID_RECEIVABLE");
   const { data: row, error } = await admin.from("contas_receber")
@@ -73,6 +76,7 @@ export const diagnoseBaneseReceivable = async (
       recoverPix: false,
       skipEffectivePaymentsWhenOfficiallyUnpaid: false,
       strictEffectivePayments: true,
+      requireSettlementEvidence: assessVariance,
       // CPF, nominal, due date and ASBACE are validated even for legacy titles.
       // Legacy has no local document/company ID to compare with the bank.
       validateTitleIdentity: true,
@@ -97,6 +101,18 @@ export const diagnoseBaneseReceivable = async (
     const officialBarcode = digits(official.NumeroCodigoBarras ?? official.numeroCodigoBarras);
     const localLine = digits(row.gateway_boleto_linha_digitavel);
     const localBarcode = digits(row.gateway_boleto_codigo_barras);
+    let varianceAssessment;
+    if (assessVariance) {
+      const queue = await admin.from("banese_reconciliation_queue").select("modality")
+        .eq("receivable_id", receivableId).maybeSingle();
+      if (queue.error) throw new Error("QUEUE_READ_FAILED");
+      varianceAssessment = !range || !paymentDate ? { eligible: false, reason: "NO_EFFECTIVE_PAYMENT" } :
+        amount >= range.minimumAmount && amount <= range.maximumAmount ? { eligible: false, reason: "WITHIN_CANONICAL_RANGE" } :
+        assessTechnicalSettlementVariance({
+          row, transaction: transactions[0], metadata, modality: queue.data?.modality,
+          snapshot, amount, expectedAmount: range.expectedAmount,
+        });
+    }
     return {
       success: true, action: "diagnose_receivable", readOnly: true,
       checkedAt: new Date().toISOString(), environment,
@@ -105,6 +121,7 @@ export const diagnoseBaneseReceivable = async (
       strictEffectivePayments: true, lastPaymentDate,
       nominalAmount: terms.nominalAmount, financialTerms: terms,
       calculatedRange: range,
+      ...(assessVariance ? { varianceAssessment, bankSettlementEvidence: snapshot.settlementEvidence ?? null } : {}),
       withinCalculatedRange: range ? amount >= range.minimumAmount && amount <= range.maximumAmount : null,
       bankNumberComparison: {
         portalPdfEvidenceVerified: portalPdf,
@@ -148,13 +165,16 @@ export const handleDiagnosticRequest = async (
   const input = body as Record<string, unknown>;
   if (Object.keys(input).length === 0) return null;
   if (input.action !== "diagnose_receivable" || typeof input.receivableId !== "string" ||
-    !uuid.test(input.receivableId) || Object.keys(input).some((key) => !["action", "receivableId"].includes(key))) {
+    !uuid.test(input.receivableId) || (input.assessVariance !== undefined && typeof input.assessVariance !== "boolean") ||
+    Object.keys(input).some((key) => !["action", "receivableId", "assessVariance"].includes(key))) {
     return json({ error: "Ação de diagnóstico inválida." }, 400);
   }
   try {
-    return json(await diagnose(admin, input.receivableId));
-  } catch {
+    return json(await diagnose(admin, input.receivableId, undefined, input.assessVariance === true));
+  } catch (error) {
     // Adapter errors may contain bank responses: never echo or log them.
+    const reason = input.assessVariance === true ? banesePaymentEvidenceConflictCode(error) : null;
+    if (reason) return json({ success: false, readOnly: true, varianceAssessment: { eligible: false, reason } }, 422);
     return json({ success: false, readOnly: true, error: "Não foi possível validar a consulta bancária isolada." }, 422);
   }
 };

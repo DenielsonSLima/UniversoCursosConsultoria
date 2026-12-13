@@ -39,6 +39,7 @@ const withBank = async (
   titleOverrides: Record<string, unknown> = {},
   importedByBankDiscovery = false,
   recoverPix = false,
+  envelopeOverrides: Record<string, unknown> = {},
 ) => {
   const originalFetch = globalThis.fetch;
   const requests: string[] = [];
@@ -56,7 +57,7 @@ const withBank = async (
     requests.push(`${init?.method ?? "GET"} ${payments ? "payments" : "title"}`);
     return new Response(JSON.stringify(payments ? { PagamentosEfetivados: [{
       ValorPago: paymentValue, DataPagamento: paymentDate, BancoRecebedor: "047",
-    }] } : title), { status: 200 });
+    }], ...envelopeOverrides } : title), { status: 200 });
   };
   const query: typeof queryBaneseBoleto = (admin, environment, request) => {
     assert.equal(request.validateTitleIdentity, true);
@@ -112,12 +113,14 @@ Deno.test("revisão explícita baixa total/data autorizados com evidência atôm
 });
 
 Deno.test("revisão rejeita total/data diferentes, identidade remota divergente e corrida CAS", async () => {
-  for (const [amount, date] of [[input.expectedAmount + .01, input.expectedPaymentDate],
-    [input.expectedAmount + .001, input.expectedPaymentDate],
-    [input.expectedAmount, "2026-08-16"]] as const) {
+  for (const [amount, date, expectedError] of [
+    [input.expectedAmount + .01, input.expectedPaymentDate, /OFFICIAL_EVIDENCE_DIVERGENCE/],
+    [input.expectedAmount + .001, input.expectedPaymentDate, /INVALID_PAYMENT_AMOUNT_OR_DATE/],
+    [input.expectedAmount, "2026-08-16", /OFFICIAL_EVIDENCE_DIVERGENCE/],
+  ] as const) {
     const admin = reviewAdmin();
     await withBank(async (queryBoleto) => {
-      await assert.rejects(() => reconcileReviewedPayment(admin, input, { queryBoleto }), /OFFICIAL_EVIDENCE_DIVERGENCE/);
+      await assert.rejects(() => reconcileReviewedPayment(admin, input, { queryBoleto }), expectedError);
       assert.equal(admin.tables.contas_receber[0].status, "PENDENTE");
       assert.equal(admin.updateAttempts.length, 0);
     }, amount, date);
@@ -138,6 +141,21 @@ Deno.test("revisão rejeita total/data diferentes, identidade remota divergente 
     assert.equal(concurrent.tables.contas_receber[0].status, "PENDENTE");
     assert.equal(concurrent.tables.payment_gateway_transactions[0].raw_payload.paymentVarianceReview, undefined);
   });
+});
+
+Deno.test("aprovação humana exata não libera dois efeitos iguais nem pagamentos de outro título", async () => {
+  const half = { ValorPago: input.expectedAmount / 2, DataPagamento: input.expectedPaymentDate };
+  for (const [overrides, code] of [
+    [{ NossoNumero: "999999999" }, /PAYMENT_ENVELOPE_OUR_NUMBER/],
+    [{ PagamentosEfetivados: [half, half] }, /DUPLICATE_OR_AMBIGUOUS_PAYMENT/],
+  ] as const) {
+    const admin = reviewAdmin();
+    await withBank(async (queryBoleto) => {
+      await assert.rejects(() => reconcileReviewedPayment(admin, input, { queryBoleto }), code);
+      assert.equal(admin.tables.contas_receber[0].status, "PENDENTE");
+      assert.equal(admin.updateAttempts.length, 0);
+    }, input.expectedAmount, input.expectedPaymentDate, {}, false, false, overrides);
+  }
 });
 
 Deno.test("revisão exige quarentena, origem API, transação única e beneficiário válido", async () => {

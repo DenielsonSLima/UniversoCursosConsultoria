@@ -139,7 +139,7 @@ export const reconcileReviewedPayment = async (
         }
         const snapshot = await (dependencies.queryBoleto ?? queryBaneseBoleto)(client, environment, {
           ...queryInput, expectedAgency: agency, expectedAccount: account, recoverPix: false, validateTitleIdentity: true,
-          strictEffectivePayments: true, skipEffectivePaymentsWhenOfficiallyUnpaid: false,
+          strictEffectivePayments: true, requireSettlementEvidence: true, skipEffectivePaymentsWhenOfficiallyUnpaid: false,
         });
         const official = snapshot.raw as Record<string, unknown>;
         if (!snapshot.paid || snapshot.financialTermsError || snapshot.paymentsError || !snapshot.payments.length ||

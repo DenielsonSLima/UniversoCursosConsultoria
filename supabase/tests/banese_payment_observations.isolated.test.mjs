@@ -49,7 +49,13 @@ try {
   await db.exec(sql('20261212180716_banese_payment_observations.sql'));
   await seed(1);
   await record(1);
+  const upgrade = sql('20261213102138_banese_technical_settlement_variance.sql');
+  const reasonBlock = upgrade.match(/do \$observation_reason\$[\s\S]*?\$observation_reason\$;/g);
+  assert.equal(reasonBlock?.length,1);
+  await db.exec(reasonBlock[0]);
+  // This attempt was committed before deployment. An identical delivery still replays.
   await record(1);
+  await assert.rejects(() => record(1,'BANK_PAYMENT_VARIANCE',{variancePolicyReason:'FULL_SETTLEMENT_NOT_PROVEN'}),/Conflicting/);
   await assert.rejects(() => record(1, 'BANK_PAYMENT_VARIANCE',{},300), /Conflicting/);
   const [q] = await read('select * from banese_reconciliation_queue where receivable_id=$1',[id(1)]);
   assert.deepEqual([q.state,q.last_error_class,q.attempts,q.consecutive_failures,q.next_check_at],
@@ -85,6 +91,27 @@ try {
   await db.query("update contas_receber set gateway_last_error='other workflow' where id=$1",[id(3)]);
   await assert.rejects(() => record(3),/Concurrent/);
   assert.equal((await read('select count(*)::int n from banese_reconciliation_attempts where receivable_id=$1',[id(3)]))[0].n,0);
+  const reason = {variancePolicyReason:'ABOVE_THIRTY_CENTS'};
+  await seed(4);
+  await assert.rejects(() => record(4,'BANK_PAYMENT_VARIANCE',reason,286.27),/Invalid Banese variance policy reason/);
+  await record(4,'BANK_PAYMENT_VARIANCE',reason,286.28);
+  await record(4,'BANK_PAYMENT_VARIANCE',reason,286.28);
+  for (const other of [{}, {variancePolicyReason:'BANK_CONTRACT_UNVERIFIED'}]) {
+    await assert.rejects(() => record(4,'BANK_PAYMENT_VARIANCE',other,286.28),/Conflicting/);
+  }
+  assert.deepEqual(await read('select payment_review_evidence from banese_reconciliation_attempts where receivable_id=$1',[id(4)]),
+    [{payment_review_evidence:{source:'PagamentosEfetivados',paymentDate:'2026-01-01',amount:286.28,
+      expected:285.97,minimum:285.95,maximum:285.97,...reason}}]);
+  await seed(5);
+  for (const invalid of [null,17,{},['ABOVE_THIRTY_CENTS'],'unknown remote detail','OFFICIAL_SINGLE_FULL_PAYMENT']) {
+    await assert.rejects(() => record(5,'BANK_PAYMENT_VARIANCE',{variancePolicyReason:invalid}),/Invalid Banese variance policy reason/);
+  }
+  await assert.rejects(() => record(5,'VERIFIED_PENDING',{variancePolicyReason:'FULL_SETTLEMENT_NOT_PROVEN'}),/Invalid Banese variance policy reason/);
+  assert.equal((await read('select count(*)::int n from banese_reconciliation_attempts where receivable_id=$1',[id(5)]))[0].n,0);
+  assert.deepEqual(await read('select state,attempts from banese_reconciliation_queue where receivable_id=$1',[id(5)]),[{state:'LEASED',attempts:0}]);
+  assert.deepEqual(await read('select gateway_last_error from contas_receber where id=$1',[id(5)]),[{gateway_last_error:null}]);
+  await record(5,'BANK_PAYMENT_VARIANCE',{variancePolicyReason:'FULL_SETTLEMENT_NOT_PROVEN'});
+  assert.equal((await read("select payment_review_evidence->>'variancePolicyReason' as reason from banese_reconciliation_attempts where receivable_id=$1",[id(5)]))[0].reason,'FULL_SETTLEMENT_NOT_PROVEN');
   const signature = 'public.record_banese_payment_observation(uuid,uuid,integer,text,jsonb,date,numeric,numeric,numeric,numeric)';
   assert.deepEqual(await read("select has_function_privilege('authenticated',$1,'execute') ui,has_function_privilege('service_role',$1,'execute') worker",[signature]),
     [{ui:false,worker:true}]);
