@@ -10,6 +10,8 @@ on:
       - 'supabase/functions/banese-boleto-document/**'
       - 'supabase/functions/banese-carnet-document/**'
       - 'supabase/functions/banese/internal/**'
+      - 'supabase/functions/banese/core/adapter/boleto-settlement-evidence*'
+      - 'supabase/functions/banese/core/adapter/boleto-query.ts'
       - 'supabase/functions/banese-reconciliation-worker/**'
       - 'supabase/functions/gateways/api/banese*.ts'
       - 'supabase/functions/gateways/checkout/mercado-pago-banese-card*'
@@ -36,6 +38,8 @@ on:
       - 'supabase/functions/banese-boleto-document/**'
       - 'supabase/functions/banese-carnet-document/**'
       - 'supabase/functions/banese/internal/**'
+      - 'supabase/functions/banese/core/adapter/boleto-settlement-evidence*'
+      - 'supabase/functions/banese/core/adapter/boleto-query.ts'
       - 'supabase/functions/banese-reconciliation-worker/**'
       - 'supabase/functions/gateways/api/banese*.ts'
       - 'supabase/functions/gateways/checkout/mercado-pago-banese-card*'
@@ -87,6 +91,10 @@ jobs:
       - name: Validar conciliação, revisão de pagamento e bloqueio de nova cobrança
         run: |
           deno test --no-config --allow-read --allow-env --sloppy-imports \
+            supabase/functions/banese/core/adapter/boleto-settlement-evidence.test.ts \
+            supabase/functions/banese-reconciliation-worker/technical-settlement-variance.test.ts \
+            supabase/functions/banese-reconciliation-worker/error-classification.test.ts \
+            supabase/functions/banese-reconciliation-worker/diagnostic.test.ts \
             supabase/functions/banese-reconciliation-worker/portal-pdf-reconciliation.test.ts \
             supabase/functions/banese-reconciliation-worker/reviewed-payment.test.ts \
             supabase/functions/gateways/checkout/mercado-pago-banese-card.test.ts
@@ -97,6 +105,7 @@ jobs:
           PGLITE_MODULE_PATH: ${{ runner.temp }}/student-banese-sql/node_modules/@electric-sql/pglite/dist/index.js
         run: |
           node --test supabase/tests/student_banese_discount.isolated.test.mjs \
+            supabase/tests/banese_technical_settlement_variance.isolated.test.mjs \
             supabase/tests/banese_payment_observations.isolated.test.mjs \
             supabase/tests/banese_future_receivable_polling.isolated.test.mjs \
             supabase/tests/banese_payment_reminder_verification.isolated.test.mjs \

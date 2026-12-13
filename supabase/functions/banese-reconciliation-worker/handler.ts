@@ -354,7 +354,7 @@ export const handleBaneseReconciliationRequest = async (
       // O prazo local cancela apenas OAuth/GET no Banese. A persistência
       // PostgREST termina pelo statement_timeout do PostgreSQL e devolve o
       // erro ao worker, sem abandonar uma transação no servidor.
-      const result = await reconcileQueuedBaneseReceivable(admin, receivableId, queryWithSharedToken, runId, attemptStartedAt);
+      const result = await reconcileQueuedBaneseReceivable(admin, receivableId, queryWithSharedToken, runId, attemptStartedAt, item.modality);
       if (Date.now() > pacing.hardDeadline) {
         // A reconciliação pode já ter aplicado a baixa e ativado o EAD.
         // Depois desse ponto, atraso é telemetria — nunca convertemos sucesso

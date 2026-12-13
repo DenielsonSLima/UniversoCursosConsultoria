@@ -1,6 +1,7 @@
 import { baneseFinancialTermsFromPayload } from "../../internal/financial-terms-response.ts";
 import { requestBaneseBoletoAccessToken } from "./auth.ts";
 import { queryBaneseEffectivePayments } from "./boleto-payment-query.ts";
+import { readBaneseSettlementEvidence } from "./boleto-settlement-evidence.ts";
 import { normalizeBanesePixFromResponse } from "./boleto-pix-response.ts";
 import { validateBaneseBoletoResponse } from "./boleto-response.ts";
 import {
@@ -34,6 +35,8 @@ export const queryBaneseBoleto = async (
     recoverPix?: boolean;
     skipEffectivePaymentsWhenOfficiallyUnpaid?: boolean;
     strictEffectivePayments?: boolean;
+    requireSettlementEvidence?: boolean;
+    allowUnverifiedEmptyPendingEnvelope?: boolean;
     validateTitleIdentity?: boolean;
     expectedAmount?: unknown;
     expectedDueDate?: unknown;
@@ -155,8 +158,9 @@ export const queryBaneseBoleto = async (
   );
   const remoteStatus = BANESE_BOLETO_STATUS[situationCode] || "UNKNOWN";
   const officiallyUnpaid = [2, 4, 5, 6, 7, 8].includes(situationCode);
+  const strictPayments = input.strictEffectivePayments === true || input.requireSettlementEvidence === true;
   const skipPayments =
-    input.strictEffectivePayments !== true &&
+    !strictPayments &&
     input.skipEffectivePaymentsWhenOfficiallyUnpaid === true &&
     officiallyUnpaid;
   const { payments, raw: paymentsRaw, error: paymentsError } = skipPayments
@@ -169,11 +173,18 @@ export const queryBaneseBoleto = async (
       baseEndpoint,
       token,
       signal: input.signal,
-      strict: input.strictEffectivePayments === true,
-      allowFailure: Boolean(
+      strict: strictPayments,
+      allowFailure: !input.requireSettlementEvidence && Boolean(
         recoveredPix?.pixPayload && recoveredPix.pixEncodedImage,
       ),
     });
+  const settlementEvidence = input.requireSettlementEvidence
+    ? readBaneseSettlementEvidence(boleto, paymentsRaw, payments, {
+      nossoNumero, convenio, amount: expectedAmount, dueDate: expectedDueDate,
+      payerDocument: input.expectedPayerDocument, documentNumber: input.expectedDocumentNumber,
+      companyTitleId: input.expectedCompanyTitleId,
+    }, input.allowUnverifiedEmptyPendingEnvelope === true)
+    : undefined;
   if (
     isProduction(environment) && input.recoverPix &&
     (!recoveredPix?.pixPayload || !recoveredPix.pixEncodedImage) &&
@@ -200,6 +211,7 @@ export const queryBaneseBoleto = async (
   const paid = payments.length > 0;
 
   return {
+    ...(settlementEvidence ? { settlementEvidence } : {}),
     convenio,
     nossoNumero: remoteNossoNumero || nossoNumero,
     situationCode,

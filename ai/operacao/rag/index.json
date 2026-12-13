@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "retrieval": "lexical-bm25-with-source-citations",
-  "builtAt": "2026-12-12T18:11:43.905Z",
+  "builtAt": "2026-12-13T10:21:04.851Z",
   "manifestVersion": 2,
-  "sourceSignature": "061685edfea168a37fa0f1ecbd08d6889c37be3f240ad1e5fc5484a175e4d075",
+  "sourceSignature": "cdf063e751163a4dc822326f9d3432bcf02af12cb0688b5d64c9634bd66d68c2",
   "sources": [
     {
       "path": "AGENTS.md",
@@ -11,7 +11,7 @@
     },
     {
       "path": "ai/operacao/LOTE_ATIVO.md",
-      "hash": "b84cc1e510dc7e82fb7bacef1b305bcc568845de20665e49ac7e388444afec44"
+      "hash": "7ccc56a0ed25787ecef2361a99796062d73ed9c48430a969c73e39b310444169"
     },
     {
       "path": "ai/operacao/MEMORIA_CANONICA.md",
@@ -208,13 +208,13 @@
       "part": 1
     },
     {
-      "id": "16cc2ab836d7016ea43d",
-      "hash": "16cc2ab836d7016ea43d33e43ecbe3bf6f963146f630739c09a5f5de5dd5d13f",
+      "id": "df7765e02aa59bd0c2cd",
+      "hash": "df7765e02aa59bd0c2cd4feac61ce9a05437d3b25601d559aa9de6bcc676de1a",
       "path": "ai/operacao/LOTE_ATIVO.md",
-      "section": "Lote: 2026-12-12-banese-conciliacao-pagamentos",
-      "text": "Objetivo: detectar antecipações de mensalidades, encaminhar pagamentos oficiais com divergência e conferir a situação antes dos lembretes. Status: banco e seis serviços publicados em produção. Onze pagamentos conciliados e conferidos no Caixa. Portal preparado para a versão 4.8.401. Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-12-banese-conciliacao-pagamentos.md`. Aceite: comparar as duas cadências sobre a mesma carteira, testar consulta estrita, baixa única, revisão, retentativa e lembretes. Em produção, conferir título e valor no Banese antes de qualquer baixa autorizada.",
-      "normalizedText": "objetivo detectar antecipacoes de mensalidades encaminhar pagamentos oficiais com divergencia e conferir a situacao antes dos lembretes status banco e seis servicos publicados em producao onze pagamentos conciliados e conferidos no caixa portal preparado para a versao 4 8 401 manifesto explicito ai operacao registros alteracoes 2026 12 12 banese conciliacao pagamentos md aceite comparar as duas cadencias sobre a mesma carteira testar consulta estrita baixa unica revisao retentativa e lembretes em producao conferir titulo e valor no banese antes de qualquer baixa autorizada",
-      "tokenCount": 74,
+      "section": "Lote: 2026-12-13-banese-quitacao-integral",
+      "text": "Objetivo: reconhecer automaticamente a quitação integral de mensalidades técnicas com diferença de até R$ 0,30 em relação ao valor contratual calculado para a data do pagamento. Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-13-banese-quitacao-integral.md`. Aceite: vincular as duas consultas ao título, validar as condições de recebimento, registrar uma única entrada pelo valor oficial e manter a revisão quando houver conflito. Conferir a decisão em produção por consulta de leitura.",
+      "normalizedText": "objetivo reconhecer automaticamente a quitacao integral de mensalidades tecnicas com diferenca de ate r 0 30 em relacao ao valor contratual calculado para a data do pagamento manifesto explicito ai operacao registros alteracoes 2026 12 13 banese quitacao integral md aceite vincular as duas consultas ao titulo validar as condicoes de recebimento registrar uma unica entrada pelo valor oficial e manter a revisao quando houver conflito conferir a decisao em producao por consulta de leitura",
+      "tokenCount": 68,
       "part": 1
     },
     {

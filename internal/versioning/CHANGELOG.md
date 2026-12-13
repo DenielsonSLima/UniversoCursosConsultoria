@@ -1,9 +1,8 @@
-## [4.8.401] - 2026-12-12
+## [4.8.402] - 2026-12-13
 
-- As mensalidades Banese passam a ser consultadas por proximidade do vencimento. O portal mostra pagamentos confirmados em revisão e protege o aluno de uma segunda cobrança.
-- Lembretes de mensalidades dependem de confirmação bancária recente. O financeiro recebe a evidência da diferença de valor na primeira consulta confiável.
+- A conciliação de mensalidades técnicas de emissão própria reconhece a quitação integral confirmada pelo Banese com diferença de até R$ 0,30. O Caixa registra a data e o total pagos. Respostas bancárias conflitantes exigem conferência.
 
-Histórico 4.8.330 preservado em [arquivo de versões](./changelog/2026-12-12-versao-4-8-330.md).
+Históricos [4.8.401](./changelog/2026-12-13-versao-4-8-401.md) e [4.8.330](./changelog/2026-12-12-versao-4-8-330.md).
 
 ## [4.8.400] - 2026-12-10
 

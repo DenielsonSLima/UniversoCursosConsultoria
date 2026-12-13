@@ -251,6 +251,35 @@ const request = (body?: unknown) => new Request("https://worker.test", {
   method: "POST", body: body === undefined ? undefined : JSON.stringify(body),
 });
 
+Deno.test("prévia da margem consulta a modalidade e usa somente evidência bancária, sem persistência", async () => {
+  const { admin, calls } = fakeAdmin({ banese_reconciliation_queue: { modality: "TECNICO" } });
+  await withOfficialQuery(bankTitle, async (query, requests) => {
+    const result = await diagnoseBaneseReceivable(admin, receivableId, query, true);
+    assert.deepEqual(requests, ["GET title", "GET payments"]);
+    assert.equal(result.varianceAssessment?.eligible, false);
+    assert.ok(result.varianceAssessment?.reason);
+    assert.ok(calls.includes("banese_reconciliation_queue"));
+    assert.equal(calls.some((name) => /attempts|runs|caixa/.test(name)), false);
+  });
+});
+
+Deno.test("a prévia retorna apenas um código de conflito conhecido", async () => {
+  const body = { action: "diagnose_receivable", receivableId, assessVariance: true };
+  for (const [message, expected] of [
+    ["BANESE_PAYMENT_EVIDENCE_CONFLICT: DUPLICATE_OR_AMBIGUOUS_PAYMENT", "DUPLICATE_OR_AMBIGUOUS_PAYMENT"],
+    ["private bank response", undefined],
+  ]) {
+    const reply = await handleDiagnosticRequest(request(body), {}, async (_admin, _id, _query, assess) => {
+      assert.equal(assess, true);
+      throw new Error(message);
+    });
+    assert.equal(reply?.status, 422);
+    const data = await reply!.json();
+    assert.equal(data.varianceAssessment?.reason, expected);
+    assert.equal(JSON.stringify(data).includes("private bank response"), false);
+  }
+});
+
 Deno.test("diagnóstico inválido/erro nunca cai na manutenção ou conciliação normal", async () => {
   let diagnoseCalls = 0;
   const failure = async () => { diagnoseCalls++; throw new Error("private bank payload CPF secret"); };

@@ -1,8 +1,8 @@
 {
-  "version": "4.8.401",
+  "version": "4.8.402",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 410,
-  "releasedAt": "2026-12-12",
-  "summary": "Consulta antecipações de mensalidades no Banese e protege pagamentos confirmados contra nova cobrança"
+  "revision": 411,
+  "releasedAt": "2026-12-13",
+  "summary": "Reconhece a quitação integral de mensalidades técnicas Banese com divergência de até R$ 0,30"
 }
