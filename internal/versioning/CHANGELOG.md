@@ -2,7 +2,14 @@
 
 - A conciliação de mensalidades técnicas de emissão própria reconhece a quitação integral confirmada pelo Banese com diferença de até R$ 0,30. O Caixa registra a data e o total pagos. Respostas bancárias conflitantes exigem conferência.
 
-Históricos [4.8.401](./changelog/2026-12-13-versao-4-8-401.md) e [4.8.330](./changelog/2026-12-12-versao-4-8-330.md).
+Histórico [4.8.351](./changelog/2026-12-13-versao-4-8-351.md).
+
+## [4.8.401] - 2026-12-12
+
+- As mensalidades Banese passam a ser consultadas por proximidade do vencimento. O portal mostra pagamentos confirmados em revisão e protege o aluno de uma segunda cobrança.
+- Lembretes de mensalidades dependem de confirmação bancária recente. O financeiro recebe a evidência da diferença de valor na primeira consulta confiável.
+
+Histórico 4.8.330 preservado em [arquivo de versões](./changelog/2026-12-12-versao-4-8-330.md).
 
 ## [4.8.400] - 2026-12-10
 
@@ -376,15 +383,6 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - Situação Todas, Pagas, Em aberto ou Vencidas filtra o mesmo conjunto de lançamentos e totais; atalhos históricos preservam seu alcance.
 - Ordenação crescente ou decrescente vem do backend, com calendário de Maceió, grupos mensais e PDF coerentes com a lista.
 - Estimativas sem fatura permanecem a confirmar; meses sem cobrança conservam histórico com compromisso zero.
-
-## [4.8.351] - 2026-11-16
-
-- Lançamentos pendentes e mensais aceitam valor estimado, com confirmação do principal real na mesma transação da primeira baixa.
-- Mês sem cobrança encerra somente a previsão escolhida, preserva histórico e não registra pagamento fictício.
-- Baixa única comprovada mostra data, forma e conta no mesmo padrão das despesas anteriores; múltiplos pagamentos conservam o histórico.
-- Aba Vencidos em despesas fixas e variáveis usa vencimento civil de Maceió, saldo confirmado e filtros canônicos.
-- Previsões da Consulta Serasa de dezembro/2026 e de 2027 são variáveis; pagamento histórico de novembro preservado.
-
 
 ## [4.8.350] - 2026-11-16
 

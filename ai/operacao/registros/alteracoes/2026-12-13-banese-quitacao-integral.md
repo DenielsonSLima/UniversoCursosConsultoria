@@ -10,6 +10,8 @@ Na consulta bancária de produção, a prévia de leitura reconheceu as quatro p
 
 Os testes exercitam as fronteiras em centavos, o desconto, o piso líquido, o vínculo com o título, a fila de importados, a prova de integralidade e a conferência do Caixa. No PostgreSQL, a política é testada com o papel usado em produção, inclusive repetição, concorrência, permissões e registro de motivos. A rotina de conferência usa apenas consultas aos títulos existentes.
 
+No Supabase, a migration 20261213102138 está registrada. Somente o serviço tem permissão entre os papéis da aplicação. A versão 126 do reconciliador está ativa e os 113 arquivos publicados foram conferidos. Os 55 testes do fluxo integrado e quatro suítes PostgreSQL passaram. Na carteira consultada havia 467 parcelas abertas de emissão própria e 157 importadas. Nenhuma aguardava baixa com pagamento efetivado já registrado. O teste em históricos não gerou lançamentos.
+
 ## Manifesto explícito
 
 Total: 26 arquivos
@@ -39,4 +41,4 @@ Total: 26 arquivos
 - `ai/operacao/rag/index.json`
 - `internal/versioning/system-version.json`
 - `internal/versioning/CHANGELOG.md`
-- `internal/versioning/changelog/2026-12-13-versao-4-8-401.md`
+- `internal/versioning/changelog/2026-12-13-versao-4-8-351.md`
