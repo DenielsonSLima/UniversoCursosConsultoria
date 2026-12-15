@@ -1,6 +1,7 @@
 ## [4.8.403] - 2026-12-15
 
 - O seletor Modelo de emissão em Adicionar serviço mostra e filtra por UF, sem exibir cidade. Quando o local depende do estabelecimento emissor, a UF vem da configuração fiscal desse estabelecimento. As regras de emissão não mudaram.
+- O emissor conta impedimentos antes do envio e explica o que conferir quando os dados de compra governamental são incompatíveis. Quando não há uma orientação específica, o aviso mostra apenas o código interno válido, se disponível.
 
 ## [4.8.402] - 2026-12-13
 

@@ -130,6 +130,19 @@ test('explicit service issuance validates and sends once under StrictMode, witho
     await act(async () => cancel.click());
     assert.equal(cancellationTarget.previewId, id(30)); assert.equal(cancellationTarget.result.state, 'AUTHORIZED');
     assert.equal(sent, 1, 'Opening cancellation must not issue again');
+    const unavailable = { ...service, previewSource: async () => ({ previewId: id(31), state: 'PREVIEWED', payload,
+      expiresAt: new Date(Date.now() + 60000).toISOString(),
+      capability: { available: false, reason: 'FISCAL_GOVERNMENT_PARTICIPANTS_REVIEW_REQUIRED' } }) };
+    await act(async () => root.render(React.createElement(Modal, {
+      key: 'blocked-preview', scope, items: [{ source: { kind: 'PARTNER_SERVICE', id: id(11) }, label: 'Parceiro bloqueado', amount: '10.00' }],
+      service: unavailable, issueRequested: true, onClose() {}, onChanged() {},
+    }))); await settle();
+    assert.match(document.querySelector('.nfse-batch-progress-summary').textContent, /1 com impedimento/);
+    assert.match(document.body.textContent, /confira o CNPJ e o município do tomador no cadastro/);
+    assert.equal(document.querySelector('progress').value, 0, 'No fiscal result was recorded for the blocked preview');
+    assert.equal([...document.querySelectorAll('button')].find(b => b.textContent === 'Emitir notas (0)').disabled, true);
+    assert.equal(sent, 1, 'A blocked preview does not dispatch a second operation');
+
   } finally { await act(async () => root.unmount()); dom.window.close(); await rm(temp, { recursive: true, force: true }); }
 });
 

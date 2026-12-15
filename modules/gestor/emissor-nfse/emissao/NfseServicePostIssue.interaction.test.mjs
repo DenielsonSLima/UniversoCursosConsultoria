@@ -39,6 +39,9 @@ async function compile(temp) {
       builder.onLoad({ filter: /nfse-batch\.core\.ts$/ }, async args => ({ loader: 'ts',
         contents: (await readFile(args.path, 'utf8')).replace('options.commandIntervalMs ?? 8000', 'options.commandIntervalMs ?? 0')
           .replace('options.commandRestMs ?? (options.commandIntervalMs === 0 ? 0 : 5000)', 'options.commandRestMs ?? 0') }));
+      // The workspace defaults to the current month. Keep it aligned with the fixed November cache fixture.
+      builder.onLoad({ filter: /nfse\.scope\.ts$/ }, async args => ({ loader: 'ts',
+        contents: (await readFile(args.path, 'utf8')).replace('date = new Date()', `date = new Date('${scope.month}-15T12:00:00Z')`) }));
       const fixture = (filter, path) => builder.onResolve({ filter }, () => ({ path, namespace: 'fixture' }));
       fixture(/useNfseQueries$/, 'queries');
       fixture(/useNfseQueue$/, 'queue');
@@ -145,7 +148,7 @@ test('service authorization opens Issued and the last canonical preview only whe
     assert.equal(document.querySelectorAll('.nfse-issued-rows tbody tr').length, 0, 'The preview opens even when the refreshed period list excludes the newly authorized note');
     await click(button('Fechar prévia'));
     await click(tab('Serviços')); await click(tab('Emitidas'));
-    assert.equal(document.querySelector('[aria-label="Prévia da NFS-e"]'), null, 'A consumed authorization must not reopen on tab navigation');
+    assert.equal(Boolean(document.querySelector('[aria-label="Prévia da NFS-e"]')), false, 'A consumed authorization must not reopen on tab navigation');
     assert.equal(sent.length, 2, 'Navigating and previewing cannot issue another note');
 
     includeIssued = true;
@@ -160,7 +163,7 @@ test('service authorization opens Issued and the last canonical preview only whe
 
     const activeKey = nfseQueryKeys.documents(scope, filtersRead.at(-1));
     await act(async () => client.setQueryData(activeKey, { rows: [], page: 1, pageSize: 25, totalItems: 0 })); await settle();
-    assert.equal(document.querySelector('[aria-label="Prévia da NFS-e"]'), null, 'After a canonical row was observed, its later removal retains ordinary fail-closed behavior');
+    assert.equal(Boolean(document.querySelector('[aria-label="Prévia da NFS-e"]')), false, 'After a canonical row was observed, its later removal retains ordinary fail-closed behavior');
     const cancelled = { ...finished[0], state: 'CANCELLED', cancelPreviewId: id(99) };
     const cancelledKey = nfseQueryKeys.documents(scope, { status: 'EMITIDA', issuedState: 'CANCELLED' });
     await act(async () => { client.setQueryData(cancelledKey, { rows: [cancelled] });
@@ -168,7 +171,7 @@ test('service authorization opens Issued and the last canonical preview only whe
     assert.equal(opened.at(-1).state, 'CANCELLED', 'Canonical cancellation wins even from an invalidated cancelled projection');
     await act(async () => client.getQueryCache().find({ queryKey: activeKey, exact: true })
       .setState({ error: new NfseAccessError(), status: 'error' })); await settle();
-    assert.equal(document.querySelector('[aria-label="Prévia da NFS-e"]'), null, 'Access denial must also hide the recent-authorization preview');
+    assert.equal(Boolean(document.querySelector('[aria-label="Prévia da NFS-e"]')), false, 'Access denial must also hide the recent-authorization preview');
 
     for (const [label, kinds, override, operation] of [
       ['student', ['ACADEMIC_QUEUE'], {}],
