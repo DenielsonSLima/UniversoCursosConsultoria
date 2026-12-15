@@ -25,12 +25,14 @@ test('model list shows registered fiscal descriptions, preserves selection and r
   const compiled = await build({ entryPoints: [resolve(base, 'modules/gestor/emissor-nfse/parceiros/NfsePartnerServiceModal.tsx')],
     bundle: true, write: false, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic', outfile: bundle,
     loader: { '.css': 'empty' }, plugins: [{ name: 'synthetic-partner-services', setup(builder) {
+      builder.onResolve({ filter: /nfse-model-issuer\.service$/ }, () => ({ path: 'issuer', namespace: 'fixture' }));
       builder.onResolve({ filter: /nfse-models\.service$/ }, () => ({ path: 'models', namespace: 'fixture' }));
       builder.onResolve({ filter: /nfse-partner-services\.service$/ }, () => ({ path: 'partners', namespace: 'fixture' }));
       builder.onResolve({ filter: /lib\/supabase$/ }, () => ({ path: 'live-blocked', namespace: 'fixture' }));
       builder.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ contents: args.path === 'models'
         ? `export const nfseModelsService={list:async()=>({rows:globalThis.__partnerModels}),
           previewDescription:async(_scope,description)=>({description,monthLabel:'novembro de 2026',usesReferenceMonth:false})};`
+        : args.path === 'issuer' ? `export const nfseModelIssuerService={get:async()=>({municipalityCode:'2805703',address:{city:'Cadastro divergente',state:'SE'}})};`
         : args.path === 'partners' ? `export const nfsePartnerServices={options:async()=>globalThis.__partnerOptions,
           searchPartners:(...args)=>globalThis.__partnerSearch(...args),
           save:(...args)=>globalThis.__partnerSave(...args),previewFinancialPlan:(...args)=>globalThis.__partnerPreview(...args)};`
@@ -41,11 +43,14 @@ test('model list shows registered fiscal descriptions, preserves selection and r
   const description = 'SERVIÇO SINTÉTICO '.padEnd(2000, 'x');
   globalThis.__partnerModels = [
     { id: id(3), version: 2, modelType: 'AMBOS', name: 'Palestra — recebimento antecipado', active: true, serviceDescription: description,
-      nbsCode: '122051900', operationIndicatorCode: '100301', serviceOptions: { operationType: '4' } },
+      nbsCode: '122051900', operationIndicatorCode: '100301', serviceOptions: { operationType: '4', countryCode: 'BRA', municipalityCode: '2706703', municipalityLabel: 'Penedo / AL' } },
     { id: id(8), version: 7, modelType: 'SERVICO', name: 'Palestra — pagamento posterior', active: true, serviceDescription: 'Descrição posterior sintética',
       nbsCode: '122051900', operationIndicatorCode: '100301', serviceOptions: { operationType: '1' } },
     { id: id(9), version: 1, modelType: 'SERVICO', name: 'Modelo histórico sem classificação conhecida', active: true, serviceDescription: 'Descrição histórica',
       nbsCode: '999999999', operationIndicatorCode: '' },
+    { id: id(11), version: 1, modelType: 'SERVICO', name: 'Aula presencial', active: true, serviceDescription: 'Aula sintética',
+      operationIndicatorCode: '030101', serviceOptions: { countryCode: 'BRA', includeIbsCbs: true, governmentPurchase: false,
+        municipalityCode: '2706703', municipalityLabel: 'Penedo / AL' }, peopleOptions: { issuerRole: 'PROVIDER' } },
     { id: id(10), version: 1, modelType: 'SERVICO', name: 'Modelo inativo', active: false },
   ];
   const student = { id: id(4), name: 'Parceiro sintético', tradeName: null, document: '00000000191', type: 'ALUNO' };
@@ -107,13 +112,13 @@ test('model list shows registered fiscal descriptions, preserves selection and r
     await click(modelInput);
     const modelList = document.querySelector('[role="listbox"]');
     assert.equal(modelList.getAttribute('class'), null, 'The dropdown is a single ordinary list at every viewport');
-    assert.equal(modelList.querySelectorAll('[role="option"]').length, 3, 'Only active service/shared models are offered');
+    assert.equal(modelList.querySelectorAll('[role="option"]').length, 4, 'Only active service/shared models are offered');
     assert.deepEqual([...modelList.querySelectorAll('[role="option"]')].map(option =>
       option.classList.contains('bg-slate-100') ? 'alternate' : option.classList.contains('bg-white') ? 'base' : 'missing'),
-    ['base','alternate','base'], 'The three list rows alternate their backgrounds');
+    ['base','alternate','base','alternate'], 'The list rows alternate their backgrounds');
     const firstOption = modelList.querySelector('[role="option"]');
     assert(!/\bborder\b|\bgrid\b/.test(firstOption.className), 'There is no individual card border or grid');
-    assert.equal(firstOption.querySelector('span > span').textContent, 'Palestra — recebimento antecipado');
+    assert.equal(firstOption.querySelector('span > span').textContent, 'Palestra — recebimento antecipado · AL');
     assert.match(firstOption.querySelector('small').textContent, /NBS 122051900 · Outros serviços de educação/);
     assert.match(firstOption.querySelector('small').textContent, /\| Operação 100301 · Demais serviços, em operações onerosas/);
     const summary = firstOption.querySelector('small').textContent;
@@ -125,6 +130,15 @@ test('model list shows registered fiscal descriptions, preserves selection and r
         ? { ...option, description: `${option.description}.` } : option) })); await settle();
     assert.equal(firstOption.querySelector('small').textContent, summary, 'An existing catalog full stop is not duplicated');
     assert(!firstOption.textContent.includes('Fornecimento com pagamento'), 'The operation indicator is not confused with the operation type');
+    await setValue(modelInput, 'al');
+    assert.equal(document.querySelectorAll('[role="option"]').length, 1);
+    assert.match(document.querySelector('[role="option"]').textContent, /recebimento antecipado · AL/);
+    await setValue(modelInput, 'uf se');
+    assert.equal(document.querySelectorAll('[role="option"]').length, 1);
+    assert.match(document.querySelector('[role="option"]').textContent, /Aula presencial · SE/);
+    assert(!document.querySelector('[role="option"]').textContent.includes('Propriá'));
+    await setValue(modelInput, 'Penedo');
+    assert.equal(document.querySelectorAll('[role="option"]').length, 0, 'Do not index the hidden city');
     await setValue(modelInput, 'domicílio principal');
     assert.equal(document.querySelectorAll('[role="option"]').length, 2, 'Search includes the real fiscal descriptions');
     await setValue(modelInput, 'posterior');
@@ -139,7 +153,7 @@ test('model list shows registered fiscal descriptions, preserves selection and r
     await setValue(modelInput, 'antecipado');
     await act(async () => modelInput.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
     await act(async () => modelInput.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))); await settle();
-    assert.equal(modelInput.value, 'Palestra — recebimento antecipado');
+    assert.equal(modelInput.value, 'Palestra — recebimento antecipado · AL');
     assert.equal(document.querySelector('[role="listbox"]'), null);
     const textarea = document.querySelector('textarea');
     assert.equal(textarea.maxLength, 2000); assert.equal(textarea.value, description);

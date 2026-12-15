@@ -27,6 +27,7 @@ interface InstitutionalSelectProps {
   id?: string;
   ariaDescribedBy?: string;
   showOptionDescriptions?: boolean;
+  matchesOption?: (option: InstitutionalSelectOption, query: string) => boolean;
   remoteSearch?: {
     onSearchChange: (query: string) => void;
     selectedLabel?: string;
@@ -38,7 +39,7 @@ interface InstitutionalSelectProps {
 const InstitutionalSelect: React.FC<InstitutionalSelectProps> = ({
   value, onValueChange, options, ariaLabel, placeholder = 'Selecionar…', className = '',
   disabled = false, loading = false, error, allowClear = false, required = false, id, ariaDescribedBy, remoteSearch,
-  showOptionDescriptions = false,
+  showOptionDescriptions = false, matchesOption,
 }) => {
   const generatedId = useId();
   const listId = `${generatedId}-options`;
@@ -53,8 +54,10 @@ const InstitutionalSelect: React.FC<InstitutionalSelectProps> = ({
   const [position, setPosition] = useState({ left: 8, top: 0, width: 240, maxHeight: 240 });
   const selected = options.find((option) => option.value === value);
   const serverFiltered = Boolean(remoteSearch);
-  const filtered = useMemo(() => serverFiltered ? options : options.filter((option) => textMatchesSearch(query,
-    [option.label, showOptionDescriptions ? option.description : undefined, option.keywords])), [options, query, serverFiltered, showOptionDescriptions]);
+  const filtered = useMemo(() => serverFiltered ? options : options.filter((option) => matchesOption
+    ? matchesOption(option, query)
+    : textMatchesSearch(query, [option.label, showOptionDescriptions ? option.description : undefined, option.keywords])),
+  [options, query, serverFiltered, showOptionDescriptions, matchesOption]);
   const effectiveDisabled = disabled || ancestorDisabled;
   const showPanel = open && !effectiveDisabled;
   const stateMessage = loading ? 'Carregando opções…' : error || (remoteSearch?.minLength && query.trim().length < remoteSearch.minLength

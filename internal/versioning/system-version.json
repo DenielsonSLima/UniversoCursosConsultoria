@@ -1,8 +1,8 @@
 {
-  "version": "4.8.402",
+  "version": "4.8.403",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 411,
-  "releasedAt": "2026-12-13",
-  "summary": "Reconhece a quitação integral de mensalidades técnicas Banese com divergência de até R$ 0,30"
+  "revision": 412,
+  "releasedAt": "2026-12-15",
+  "summary": "Mostra a UF dos modelos de emissão no cadastro de serviços NFS-e"
 }
