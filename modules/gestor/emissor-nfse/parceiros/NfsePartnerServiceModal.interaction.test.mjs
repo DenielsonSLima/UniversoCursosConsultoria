@@ -36,12 +36,7 @@ test('model list shows registered fiscal descriptions, preserves selection and r
         : args.path === 'partners' ? `export const nfsePartnerServices={options:async()=>globalThis.__partnerOptions,
           searchPartners:(...args)=>globalThis.__partnerSearch(...args),
           save:(...args)=>globalThis.__partnerSave(...args),previewFinancialPlan:(...args)=>globalThis.__partnerPreview(...args)};`
-          : `export const supabase={from(table){
-            if(table!=='catalogo_municipios_ibge') throw new Error('Live client forbidden in UI smoke');
-            return {select:()=>({in:(_column,codes)=>({eq:()=>({abortSignal:async()=>({
-              data:codes.includes('2805703')?[{codigo_ibge:2805703,nome:'Propriá',uf:'SE'}]:[],error:null
-            })})})})};
-          }};`, loader: 'js' }));
+          : 'export const supabase=new Proxy({},{get(){throw new Error("Live client forbidden in UI smoke")}});', loader: 'js' }));
     } }] });
   await writeFile(bundle, compiled.outputFiles[0].contents);
   const { default: Modal } = await import(pathToFileURL(bundle).href);
@@ -123,7 +118,7 @@ test('model list shows registered fiscal descriptions, preserves selection and r
     ['base','alternate','base','alternate'], 'The list rows alternate their backgrounds');
     const firstOption = modelList.querySelector('[role="option"]');
     assert(!/\bborder\b|\bgrid\b/.test(firstOption.className), 'There is no individual card border or grid');
-    assert.equal(firstOption.querySelector('span > span').textContent, 'Palestra — recebimento antecipado · Penedo / AL');
+    assert.equal(firstOption.querySelector('span > span').textContent, 'Palestra — recebimento antecipado · AL');
     assert.match(firstOption.querySelector('small').textContent, /NBS 122051900 · Outros serviços de educação/);
     assert.match(firstOption.querySelector('small').textContent, /\| Operação 100301 · Demais serviços, em operações onerosas/);
     const summary = firstOption.querySelector('small').textContent;
@@ -135,13 +130,15 @@ test('model list shows registered fiscal descriptions, preserves selection and r
         ? { ...option, description: `${option.description}.` } : option) })); await settle();
     assert.equal(firstOption.querySelector('small').textContent, summary, 'An existing catalog full stop is not duplicated');
     assert(!firstOption.textContent.includes('Fornecimento com pagamento'), 'The operation indicator is not confused with the operation type');
-    await setValue(modelInput, 'penedo al');
+    await setValue(modelInput, 'al');
     assert.equal(document.querySelectorAll('[role="option"]').length, 1);
-    assert.match(document.querySelector('[role="option"]').textContent, /Penedo \/ AL/);
-    await setValue(modelInput, 'propria se');
+    assert.match(document.querySelector('[role="option"]').textContent, /recebimento antecipado · AL/);
+    await setValue(modelInput, 'uf se');
     assert.equal(document.querySelectorAll('[role="option"]').length, 1);
-    assert.match(document.querySelector('[role="option"]').textContent, /Propriá \/ SE/);
-    assert(!document.querySelector('[role="option"]').textContent.includes('Penedo'));
+    assert.match(document.querySelector('[role="option"]').textContent, /Aula presencial · SE/);
+    assert(!document.querySelector('[role="option"]').textContent.includes('Propriá'));
+    await setValue(modelInput, 'Penedo');
+    assert.equal(document.querySelectorAll('[role="option"]').length, 0, 'Do not index the hidden city');
     await setValue(modelInput, 'domicílio principal');
     assert.equal(document.querySelectorAll('[role="option"]').length, 2, 'Search includes the real fiscal descriptions');
     await setValue(modelInput, 'posterior');
@@ -156,7 +153,7 @@ test('model list shows registered fiscal descriptions, preserves selection and r
     await setValue(modelInput, 'antecipado');
     await act(async () => modelInput.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
     await act(async () => modelInput.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))); await settle();
-    assert.equal(modelInput.value, 'Palestra — recebimento antecipado · Penedo / AL');
+    assert.equal(modelInput.value, 'Palestra — recebimento antecipado · AL');
     assert.equal(document.querySelector('[role="listbox"]'), null);
     const textarea = document.querySelector('textarea');
     assert.equal(textarea.maxLength, 2000); assert.equal(textarea.value, description);

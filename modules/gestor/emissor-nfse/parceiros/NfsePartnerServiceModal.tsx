@@ -1,6 +1,5 @@
 import { nfseModelsForType } from '../modelos/nfse-model-type';
 import React, { useId, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Save, X } from 'lucide-react';
 import InstitutionalSelect from '../../../shared/components/InstitutionalSelect';
@@ -24,6 +23,9 @@ import { NFSE_SERVICE_PERIOD_TOKEN, nfseServicePeriodPreview } from './nfse-serv
 import { useNfsePartnerFinancialPlan } from './hooks/useNfsePartnerFinancialPlan';
 import NfseServicePlanPreview from './NfseServicePlanPreview';
 import { formatNfseMoney } from '../components/nfse.presentation';
+import { isBrazilianState, stateFromMunicipality } from '../visualizador/danfse.presentation';
+import { textMatchesSearch } from '../../../../lib/search';
+import type { InstitutionalSelectOption } from '../../../shared/components/InstitutionalSelect';
 
 interface Props { scope: NfseScope; onClose: () => void; onSaved: (message: string) => void }
 
@@ -42,6 +44,13 @@ function usesIssuerMunicipality(model: NfseModel) {
   const service = model.serviceOptions;
   return service?.countryCode === 'BRA' && service.includeIbsCbs === true && service.governmentPurchase === false
     && model.peopleOptions?.issuerRole === 'PROVIDER' && model.operationIndicatorCode === '030101';
+}
+
+function filterModel(option: InstitutionalSelectOption, query: string) {
+  const normalized = query.trim().toUpperCase();
+  const uf = /^(?:UF\s+)?([A-Z]{2})$/.exec(normalized)?.[1];
+  if (uf && isBrazilianState(uf)) return option.keywords === uf;
+  return textMatchesSearch(query, [option.label, option.description, option.keywords]);
 }
 
 export default function NfsePartnerServiceModal({ scope, onClose, onSaved }: Props) {
@@ -69,29 +78,9 @@ export default function NfsePartnerServiceModal({ scope, onClose, onSaved }: Pro
   const models = modelsQuery.error ? [] : nfseModelsForType(modelsQuery.data?.rows || [], 'SERVICO');
   const issuer = useNfseModelIssuerMetadata(models.some((model) => model.active && usesIssuerMunicipality(model)) ? scope : null);
   const issuerMunicipality = issuer.error ? null : issuer.data?.municipalityCode;
-  const municipalityCodes = [...new Set(models.filter((model) => model.active).map((model) => usesIssuerMunicipality(model)
-    ? issuerMunicipality : model.serviceOptions?.municipalityLabel ? null : model.serviceOptions?.municipalityCode)
-    .filter((code): code is string => Boolean(code && /^\d{7}$/.test(code))))].sort();
-  const municipalityNames = useQuery({
-    queryKey: ['nfse-service-model-municipalities', municipalityCodes],
-    enabled: municipalityCodes.length > 0, staleTime: 300_000, retry: false,
-    queryFn: async ({ signal }) => {
-      const { supabase } = await import('../../../../lib/supabase');
-      const { data, error } = await supabase.from('catalogo_municipios_ibge')
-        .select('codigo_ibge,nome,uf').in('codigo_ibge', municipalityCodes).eq('ativo', true).abortSignal(signal);
-      if (error) throw error;
-      return new Map((data || []).map((row) => [String(row.codigo_ibge), `${row.nome} / ${row.uf}`]));
-    },
-  });
-  const modelPlace = (model: NfseModel) => {
-    if (usesIssuerMunicipality(model)) {
-      return (issuerMunicipality && municipalityNames.data?.get(issuerMunicipality)) || 'Município do estabelecimento';
-    }
-    const service = model.serviceOptions;
-    return service?.municipalityLabel || (service?.municipalityCode
-      ? municipalityNames.data?.get(service.municipalityCode) || `Município IBGE ${service.municipalityCode}`
-      : service?.countryLabel || null);
-  };
+  const modelState = (model: NfseModel) => stateFromMunicipality(
+    (usesIssuerMunicipality(model) ? issuerMunicipality : model.serviceOptions?.municipalityCode) || '',
+  );
   const selectedModel = models.find((model) => model.active && model.id === modelId);
   const selectedPartner = partners.rows.find((partner) => partner.id === partnerId);
   const partnerLabel = (partner: NonNullable<typeof selectedPartner>) => `${partner.tradeName || partner.name} · ${partner.document || partner.type}`;
@@ -170,11 +159,12 @@ export default function NfsePartnerServiceModal({ scope, onClose, onSaved }: Pro
               {partners.error && <button type="button" className="nfse-button nfse-button-secondary" onClick={partners.retry}>Consultar parceiros novamente</button>}
             </div>
             <div className="nfse-field nfse-wide"><label htmlFor="nfse-service-model">Modelo de emissão</label>
-              <InstitutionalSelect id="nfse-service-model" ariaLabel="Modelo de emissão" placeholder="Selecionar modelo de serviços" required value={modelId} showOptionDescriptions
+              <InstitutionalSelect id="nfse-service-model" ariaLabel="Modelo de emissão" placeholder="Buscar modelo ou UF" required value={modelId} showOptionDescriptions matchesOption={filterModel}
                 options={models.filter((model) => model.active).map((model) => {
-                  const place = modelPlace(model);
-                  return { value: model.id, label: place ? `${model.name} · ${place}` : model.name,
-                    keywords: place?.replace(/\s*\/\s*/g, ' '),
+                  const uf = modelState(model);
+                  const suffix = uf || (usesIssuerMunicipality(model) ? 'UF do estabelecimento' : '');
+                  return { value: model.id, label: suffix ? `${model.name} · ${suffix}` : model.name,
+                    keywords: uf || undefined,
                     description: withFinalPeriod(`NBS ${describeFiscalCode(model.nbsCode, catalogs.data?.nbs, catalogs.isPending)} | Operação ${describeFiscalCode(model.operationIndicatorCode, catalogs.data?.operationIndicators, catalogs.isPending)}`),
                   };
                 })}

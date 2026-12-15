@@ -4,5 +4,5 @@
   "stage": "stable",
   "revision": 412,
   "releasedAt": "2026-12-15",
-  "summary": "Mostra cidade e UF dos modelos de emissão no cadastro de serviços NFS-e"
+  "summary": "Mostra a UF dos modelos de emissão no cadastro de serviços NFS-e"
 }

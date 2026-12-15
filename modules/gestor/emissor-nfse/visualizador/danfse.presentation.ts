@@ -51,6 +51,7 @@ const UF_BY_PREFIX: Record<string, string> = {
   31: 'MG', 32: 'ES', 33: 'RJ', 35: 'SP', 41: 'PR', 42: 'SC', 43: 'RS',
   50: 'MS', 51: 'MT', 52: 'GO', 53: 'DF',
 };
+export const isBrazilianState = (value: string) => Object.values(UF_BY_PREFIX).includes(value);
 export const stateFromMunicipality = (code: string) => /^\d{7}$/.test(code) ? UF_BY_PREFIX[code.slice(0, 2)] ?? '' : '';
 
 export function municipalityName(document: DanfseDocument, code: string): string {

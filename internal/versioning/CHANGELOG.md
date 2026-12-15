@@ -1,6 +1,6 @@
 ## [4.8.403] - 2026-12-15
 
-- O seletor Modelo de emissão em Adicionar serviço mostra a cidade e a UF e permite buscar por elas. Quando o local depende do estabelecimento emissor, o seletor não exibe a cidade fixa do modelo como se fosse a da prestação.
+- O seletor Modelo de emissão em Adicionar serviço mostra e filtra por UF, sem exibir cidade. Quando o local depende do estabelecimento emissor, a UF vem da configuração fiscal desse estabelecimento. As regras de emissão não mudaram.
 
 ## [4.8.402] - 2026-12-13
 
