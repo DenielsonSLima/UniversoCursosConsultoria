@@ -1,3 +1,7 @@
+## [4.8.403] - 2026-12-15
+
+- O seletor Modelo de emissão em Adicionar serviço mostra a cidade e a UF e permite buscar por elas. Quando o local depende do estabelecimento emissor, o seletor não exibe a cidade fixa do modelo como se fosse a da prestação.
+
 ## [4.8.402] - 2026-12-13
 
 - A conciliação de mensalidades técnicas de emissão própria reconhece a quitação integral confirmada pelo Banese com diferença de até R$ 0,30. O Caixa registra a data e o total pagos. Respostas bancárias conflitantes exigem conferência.
@@ -489,9 +493,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - Confiança inclui prova e certificado temporário; prazo ou encerramento financeiro bloqueia acesso e revoga o código automaticamente.
 - Pagamento confirmado mantém a emissão dentro do prazo ou gera novo código após revogação, preservando o histórico.
 - Sala do aluno e entrega do certificado revalidam acesso, prazo e retorno financeiro automaticamente.
-
-## [4.8.331] - 2026-11-12
-
-### Corrigido
-- Modelos de emissão em lista, com resumo pesquisável de NBS e indicador da operação.
-- Novos serviços usam categoria financeira fixa e valores formatados automaticamente com duas casas decimais.
