@@ -1,10 +1,12 @@
 import { nfseModelsForType } from '../modelos/nfse-model-type';
 import React, { useId, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Save, X } from 'lucide-react';
 import InstitutionalSelect from '../../../shared/components/InstitutionalSelect';
 import { currencyInputToCents, formatCentsAsCurrencyInput, formatCurrencyInput, sanitizeCurrencyInput } from '../../../shared/utils/currency-input';
-import type { NfseScope } from '../types/nfse.types';
+import type { NfseModel, NfseScope } from '../types/nfse.types';
+import { useNfseModelIssuerMetadata } from '../modelos/hooks/useNfseModelIssuerMetadata';
 import { useNfseModels } from '../modelos/hooks/useNfseModels';
 import { useNfseFiscalCatalogs } from '../modelos/hooks/useNfseFiscalCatalogs';
 import type { NfseFiscalCatalogOption } from '../modelos/catalogos/nfse-fiscal-catalogs.types';
@@ -36,6 +38,12 @@ function withFinalPeriod(text: string) {
   return summary.endsWith('.') ? summary : `${summary}.`;
 }
 
+function usesIssuerMunicipality(model: NfseModel) {
+  const service = model.serviceOptions;
+  return service?.countryCode === 'BRA' && service.includeIbsCbs === true && service.governmentPurchase === false
+    && model.peopleOptions?.issuerRole === 'PROVIDER' && model.operationIndicatorCode === '030101';
+}
+
 export default function NfsePartnerServiceModal({ scope, onClose, onSaved }: Props) {
   const titleId = useId();
   const optionsQuery = useNfsePartnerServiceOptions(scope);
@@ -59,6 +67,31 @@ export default function NfsePartnerServiceModal({ scope, onClose, onSaved }: Pro
   const request = useRef<{ fingerprint: string; id: string } | null>(null);
   const options = optionsQuery.error ? undefined : optionsQuery.data;
   const models = modelsQuery.error ? [] : nfseModelsForType(modelsQuery.data?.rows || [], 'SERVICO');
+  const issuer = useNfseModelIssuerMetadata(models.some((model) => model.active && usesIssuerMunicipality(model)) ? scope : null);
+  const issuerMunicipality = issuer.error ? null : issuer.data?.municipalityCode;
+  const municipalityCodes = [...new Set(models.filter((model) => model.active).map((model) => usesIssuerMunicipality(model)
+    ? issuerMunicipality : model.serviceOptions?.municipalityLabel ? null : model.serviceOptions?.municipalityCode)
+    .filter((code): code is string => Boolean(code && /^\d{7}$/.test(code))))].sort();
+  const municipalityNames = useQuery({
+    queryKey: ['nfse-service-model-municipalities', municipalityCodes],
+    enabled: municipalityCodes.length > 0, staleTime: 300_000, retry: false,
+    queryFn: async ({ signal }) => {
+      const { supabase } = await import('../../../../lib/supabase');
+      const { data, error } = await supabase.from('catalogo_municipios_ibge')
+        .select('codigo_ibge,nome,uf').in('codigo_ibge', municipalityCodes).eq('ativo', true).abortSignal(signal);
+      if (error) throw error;
+      return new Map((data || []).map((row) => [String(row.codigo_ibge), `${row.nome} / ${row.uf}`]));
+    },
+  });
+  const modelPlace = (model: NfseModel) => {
+    if (usesIssuerMunicipality(model)) {
+      return (issuerMunicipality && municipalityNames.data?.get(issuerMunicipality)) || 'Município do estabelecimento';
+    }
+    const service = model.serviceOptions;
+    return service?.municipalityLabel || (service?.municipalityCode
+      ? municipalityNames.data?.get(service.municipalityCode) || `Município IBGE ${service.municipalityCode}`
+      : service?.countryLabel || null);
+  };
   const selectedModel = models.find((model) => model.active && model.id === modelId);
   const selectedPartner = partners.rows.find((partner) => partner.id === partnerId);
   const partnerLabel = (partner: NonNullable<typeof selectedPartner>) => `${partner.tradeName || partner.name} · ${partner.document || partner.type}`;
@@ -138,9 +171,13 @@ export default function NfsePartnerServiceModal({ scope, onClose, onSaved }: Pro
             </div>
             <div className="nfse-field nfse-wide"><label htmlFor="nfse-service-model">Modelo de emissão</label>
               <InstitutionalSelect id="nfse-service-model" ariaLabel="Modelo de emissão" placeholder="Selecionar modelo de serviços" required value={modelId} showOptionDescriptions
-                options={models.filter((model) => model.active).map((model) => ({ value: model.id, label: model.name,
-                  description: withFinalPeriod(`NBS ${describeFiscalCode(model.nbsCode, catalogs.data?.nbs, catalogs.isPending)} | Operação ${describeFiscalCode(model.operationIndicatorCode, catalogs.data?.operationIndicators, catalogs.isPending)}`),
-                }))}
+                options={models.filter((model) => model.active).map((model) => {
+                  const place = modelPlace(model);
+                  return { value: model.id, label: place ? `${model.name} · ${place}` : model.name,
+                    keywords: place?.replace(/\s*\/\s*/g, ' '),
+                    description: withFinalPeriod(`NBS ${describeFiscalCode(model.nbsCode, catalogs.data?.nbs, catalogs.isPending)} | Operação ${describeFiscalCode(model.operationIndicatorCode, catalogs.data?.operationIndicators, catalogs.isPending)}`),
+                  };
+                })}
                 loading={modelsQuery.isPending} error={modelsQuery.error ? 'Não foi possível consultar os modelos.' : undefined}
                 onValueChange={(value) => { setModelId(value); setServicePeriodStart(''); setServicePeriodEnd(''); setServiceDescription(models.find((model) => model.id === value)?.serviceDescription || ''); }} />
             </div>
