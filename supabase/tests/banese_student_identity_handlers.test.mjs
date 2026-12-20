@@ -21,6 +21,16 @@ for (const endpoint of endpoints) {
     }
   });
 
+  for (const windowReason of ['EXPIRED', 'LIMIT_PASSED']) {
+    test(`${endpoint}: restringe documento ${windowReason} depois de provar a titularidade`, async () => {
+      const fixture = await identityHandlerFixture(endpoint, { windowReason });
+      const response = await fixture.request();
+      assert.equal(response.status, 409, await response.clone().text());
+      assert.equal(fixture.trace.pdf, 0);
+      assert.ok(fixture.trace.rpcs.some(call => call.name === 'technical_banese_document_windows'));
+    });
+  }
+
   test(`${endpoint}: outra cobrança não produz dados, PDF ou recuperação`, async () => {
     const fixture = await identityHandlerFixture(endpoint, { otherOwner: true });
     const response = await fixture.request();

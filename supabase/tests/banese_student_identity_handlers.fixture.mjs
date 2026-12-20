@@ -68,6 +68,12 @@ export async function identityHandlerFixture(endpoint, options = {}) {
     };
   };
   const client = { from: query, rpc: async (name,args) => {
+    if (name === 'technical_banese_document_windows') {
+      assert.deepEqual(Object.keys(args), ['p_ids']);
+      assert.deepEqual(Array.from(args.p_ids), [PAYMENT_ID]);
+      trace.rpcs.push({ name, args });
+      return { data: { [PAYMENT_ID]: { cycle: '1', reason: options.windowReason } }, error: null };
+    }
     assert.equal(name,'get_nfse_service_boleto_context_internal');
     assert.deepEqual(Object.keys(args),['p_receivable_id']);
     assert.equal(args.p_receivable_id,PAYMENT_ID);

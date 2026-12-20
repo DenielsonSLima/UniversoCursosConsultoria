@@ -41,7 +41,7 @@ Os dois próximos limites do primeiro grupo são de 30/12/2026. Recalcular a sel
 
 ## Validação e publicação
 
-Passaram 353 testes do servidor, 30 dos ciclos técnicos, 36 de renegociação e portal do aluno, 46 do catálogo e extrato, mais 5 interações com DOM simulado. Quatro ensaios com PostgreSQL isolado exercitaram baixa, emissão, prazo, histórico, portal e ativação do acordo. O lint dos arquivos do lote, o TypeScript do portal, as verificações Deno dos onze pacotes e a compilação Vite passaram. Os testes usam dados sintéticos e simulam o transporte bancário.
+Passaram 353 testes do servidor, 30 dos ciclos técnicos, 36 de renegociação e portal do aluno, 46 do catálogo e extrato, mais 5 interações com DOM simulado. Quatro ensaios com PostgreSQL isolado exercitaram baixa, emissão, prazo, histórico, portal e ativação do acordo. O lint dos arquivos do lote, o TypeScript do portal, as verificações Deno dos onze pacotes e a compilação Vite passaram. Na revisão da integração, mais 39 testes de identidade e autorização dos três endpoints e 15 de correção de taxa passaram com os contratos atuais. Os testes usam dados sintéticos e simulam o transporte bancário.
 
 As 12 migrations do manifesto estão registradas em produção na ordem do ledger. A reserva de manutenção de prazo precede os fluxos que consultam o diário. A baixa e o acordo verificam se há operação concorrente antes de pedir o cancelamento. A remessa CNAB lê o campo de UF existente.
 
@@ -65,7 +65,7 @@ Conferir a Preview e a implantação da interface pelo SHA do GitHub. A verifica
 
 ## Manifesto explícito
 
-Total: 114 arquivos
+Total: 117 arquivos
 
 - `ai/operacao/LOTE_ATIVO.md`
 - `ai/operacao/qualidade/limite-linhas-manifestos.json`
@@ -163,6 +163,7 @@ Total: 114 arquivos
 - `supabase/functions/technical-manual-cycle-issuance/orchestrator.ts`
 - `supabase/functions/technical-manual-cycle-issuance/receivable-issuance.ts`
 - `supabase/functions/technical-manual-cycle-issuance/receivable-state.ts`
+- `supabase/functions/technical-rejected-fee-correction/ambiguous-recovery.test.ts`
 - `supabase/migrations/20261220142544_technical_banese_printed_deadline.sql`
 - `supabase/migrations/20261220142554_technical_receipt_inspection.sql`
 - `supabase/migrations/20261220142559_technical_receipt_completion.sql`
@@ -175,6 +176,8 @@ Total: 114 arquivos
 - `supabase/migrations/20261220142657_technical_banese_issued_history.sql`
 - `supabase/migrations/20261220142703_technical_banese_creation_evidence.sql`
 - `supabase/migrations/20261220142708_technical_student_payment_window.sql`
+- `supabase/tests/banese_student_identity_handlers.fixture.mjs`
+- `supabase/tests/banese_student_identity_handlers.test.mjs`
 - `supabase/tests/receivable_payment.isolated.test.mjs`
 - `supabase/tests/technical_banese_creation_evidence.isolated.test.mjs`
 - `supabase/tests/technical_banese_printed_deadline.isolated.test.mjs`
