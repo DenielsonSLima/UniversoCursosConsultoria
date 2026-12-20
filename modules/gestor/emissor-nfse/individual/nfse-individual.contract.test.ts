@@ -35,7 +35,11 @@ test('unsupported official model branches remain explicit executor limitations i
   assert.match(individualReason('FISCAL_IBSCBS_DEPENDENT_GROUP_UNSUPPORTED'), /grupos complementares/);
   assert.match(individualReason('FISCAL_COMPETENCE_MODEL_MISMATCH'), /competência.*regra do modelo/i);
   assert.match(individualReason('FISCAL_SERVICE_DATE_COMPETENCE_MISMATCH'), /prestação.*datas iguais.*sem envio/);
-  assert.match(individualReason('UNKNOWN_FUTURE_REASON'), /ainda não liberou/);
+  assert.match(individualReason('FISCAL_GOVERNMENT_PARTICIPANTS_REVIEW_REQUIRED'), /CNPJ e o município do tomador/);
+  assert.match(individualReason('UNKNOWN_FUTURE_REASON'), /Referência: UNKNOWN_FUTURE_REASON\./);
+  for (const reason of ['erro livre com PII', 'SECRET_TOKEN\n', 'toString', 'A'.repeat(81)]) {
+    assert.equal(individualReason(reason), individualReason(null), 'Never expose free text or malformed codes');
+  }
 });
 test('unavailable production connection explains that no send was started', () => {
   for (const reason of ['PRODUCTION_MTLS_SPEC_UNVERIFIED', 'PRODUCTION_RELAY_UNAVAILABLE', 'PRODUCTION_UNAVAILABLE']) {

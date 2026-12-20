@@ -78,6 +78,8 @@ export default function NfseBatchEmissionModal({ scope, items, onClose, onChange
   const available = view.items.filter(item => batchCanIssue(item)).length;
   const authorized = view.items.filter(item => item.result?.state === 'AUTHORIZED').length;
   const blocked = view.items.filter(item => item.result?.state === 'REJECTED' || item.result?.state === 'BLOCKED').length;
+  const blockedBeforeDispatch = view.items.filter(item => !item.dispatched && !item.uncertain
+    && (!item.result || item.result.state === 'PREVIEWED') && item.preview?.capability.available === false).length;
   const awaiting = view.items.filter(item => item.uncertain).length;
   const finished = authorized + blocked;
   const single = items.length === 1;
@@ -117,7 +119,7 @@ export default function NfseBatchEmissionModal({ scope, items, onClose, onChange
         <div>
           <progress className="nfse-emission-progress" aria-label={indeterminate ? 'Andamento da emissão' : 'Notas com resultado definitivo'}
             max={items.length} value={indeterminate ? undefined : finished} />
-          <small className="nfse-batch-progress-summary">{authorized} de {items.length} {single ? 'nota autorizada' : 'notas autorizadas'} · {blocked} com impedimento · {awaiting} aguardando retorno</small>
+          <small className="nfse-batch-progress-summary">{authorized} de {items.length} {single ? 'nota autorizada' : 'notas autorizadas'} · {blocked + blockedBeforeDispatch} com impedimento · {awaiting} aguardando retorno</small>
         </div>
         {awaiting > 0 && <p role="status">Aguardando retorno fiscal da mesma DPS. Nenhuma nota será reenviada automaticamente.</p>}
         {view.items.map((item, index) => {

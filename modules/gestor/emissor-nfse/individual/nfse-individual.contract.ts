@@ -145,6 +145,7 @@ const reasonMessages: Record<string, string> = {
   FISCAL_RECIPIENT_DISTRICT_REQUIRED: 'Falta o bairro no cadastro do tomador. Corrija o cadastro e atualize os dados da emissão.',
   INDIVIDUAL_ISS_TREATMENT_UNSUPPORTED: 'Este executor atende serviços tributáveis. O tratamento de ISS escolhido exige outra adaptação antes de emitir.',
   INDIVIDUAL_GOVERNMENT_OPERATION_UNSUPPORTED: 'A operação governamental está cadastrada no modelo, mas ainda não é atendida por este executor.',
+  FISCAL_GOVERNMENT_PARTICIPANTS_REVIEW_REQUIRED: 'Para esta compra governamental, confira o CNPJ e o município do tomador no cadastro e o tipo de ente no pré-modelo. A nota não foi enviada.',
   FISCAL_GOVERNMENT_OPERATION_UNSUPPORTED: 'A operação governamental de IBS/CBS exige uma adaptação antes de transmitir.',
   INDIVIDUAL_SIMPLE_NATIONAL_PROFILE_UNSUPPORTED: 'Este executor atende optante do Simples Nacional com apuração integral pelo Simples. Confira o enquadramento confirmado.',
   FISCAL_ISS_PROFILE_REVIEW_REQUIRED: 'Confira o ISS: este executor atende regime especial nenhum, sem retenção, suspensão ou benefício municipal.',
@@ -164,5 +165,8 @@ const reasonMessages: Record<string, string> = {
   PRODUCTION_DPS_SERIES_SCHEMA_CONFLICT: 'A validação da série DPS no contrato de produção ainda precisa ser concluída antes do envio.',
   PRODUCTION_CANCELLATION_ELIGIBILITY_UNCONFIRMED: 'O serviço fiscal ainda não confirmou que esta nota pode ser cancelada diretamente.',
 };
-export const individualReason = (reason: string | null) => reason && reasonMessages[reason]
-  ? reasonMessages[reason] : 'O servidor ainda não liberou esta etapa. Confira os parâmetros e a revisão fiscal.';
+export function individualReason(reason: string | null): string {
+  const fallback = 'O servidor ainda não liberou esta etapa. Confira os parâmetros e a revisão fiscal.';
+  if (!reason || reason !== reason.trim() || !/^[A-Z][A-Z0-9_]{2,79}$/.test(reason)) return fallback;
+  return Object.hasOwn(reasonMessages, reason) ? reasonMessages[reason] : `${fallback} Referência: ${reason}.`;
+}

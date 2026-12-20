@@ -45,7 +45,7 @@ Deno.test('new issue configuration, prepared snapshots and cancellation keep the
     month: '2026-11' }, action: 'PREVIEW', requestId: 'request', partnerId: 'partner', modelId: 'model',
     modelVersion: 1, amount: '1.00', competenceDate: '2026-11-10', serviceDate: '2026-11-10' };
   globalThis.fetch = async (_url, init) => {
-    const body = JSON.parse(new TextDecoder().decode(init?.body as Uint8Array));
+    const body = JSON.parse(new globalThis.TextDecoder().decode(init?.body as Uint8Array));
     assert.equal(body.method, 'GET');
     assert.equal(body.path, '/swagger/docs/v1');
     layouts.push(body.schemaVersion);

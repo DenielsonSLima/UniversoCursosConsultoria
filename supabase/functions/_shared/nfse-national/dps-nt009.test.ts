@@ -20,7 +20,7 @@ function student(): NationalDpsInput {
 
 Deno.test('NT009 places purpose, destination, NBS and confirmed IBS/CBS in the official production sequence', async () => {
   const input = student();
-  const before = structuredClone(input);
+  const before = globalThis.structuredClone(input);
   const dps = buildNationalDps(input);
   assert.deepEqual(input, before);
   assert.equal(dps.schemaVersion, '1.02');
