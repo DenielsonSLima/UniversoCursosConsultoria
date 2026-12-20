@@ -1,8 +1,8 @@
 {
-  "version": "4.8.405",
+  "version": "4.8.406",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 414,
+  "revision": 415,
   "releasedAt": "2026-12-20",
-  "summary": "Conta o prazo de boleto e Pix pelo vencimento e orienta o gestor na baixa ou renegociação"
+  "summary": "Mostra o histórico de liberações antecipadas de provas EAD por polo na Secretaria"
 }

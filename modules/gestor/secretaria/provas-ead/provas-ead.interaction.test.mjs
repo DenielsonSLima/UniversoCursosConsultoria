@@ -24,6 +24,8 @@ test('Provas EAD exige permissão explícita, confirma a antecipação e isola o
   let root, client, deniesRelease = true;
   const calls = [];
   const channels = [];
+  const history = [];
+  const historyRpc = 'secretaria_historico_liberacoes_provas_ead';
   const rows = {
     'polo-a': [{ matriculaId: 'matricula-a', alunoNome: 'Aluna fictícia A', cursoNome: 'Curso A', turmaNome: 'Turma A',
       iniciadoEm: '2026-11-25T13:00:00Z', liberaEm: '2026-12-02T13:00:00Z' }],
@@ -33,14 +35,20 @@ test('Provas EAD exige permissão explícita, confirma a antecipação e isola o
   globalThis.__eadExamTransport = {
     rpc(name, args) {
       calls.push({ name, args });
-      if (name === 'secretaria_listar_provas_ead_em_carencia') {
-        const items = rows[args.p_polo_id].filter(row => row.alunoNome.includes(args.p_busca));
+      if (name === 'secretaria_listar_provas_ead_em_carencia' || name === historyRpc) {
+        const source = name === historyRpc ? history.filter(row => row.polo === args.p_polo_id) : rows[args.p_polo_id];
+        const items = source.filter(row => row.alunoNome.includes(args.p_busca) || row.liberadoPor?.includes(args.p_busca));
         const request = Promise.resolve({ data: { items, total: items.length, page: args.p_pagina, pageSize: 20 } });
         request.abortSignal = () => request;
         return request;
       }
       assert.equal(name, 'secretaria_liberar_prova_ead_antecipada');
       if (deniesRelease) return Promise.resolve({ error: { code: '42501' } });
+      history.push({
+        ...rows[args.p_polo_id].find(row => row.matriculaId === args.p_matricula_id),
+        polo: args.p_polo_id, liberadoPor: 'Gestora de teste', liberadoEm: '2026-11-28T12:00:00Z',
+        justificativa: args.p_motivo,
+      });
       rows[args.p_polo_id] = rows[args.p_polo_id].filter(row => row.matriculaId !== args.p_matricula_id);
       return Promise.resolve({ data: { matriculaId: args.p_matricula_id, liberadoEm: '2026-11-28T12:00:00Z' } });
     },
@@ -103,6 +111,11 @@ test('Provas EAD exige permissão explícita, confirma a antecipação e isola o
     await click(button('Provas EAD'));
     assert.match(document.body.textContent, /Aluna fictícia A/);
     assert.equal(channels.at(-1).spec.filter, 'polo_id=eq.polo-a');
+    assert.equal(calls.some(call => call.name === historyRpc), false);
+    await click(button('Histórico de liberações'));
+    assert.match(document.body.textContent, /Nenhuma liberação antecipada/);
+    assert.equal(button('Liberar antes do prazo'), undefined);
+    await click(button('Aguardando prazo'));
     await click(button('Liberar antes do prazo'));
     assert.equal(button('Confirmar liberação').disabled, true);
     const textarea = document.querySelector('textarea');
@@ -122,9 +135,35 @@ test('Provas EAD exige permissão explícita, confirma a antecipação e isola o
       p_polo_id: 'polo-a', p_matricula_id: 'matricula-a', p_motivo: 'Motivo acadêmico fictício',
     });
 
+    await click(button('Histórico de liberações'));
+    assert.equal(document.querySelector('[role=tab][aria-selected=true]').textContent, 'Histórico de liberações');
+    const panel = document.querySelector('[role=tabpanel]');
+    assert.match(panel.textContent, /Aluna fictícia A/);
+    assert.match(panel.textContent, /Gestora de teste/);
+    assert.match(panel.textContent, /Motivo acadêmico fictício/);
+    assert.match(panel.querySelector('time').textContent, /28\/11\/2026.*09:00/);
+    assert.equal(button('Confirmar liberação'), undefined);
+    const search = panel.querySelector('input');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(search, 'Gestora');
+      search.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    await act(async () => { await new Promise(done => setTimeout(done, 310)); });
+    await flush();
+    assert.deepEqual(calls.at(-1), { name: historyRpc, args: { p_polo_id: 'polo-a', p_pagina: 1, p_busca: 'Gestora' } });
+    assert.match(panel.textContent, /Gestora de teste/);
+    await act(async () => button('Histórico de liberações').dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })));
+    await flush();
+    assert.equal(document.activeElement.textContent, 'Aguardando prazo');
+    assert.equal(panel.querySelector('input').value, '');
+    await click(button('Histórico de liberações'));
     await render({ poloId: 'polo-b', gestorPermissions: authorized });
     await flush();
     assert.match(document.body.textContent, /Aluno fictício B/);
+    await click(button('Histórico de liberações'));
+    assert.doesNotMatch(document.body.textContent, /Gestora de teste|Motivo acadêmico fictício/);
+    assert.match(document.body.textContent, /Nenhuma liberação antecipada/);
     assert.equal(channels.at(0).removed, true);
     assert.equal(channels.at(-1).spec.filter, 'polo_id=eq.polo-b');
     await render({ poloId: 'polo-b', gestorPermissions: base });
