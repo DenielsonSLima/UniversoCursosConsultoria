@@ -34,11 +34,22 @@ Deno.test("remessa de baixa ou cancelamento permanece bloqueada sem homologaçã
 
 class FakeQuery implements PromiseLike<{ data: any; error: null }> {
   constructor(
-    private readonly value: any,
+    private value: any,
     private readonly selectCalls?: string[],
+    private readonly table?: string,
   ) {}
   select(columns?: string) {
     if (columns) this.selectCalls?.push(columns);
+    if (this.table === "parceiros" && columns) {
+      const allowed = new Set(["id", "nome", "cpf_cnpj", "endereco", "numero", "complemento", "cep", "bairro", "cidade", "uf"]);
+      const fields = columns.split(",");
+      for (const field of fields) {
+        if (!allowed.has(field)) throw new Error("Coluna inexistente em parceiros: " + field);
+      }
+      this.value = this.value.map((row: Record<string, unknown>) =>
+        Object.fromEntries(fields.map(field => [field, row[field]]))
+      );
+    }
     return this;
   }
   eq() {
@@ -144,7 +155,6 @@ const tables = (
     bairro: "CENTRO",
     cidade: "ARACAJU",
     uf: "SE",
-    estado: "SE",
   }],
 });
 
@@ -153,7 +163,7 @@ const fakeAdmin = (
   selectCalls?: string[],
 ) => ({
   from(table: keyof typeof values) {
-    return new FakeQuery(values[table], selectCalls);
+    return new FakeQuery(values[table], selectCalls, table);
   },
 });
 
@@ -352,5 +362,48 @@ Deno.test("resposta perdida do RPC preserva claim já confirmado no banco", () =
       [receivableId],
     ),
     false,
+  );
+});
+
+Deno.test("CNAB usa 60 dias no técnico nativo e conserva o prazo padrão fora dele", async () => {
+  const selects: string[] = [];
+  const prepare = async (row: Record<string, unknown>) => {
+    const result = await prepareRemittance(fakeAdmin(tables([], row), selects), [receivableId], "sandbox");
+    return result.titles[0].writeOffDays;
+  };
+  assert.equal(await prepare({}), 30);
+  for (const kind of ["MATRICULA", "REMATRICULA", "PARCELA"]) {
+    assert.equal(await prepare({
+      tipo_lancamento: kind,
+      categoria: "MENSALIDADE",
+      regra_financeira_tecnica_snapshot: {
+        versao: 2, origem: "TURMA", destinoCobranca: "BANESE",
+        tipoLancamento: kind === "PARCELA" ? "MENSALIDADE" : kind,
+      },
+    }), 60);
+  }
+  assert.ok(selects.some(columns => columns.includes("regra_financeira_tecnica_snapshot")));
+});
+
+Deno.test("CNAB lê somente as colunas do cadastro e inclui a UF real do pagador", async () => {
+  const values = tables();
+  values.parceiros[0].uf = "AL";
+  assert.throws(() => fakeAdmin(values).from("parceiros").select("id,estado"), /Coluna inexistente/);
+  const selected: string[] = [];
+  const prepared = await prepareRemittance(fakeAdmin(values, selected), [receivableId], "sandbox");
+  assert.equal(prepared.titles[0].payer.state, "AL");
+  assert.ok(selected.includes("id,nome,cpf_cnpj,endereco,numero,complemento,cep,bairro,cidade,uf"));
+});
+
+Deno.test("CNAB bloqueia legado sem prova nativa mesmo sem a transação na projeção", async () => {
+  const row = {
+    tipo_lancamento: "PARCELA", categoria: "MENSALIDADE",
+    regra_financeira_tecnica_snapshot: {
+      versao: 1, origem: "INDIVIDUAL", tipoLancamento: "MENSALIDADE",
+    },
+  };
+  await assert.rejects(
+    () => prepareRemittance(fakeAdmin(tables([], row)), [receivableId], "sandbox"),
+    /BANESE_TECHNICAL_ORIGIN_UNVERIFIED/,
   );
 });

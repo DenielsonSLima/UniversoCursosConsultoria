@@ -8,12 +8,18 @@ import BanesePaymentHeader from './components/BanesePaymentHeader';
 import useBanesePaymentOverlay from './hooks/useBanesePaymentOverlay';
 
 interface BanesePaymentStatePageProps {
-  state: 'loading' | 'error' | 'not-found' | 'under-review';
+  state: 'loading' | 'error' | 'not-found' | 'under-review' | 'restricted';
+  restriction?: string;
   onBack: () => void;
   onRetry?: () => Promise<void> | void;
 }
 
 const content = {
+  restricted: {
+    title: 'Boleto indisponível',
+    description: 'Consulte o financeiro antes de pagar.',
+    icon: FileQuestion,
+  },
   'under-review': {
     title: 'Pagamento confirmado pelo Banese',
     description: 'O financeiro está conferindo o valor. Você pode acompanhar a revisão pelo Financeiro do aluno.',
@@ -36,7 +42,7 @@ const content = {
   },
 };
 
-const BanesePaymentStatePage = ({ state, onBack, onRetry }: BanesePaymentStatePageProps) => {
+const BanesePaymentStatePage = ({ state, onBack, onRetry, restriction }: BanesePaymentStatePageProps) => {
   const [isRetrying, setIsRetrying] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
   useBanesePaymentOverlay(pageRef, onBack);
@@ -63,7 +69,7 @@ const BanesePaymentStatePage = ({ state, onBack, onRetry }: BanesePaymentStatePa
             <Icon size={28} className={state === 'loading' || isRetrying ? 'animate-spin' : ''} />
           </div>
           <h1 className="mt-6 font-serif text-3xl font-bold tracking-tight text-[#001a33]">{item.title}</h1>
-          <p className="mx-auto mt-3 max-w-lg text-sm font-semibold leading-relaxed text-slate-500">{item.description}</p>
+          <p className="mx-auto mt-3 max-w-lg text-sm font-semibold leading-relaxed text-slate-500">{state === 'restricted' && restriction ? restriction : item.description}</p>
           {state !== 'loading' && onRetry ? (
             <button
               type="button"

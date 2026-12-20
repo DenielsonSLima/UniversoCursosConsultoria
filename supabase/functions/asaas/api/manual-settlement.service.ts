@@ -22,7 +22,7 @@ import {
 } from "./manual-settlement.repository.ts";
 import {
   assertNoKnownRemotePayment,
-  cancelRemoteTitleBeforeManualSettlement,
+  prepareStandardSettlement,
 } from "./manual-settlement-remote.ts";
 import type {
   ManualSettlementAttempt,
@@ -30,6 +30,8 @@ import type {
   ManualSettlementServiceDependencies,
   NormalizedManualSettlementRequest,
 } from "./manual-settlement.types.ts";
+
+import { confirmTechnicalReceiptBank, usesTechnicalReceipt } from "./manual-settlement-technical.ts";
 
 const LEASE_MILLISECONDS = 2 * 60 * 1000;
 const UUID_RE =
@@ -405,34 +407,10 @@ export const settleReceivableManually = async (
 
   if (attempt.state !== "REMOTE_CANCELED_LOCAL_PENDING") {
     try {
-      const remote = await cancelRemoteTitleBeforeManualSettlement(
-        dependencies,
-        receivable,
-      );
-      attempt = await repository.markRemoteReady(attempt.id, leaseToken, {
-        provider_code: remote.providerCode,
-        environment: remote.environment,
-        remote_payment_id: remote.remotePaymentId,
-        remote_payment_link_id: remote.remotePaymentLinkId,
-        requires_remote_cancellation: remote.required,
-        remote_canceled_at: remote.required ? new Date().toISOString() : null,
-        receivable_snapshot: manualSettlementAuditedReceivableSnapshot(
-          remote.receivable,
-          request.settlementContext,
-        ),
-      });
-      if (remote.required) {
-        await repository.appendEvent(
-          attempt.id,
-          dependencies.actor.id,
-          "REMOTE_CANCELED",
-          {
-            providerCode: remote.providerCode,
-            environment: remote.environment,
-            remotePaymentId: remote.remotePaymentId,
-            remotePaymentLinkId: remote.remotePaymentLinkId,
-          },
-        );
+      if (usesTechnicalReceipt(receivable)) {
+        attempt = await confirmTechnicalReceiptBank(dependencies, repository, request, attempt, leaseToken);
+      } else {
+        attempt = await prepareStandardSettlement(dependencies, repository, request, attempt, leaseToken, receivable);
       }
     } catch (error) {
       const message = errorMessage(error);
@@ -444,8 +422,10 @@ export const settleReceivableManually = async (
           "REMOTE_CANCELLATION_PREFLIGHT_FAILED",
           { error: message.slice(0, 1000) },
         );
+        const detail = usesTechnicalReceipt(receivable)
+          ? "Nenhum cancelamento foi enviado" : "O banco não foi chamado";
         throw new Error(
-          `Baixa local não registrada. O banco não foi chamado: ${message}`,
+          `Baixa local não registrada. ${detail}: ${message}`,
           { cause: error },
         );
       }

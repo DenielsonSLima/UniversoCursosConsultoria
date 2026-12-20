@@ -46,11 +46,16 @@ export type CancelBaneseBoletoInput = {
   expectedLastPaymentDate?: string;
   signal?: AbortSignal;
   strictEffectivePayments?: boolean;
+  /** Explicit server opt-in for a fully identified, unpaid technical title. */
+  acceptExpiredUnpaid?: boolean;
+  /** A replay or locally closed title may only be read, never cancelled again. */
+  confirmOnly?: boolean;
 };
 
 const identityOptions = (input: CancelBaneseBoletoInput) => ({
   recoverPix: input.stopWhenPixAvailable === true,
   validateTitleIdentity: input.expectedAmount !== undefined,
+  requireFullIdentityInSandbox: input.acceptExpiredUnpaid === true,
   expectedAmount: input.expectedAmount,
   expectedDueDate: input.expectedDueDate,
   expectedAgency: input.expectedAgency,
@@ -60,6 +65,7 @@ const identityOptions = (input: CancelBaneseBoletoInput) => ({
   expectedPayerDocument: input.expectedPayerDocument,
   signal: input.signal,
   strictEffectivePayments: input.strictEffectivePayments === true,
+  requireSettlementEvidence: input.acceptExpiredUnpaid === true,
 });
 
 const assertLocalBankNumbers = (
@@ -129,6 +135,22 @@ export const cancelBaneseBoleto = async (
     );
   }
 
+  if (input.acceptExpiredUnpaid && (
+    !input.strictEffectivePayments || input.stopWhenPixAvailable ||
+    !input.expectedFinancialTerms || !(Number(input.expectedAmount) > 0) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(String(input.expectedDueDate)) ||
+    !onlyDigits(input.expectedAgency) || !onlyDigits(input.expectedAccount) ||
+    !String(input.expectedDocumentNumber ?? "").trim() ||
+    !String(input.expectedCompanyTitleId ?? "").trim() ||
+    ![11, 14].includes(onlyDigits(input.expectedPayerDocument).length) ||
+    onlyDigits(input.expectedDigitableLine).length !== 47 ||
+    onlyDigits(input.expectedBarcode).length !== 44
+  )) {
+    throw new BaneseCancellationRequiresReviewError(
+      "Identidade e consulta estrita obrigatórias para confirmar encerramento Banese.",
+    );
+  }
+
   const current = await queryBaneseBoleto(admin, environment, {
     convenio,
     nossoNumero,
@@ -140,6 +162,11 @@ export const cancelBaneseBoleto = async (
   if (current.paymentsError) {
     throw new BaneseAdapterError(
       "Nao foi possivel confirmar PagamentosEfetivados antes da baixa Banese.",
+    );
+  }
+  if (input.acceptExpiredUnpaid && (current.settlementEvidence?.partialPaymentCount ?? 0) > 0) {
+    throw new BaneseCancellationRequiresReviewError(
+      "O Banese indicou pagamento parcial. Confira a conciliação antes de prosseguir.",
     );
   }
   if (current.paid) {
@@ -161,6 +188,22 @@ export const cancelBaneseBoleto = async (
       pixAvailable: true,
       pixPayload: current.pixPayload,
       pixEncodedImage: current.pixEncodedImage,
+      raw: current.raw,
+    };
+  }
+  if (current.situationCode === 4 && input.acceptExpiredUnpaid &&
+    current.settlementEvidence?.situationCode === 4 &&
+    current.settlementEvidence.effectivePaymentCount === 0) {
+    return {
+      convenio,
+      nossoNumero,
+      situationCode: 4,
+      remoteStatus: BANESE_BOLETO_STATUS[4],
+      alreadyCanceled: false,
+      mutationAttempted: false,
+      pixAvailable: false,
+      pixPayload: null,
+      pixEncodedImage: null,
       raw: current.raw,
     };
   }
@@ -187,6 +230,11 @@ export const cancelBaneseBoleto = async (
     );
   }
 
+  if (input.confirmOnly) {
+    throw new BaneseCancellationRequiresReviewError(
+      "Título ainda ativo em consulta de confirmação. Nenhum cancelamento foi reenviado.",
+    );
+  }
   const token = await requestBaneseBoletoAccessToken(admin, environment, {
     signal: input.signal,
   });
@@ -218,7 +266,8 @@ export const cancelBaneseBoleto = async (
       "Nao foi possivel confirmar PagamentosEfetivados depois da baixa Banese.",
     );
   }
-  if (confirmed.paid) {
+  if (confirmed.paid ||
+    (input.acceptExpiredUnpaid && (confirmed.settlementEvidence?.partialPaymentCount ?? 0) > 0)) {
     throw new BaneseAdapterError(
       "O Banese confirmou pagamento durante a tentativa de baixa. A substituicao local foi bloqueada.",
     );

@@ -1,3 +1,4 @@
+import { runTechnicalReceiptChecks } from './technical_receipt.checks.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -128,6 +129,7 @@ try {
  await fail(()=>begin(imported,imp),'TRANSACTION_CHANGED');
  const loan=await add(105); await db.query('INSERT INTO public.emprestimos_financeiros VALUES($1)',[loan]);
  const l=input(loan,20600); l.fingerprint=(await preview(loan,l)).fingerprint; await fail(()=>begin(loan,l),'TITLE_REQUIRES_REVIEW');
+ await runTechnicalReceiptChecks({db,source,id,actor,account,polo,setting,scalar,rpc,fail,proof,add,prepare,start,complete,preview,input});
  await db.query("UPDATE public.usuarios_sistema SET status='inativo' WHERE auth_user_id=$1",[actor]);
  await fail(()=>claim(first.data.requestId),'UNAUTHORIZED');
  console.log('Receivable saga PASS: partial100+100, bank proof, replay/auth, leases, ambiguous recovery, legacy and webhook fences, source/preview guards.');

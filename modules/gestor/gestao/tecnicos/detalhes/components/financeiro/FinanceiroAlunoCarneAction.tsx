@@ -4,9 +4,11 @@ import CarnesDocumentPreviewModal from '../../../../../secretaria/carnes-alunos/
 import { carnesAlunosService } from '../../../../../secretaria/carnes-alunos/carnes-alunos.service';
 import {
   EnrollmentDocumentUnavailableError,
+  enrollmentDocumentChoices,
   selectEnrollmentDocumentGroup,
 } from '../../../../../secretaria/carnes-alunos/carnes-alunos.diagnostics';
 import type {
+  BaneseDocumentGroup,
   BaneseDocumentProgress,
   PreparedBaneseDocument,
 } from '../../../../../secretaria/carnes-alunos/carnes-alunos.types';
@@ -33,6 +35,7 @@ const FinanceiroAlunoCarneAction = ({
   disabled,
   onFeedback,
 }: FinanceiroAlunoCarneActionProps) => {
+  const [choices, setChoices] = useState<BaneseDocumentGroup[]>([]);
   const [pending, setPending] = useState(false);
   const [progress, setProgress] = useState<BaneseDocumentProgress | null>(null);
   const [document, setDocument] = useState<PreparedBaneseDocument | null>(null);
@@ -57,7 +60,7 @@ const FinanceiroAlunoCarneAction = ({
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const prepareCarnet = async () => {
+  const prepareCarnet = async (selected?: BaneseDocumentGroup) => {
     if (blocked || inFlightRef.current) return;
     inFlightRef.current = true;
     const controller = new AbortController();
@@ -72,7 +75,20 @@ const FinanceiroAlunoCarneAction = ({
         page: 1,
         pageSize: 2,
       }, controller.signal);
-      const group = selectEnrollmentDocumentGroup(catalog, row.matriculaId);
+      if (controller.signal.aborted) return;
+      const available = enrollmentDocumentChoices(catalog, row.matriculaId);
+      if (available.length && !selected) {
+        setChoices(available);
+        return;
+      }
+      const group = selected
+        ? available.find(candidate => candidate.id === selected.id && candidate.cycleNumber === selected.cycleNumber)
+        : selectEnrollmentDocumentGroup(catalog, row.matriculaId);
+      setChoices([]);
+      if (!group) throw new Error('Os títulos disponíveis mudaram. Escolha o ciclo novamente.');
+      if (group.documentType !== 'carnet' && group.installmentCount > 2) {
+        throw new Error('A quantidade de boletos disponíveis precisa ser conferida.');
+      }
       const prepared = await carnesAlunosService.prepareDocument(
         [group],
         setProgress,
@@ -103,7 +119,19 @@ const FinanceiroAlunoCarneAction = ({
 
   return (
     <>
-      <button
+      {choices.length ? (
+        <div role="group" aria-label="Boletos disponíveis por ciclo" className="flex flex-wrap items-center gap-1">
+          {choices.map(group => (
+            <button type="button" key={group.id} disabled={blocked}
+              onClick={event => { event.stopPropagation(); void prepareCarnet(group); }}
+              className="rounded-lg border border-emerald-200 px-2 py-1.5 text-xs font-medium text-emerald-800 disabled:opacity-50">
+              {group.cycleNumber}º ciclo · {group.installmentCount} {group.installmentCount === 1 ? 'boleto' : 'boletos'}
+            </button>
+          ))}
+          <button type="button" className="px-2 py-1.5 text-xs text-slate-600" disabled={pending}
+            onClick={event => { event.stopPropagation(); setChoices([]); }}>Voltar</button>
+        </div>
+      ) : <button
         type="button"
         disabled={blocked}
         aria-label={`Gerar carnê de ${row.alunoNome}`}
@@ -119,7 +147,7 @@ const FinanceiroAlunoCarneAction = ({
           ? <Loader2 className="animate-spin" size={15} />
           : <NotebookTabs size={15} />}
         <span>{pending ? 'Montando' : 'Carnê'}</span>
-      </button>
+      </button>}
       {document ? (
         <CarnesDocumentPreviewModal
           document={document}
@@ -131,4 +159,3 @@ const FinanceiroAlunoCarneAction = ({
 };
 
 export default FinanceiroAlunoCarneAction;
-

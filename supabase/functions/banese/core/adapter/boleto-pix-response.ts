@@ -32,6 +32,7 @@ const normalizedFieldName = (value: string) =>
 const pixReturnCandidates = (raw: unknown) => {
   const payloadCandidates: string[] = [];
   const imageCandidates: string[] = [];
+  const explicitPayloads: string[] = [];
   const pixFieldShapes = new Set<string>();
   let visited = 0;
 
@@ -64,6 +65,9 @@ const pixReturnCandidates = (raw: unknown) => {
       if (typeof child === "string") {
         const candidate = child.trim();
         if (!candidate) continue;
+        if (normalizedKey === "qrcode" || (PIX_PAYLOAD_FIELD_NAMES.has(normalizedKey) && normalizedKey !== "dsurl")) {
+          explicitPayloads.push(candidate);
+        }
 
         // O GET do Banese pode embrulhar o BolePix em objetos com nomes de
         // folha diferentes dos usados no POST (por exemplo, texto/conteudo).
@@ -103,9 +107,41 @@ const pixReturnCandidates = (raw: unknown) => {
   return {
     payloadCandidates,
     imageCandidates,
+    explicitPayloads,
     pixFieldShapes: [...pixFieldShapes],
   };
 };
+
+// Maintenance must not replace a printed Pix with the first valid candidate.
+// Confront every returned EMV with the original, including the payment envelope.
+export function assertPrintedBanesePix(
+  sources: unknown[],
+  amount: number,
+  printed: string | null,
+  allowMissing = false,
+) {
+  const expected = printed === null ? null : normalizeBanesePixPayload(printed, amount).payload;
+  let matched = false;
+  for (const source of sources) {
+    const { payloadCandidates, explicitPayloads } = pixReturnCandidates(source);
+    for (const candidate of new Set(explicitPayloads)) {
+      if (candidate === expected || candidate.startsWith("000201")) continue;
+      // A non-empty but malformed copy-and-paste field is not an omission.
+      // A QR image can accompany the official EMV, but cannot prove it.
+      try {
+        normalizeBanesePixQrImage(candidate);
+      } catch {
+        throw new Error("PRINTED_PIX_CONFLICT");
+      }
+    }
+    for (const candidate of new Set(payloadCandidates)) {
+      if (!candidate.startsWith("000201") && candidate !== expected) continue;
+      if (!expected || candidate !== expected) throw new Error("PRINTED_PIX_CONFLICT");
+      matched = true;
+    }
+  }
+  if (!allowMissing && expected && !matched) throw new Error("PRINTED_PIX_UNVERIFIED");
+}
 
 export const normalizeBanesePixFromResponse = async (
   raw: unknown,

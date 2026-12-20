@@ -27,6 +27,10 @@ const reasonFor = (row: BaneseCarnetReceivableRow): DocumentExclusionReason | nu
   if (upper(row.gateway_provider) !== "BANESE_CARD" || upper(row.gateway_payment_method) !== "BOLETO") {
     return "OTHER_OR_MISSING_BANK_PROVIDER";
   }
+  if (["EXPIRED", "4", "CANCELED", "CANCELLED", "5"].includes(upper(row.gateway_status)) ||
+    ["EXPIRED", "CANCELED", "LIMIT_PASSED", "CLOSED"].includes(row.paymentWindow?.reason || "")) {
+    return "NOT_PAYABLE";
+  }
   if (!(BANESE_DOCUMENT_PAYABLE_LOCAL_STATUSES as readonly string[]).includes(upper(row.status))) {
     return "NOT_PAYABLE";
   }

@@ -129,6 +129,7 @@ export const buildBaneseCarnetDocumentInputs = (
         environment,
         documentKind: "carne",
         description: row.descricao,
+        lastPaymentDate: row.paymentWindow?.lastPaymentDate,
         academicContext,
       }),
       financialTerms: {

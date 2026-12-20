@@ -1,6 +1,6 @@
 export type RenegociacaoView = 'A_NEGOCIAR' | 'EM_ANDAMENTO' | 'EM_ATRASO' | 'ENCERRADOS';
 
-export type RenegociacaoLifecycleStatus = 'DRAFT' | 'PROPOSED' | 'CANCELED';
+export type RenegociacaoLifecycleStatus = 'DRAFT' | 'PROPOSED' | 'CANCELED' | 'ACTIVATING' | 'ACTIVE' | 'REVIEW_REQUIRED';
 
 export type RenegociacaoCourseType = 'TECNICO' | 'LIVRE' | 'ESPECIALIZACAO' | 'EAD';
 
@@ -25,9 +25,9 @@ export interface RenegociacaoCapabilities {
   viewProposal: boolean;
   saveProposal: boolean;
   discardProposal: boolean;
-  activate: false;
-  cancelSourceTitles: false;
-  issueReplacementTitles: false;
+  activate: boolean;
+  cancelSourceTitles: boolean;
+  issueReplacementTitles: boolean;
 }
 
 export type RenegociacaoReadiness =
@@ -151,7 +151,7 @@ export interface RenegociacaoScheduleEntry {
 export interface RenegociacaoSourceItem
   extends Omit<
     RenegociacaoCandidateItem,
-    'label' | 'eligibility' | 'principalCents' | 'interestCents' | 'penaltyCents' | 'debtCents'
+    'eligibility' | 'principalCents' | 'interestCents' | 'penaltyCents' | 'debtCents'
   > {
   principalCents: number;
   interestCents: number;
@@ -246,7 +246,9 @@ export interface RenegociacaoProposalSummary extends RenegociacaoIdentity {
   canceledReason: string | null;
   capabilities: {
     canDiscard: boolean;
-    canActivate: false;
+    canActivate: boolean;
+    canResume: boolean;
+    canApproveCustomTerms: boolean;
     activationUnavailableReason: string;
   };
 }

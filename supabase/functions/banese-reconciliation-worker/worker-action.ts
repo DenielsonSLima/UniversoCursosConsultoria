@@ -1,3 +1,4 @@
+import { handlePrintedDeadline } from "./printed-deadline-action.ts";
 import { handleDiagnosticRequest } from "./diagnostic.ts";
 import { reconcilePortalPdfReceivable } from "./portal-pdf-reconciliation.ts";
 import { isReviewedPaymentInput, reconcileReviewedPayment } from "./reviewed-payment.ts";
@@ -17,6 +18,10 @@ export const handleWorkerActionRequest = async (
   let body: unknown;
   try { body = await readRequestBody(req.clone()); }
   catch { return await handleDiagnosticRequest(req, admin); }
+  if (body && typeof body === "object" && !Array.isArray(body) &&
+    (body as Record<string, unknown>).action === "technical_printed_deadline") {
+    return await handlePrintedDeadline(admin, body as Record<string, unknown>);
+  }
   if (!body || typeof body !== "object" || Array.isArray(body) ||
     !["reconcile_portal_pdf_receivable", "reconcile_reviewed_payment"].includes(String((body as Record<string, unknown>).action))) {
     return await handleDiagnosticRequest(req, admin);

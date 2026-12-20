@@ -162,6 +162,7 @@ export const createManualSettlementRepository = (
       .eq("lease_token", leaseToken)
       .eq("state", "STARTED")
       .is("remote_canceled_at", null)
+      .is("banese_intent_at", null)
       .select("id")
       .maybeSingle();
     throwIfError(error);

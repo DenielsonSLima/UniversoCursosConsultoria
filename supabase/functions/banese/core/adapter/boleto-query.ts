@@ -2,7 +2,7 @@ import { baneseFinancialTermsFromPayload } from "../../internal/financial-terms-
 import { requestBaneseBoletoAccessToken } from "./auth.ts";
 import { queryBaneseEffectivePayments } from "./boleto-payment-query.ts";
 import { readBaneseSettlementEvidence } from "./boleto-settlement-evidence.ts";
-import { normalizeBanesePixFromResponse } from "./boleto-pix-response.ts";
+import { assertPrintedBanesePix, normalizeBanesePixFromResponse } from "./boleto-pix-response.ts";
 import { validateBaneseBoletoResponse } from "./boleto-response.ts";
 import {
   BANESE_BOLETO_ENDPOINTS,
@@ -33,11 +33,14 @@ export const queryBaneseBoleto = async (
     nossoNumero: unknown;
     accessToken?: BaneseAccessToken;
     recoverPix?: boolean;
+    expectedPrintedPix?: string | null;
+    expectedCreationPix?: string;
     skipEffectivePaymentsWhenOfficiallyUnpaid?: boolean;
     strictEffectivePayments?: boolean;
     requireSettlementEvidence?: boolean;
     allowUnverifiedEmptyPendingEnvelope?: boolean;
     validateTitleIdentity?: boolean;
+    requireFullIdentityInSandbox?: boolean;
     expectedAmount?: unknown;
     expectedDueDate?: unknown;
     expectedAgency?: unknown;
@@ -114,7 +117,7 @@ export const queryBaneseBoleto = async (
     diagnostic: Record<string, unknown>;
   } | null = null;
   if (
-    isProduction(environment) &&
+    (isProduction(environment) || input.requireFullIdentityInSandbox === true) &&
     (input.validateTitleIdentity || input.recoverPix)
   ) {
     validateBaneseBoletoResponse(boleto, {
@@ -185,6 +188,12 @@ export const queryBaneseBoleto = async (
       companyTitleId: input.expectedCompanyTitleId,
     }, input.allowUnverifiedEmptyPendingEnvelope === true)
     : undefined;
+  if (input.expectedCreationPix !== undefined) {
+    assertPrintedBanesePix([boleto, paymentsRaw], expectedAmount, input.expectedCreationPix, true);
+  }
+  if (input.expectedPrintedPix !== undefined) {
+    assertPrintedBanesePix([boleto, paymentsRaw], expectedAmount, input.expectedPrintedPix);
+  }
   if (
     isProduction(environment) && input.recoverPix &&
     (!recoveredPix?.pixPayload || !recoveredPix.pixEncodedImage) &&
@@ -225,6 +234,8 @@ export const queryBaneseBoleto = async (
     pixEncodedImage: recoveredPix?.pixEncodedImage ?? null,
     raw: {
       ...sanitizedBoletoSnapshot(boleto),
+      ...(boleto.quantidadeDiasBaixaDevolucao != null
+        ? { quantidadeDiasBaixaDevolucao: boleto.quantidadeDiasBaixaDevolucao } : {}),
       ...(recoveredPix ? { pixDiagnostic: recoveredPix.diagnostic } : {}),
     },
   };

@@ -21,7 +21,7 @@ import AlunoFinanceiroSummary from './AlunoFinanceiroSummary';
 import BanesePaymentStatePage from './banese/BanesePaymentStatePage';
 import { hasRegisteredBaneseBoleto, hasSameRegisteredBaneseTitle } from './banese/banese-payment.utils';
 import useBanesePaymentDetails from './banese/hooks/useBanesePaymentDetails';
-import { alunoFinancialErrorMessage, isAlunoPaidThroughAsaas } from './financeiro.presentation';
+import { alunoFinancialErrorMessage, isAlunoPaidThroughAsaas, studentBankRestriction } from './financeiro.presentation';
 import {
   alunoFinanceiroListOptions,
   alunoFinanceiroPaymentOptions,
@@ -92,7 +92,8 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
   ));
   const focusedPayment = focusedPaymentQuery.data || null;
   const paymentUnderReview = focusedPayment?.statusCode === 'EM_REVISAO';
-  const registeredBaneseSummary = focusedPayment && !paymentUnderReview
+  const restriction = studentBankRestriction(focusedPayment);
+  const registeredBaneseSummary = focusedPayment && !paymentUnderReview && !restriction
     && hasRegisteredBaneseBoleto(focusedPayment) ? focusedPayment : null;
   const baneseDetailsQuery = useBanesePaymentDetails({
     alunoId,
@@ -160,7 +161,7 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
   }, [navigate, setSearchParams]);
 
   const openBanese = useCallback((item: AlunoFinancialItem, presentation?: 'PIX' | 'BOLETO') => {
-    if (!hasRegisteredBaneseBoleto(item)) return;
+    if (studentBankRestriction(item) || !hasRegisteredBaneseBoleto(item)) return;
     openedBaneseFromList.current = true;
     const next = new URLSearchParams(window.location.search);
     next.set('module', 'financeiro');
@@ -218,6 +219,9 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
   if (selectedBaneseId) {
     if (paymentUnderReview) {
       return <BanesePaymentStatePage state="under-review" onBack={closeBanese} />;
+    }
+    if (restriction) {
+      return <BanesePaymentStatePage state="restricted" restriction={restriction} onBack={closeBanese} />;
     }
     if (focusedPaymentQuery.isPending
         || (registeredBaneseSummary && baneseDetailsQuery.isPending)) {

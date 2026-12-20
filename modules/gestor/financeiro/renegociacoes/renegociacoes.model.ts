@@ -99,7 +99,8 @@ const parsePolicyDefaults = (value: unknown): RenegociacaoPolicyDefaults => {
 };
 
 const isLifecycleStatus = (value: unknown): value is RenegociacaoLifecycleStatus =>
-  value === 'DRAFT' || value === 'PROPOSED' || value === 'CANCELED';
+  value === 'DRAFT' || value === 'PROPOSED' || value === 'CANCELED' ||
+  value === 'ACTIVATING' || value === 'ACTIVE' || value === 'REVIEW_REQUIRED';
 
 export const parseReadiness = (value: unknown): RenegociacaoReadiness => {
   const row = record(unwrapRenegociacaoRpc(value));
@@ -116,9 +117,9 @@ export const parseReadiness = (value: unknown): RenegociacaoReadiness => {
       viewProposal: capabilities.viewProposal === true,
       saveProposal: capabilities.saveProposal === true,
       discardProposal: capabilities.discardProposal === true,
-      activate: false,
-      cancelSourceTitles: false,
-      issueReplacementTitles: false,
+      activate: capabilities.activateProposal === true,
+      cancelSourceTitles: capabilities.cancelSourceTitles === true,
+      issueReplacementTitles: capabilities.issueReplacementTitles === true,
     },
     unavailableReasons: Object.fromEntries(
       Object.entries(reasons).filter((item): item is [string, string] => typeof item[1] === 'string'),
@@ -219,8 +220,8 @@ export const parseCandidateItems = (value: unknown): RenegociacaoCandidateItemsR
 
 const parseSourceItem = (value: unknown): RenegociacaoSourceItem => {
   const row = record(value);
-  const base = parseCandidateItem({ ...row, label: `Parcela ${integer(row.number)}`, eligibility: { eligible: true } });
-  const { label: _label, eligibility: _eligibility, ...item } = base;
+  const base = parseCandidateItem({ ...row, label: text(row.label, `Parcela ${integer(row.number)}`), eligibility: { eligible: true } });
+  const { eligibility: _eligibility, ...item } = base;
   if (
     item.principalCents == null ||
     item.interestCents == null ||
@@ -404,10 +405,15 @@ const parseProposal = (value: unknown): RenegociacaoProposalSummary => {
     canceledReason: nullableText(row.canceledReason),
     capabilities: {
       canDiscard: capabilities.canDiscard === true,
-      canActivate: false,
+      canActivate: row.lifecycleStatus === 'PROPOSED' && capabilities.technicalActivationV1 === true &&
+        capabilities.canActivate === true && capabilities.canCancelSourceTitles === true &&
+        capabilities.canIssueReplacementTitles === true,
+      canResume: row.lifecycleStatus === 'ACTIVATING' && capabilities.technicalActivationV1 === true &&
+        capabilities.canResume === true,
+      canApproveCustomTerms: capabilities.canApproveCustomTerms === true,
       activationUnavailableReason: text(
         capabilities.activationUnavailableReason,
-        'A ativação ficará disponível após a integração bancária.',
+        'Ativação indisponível para esta proposta.',
       ),
     },
   };

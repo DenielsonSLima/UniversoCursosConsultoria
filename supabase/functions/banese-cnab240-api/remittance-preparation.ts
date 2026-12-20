@@ -7,6 +7,7 @@ import {
   resolveBaneseReceivableFinancialTerms,
 } from "../gateways/api/banese-financial-terms.ts";
 import { normalizeBaneseFinancialTerms } from "../banese/internal/financial-terms.ts";
+import { assertTechnicalIssuanceOrigin, isNativeTechnicalBilling, TECHNICAL_RECEIPT_DAYS } from "../banese/internal/technical-receipt-deadline.ts";
 import {
   DEPENDENCY_BILLING_DAYS_TO_WRITE_OFF,
   dependencyBillingSnapshotFrom,
@@ -86,7 +87,7 @@ const loadSelectedReceivables = async (
   const { data, error } = await admin
     .from("contas_receber")
     .select(
-      "id,cliente_id,matricula_id,turma_id,polo_id,descricao,valor,data_vencimento,created_at,updated_at,status,tipo_lancamento,parcela_numero,regra_financeira_plano_unico_snapshot,regra_financeira_dependencia_snapshot,gateway_installments,gateway_provider,gateway_environment,gateway_payment_method,gateway_payment_id,gateway_payment_link_id,gateway_boleto_nosso_numero,gateway_boleto_convenio,gateway_boleto_agencia,gateway_boleto_linha_digitavel,gateway_boleto_codigo_barras,gateway_boleto_issued_at,gateway_invoice_url,gateway_bank_slip_url,gateway_creation_token,gateway_status,gateway_last_error,gateway_financial_terms,gateway_financial_terms_confirmed_at,gateway_submission_channel,gateway_submission_status,gateway_cnab_file_id",
+      "id,cliente_id,matricula_id,turma_id,polo_id,descricao,valor,data_vencimento,created_at,updated_at,status,tipo_lancamento,parcela_numero,categoria,origem_pagamento,regra_financeira_tecnica_snapshot,regra_financeira_renegociacao_snapshot,regra_financeira_plano_unico_snapshot,regra_financeira_dependencia_snapshot,gateway_installments,gateway_provider,gateway_environment,gateway_payment_method,gateway_payment_id,gateway_payment_link_id,gateway_boleto_nosso_numero,gateway_boleto_convenio,gateway_boleto_agencia,gateway_boleto_linha_digitavel,gateway_boleto_codigo_barras,gateway_boleto_issued_at,gateway_invoice_url,gateway_bank_slip_url,gateway_creation_token,gateway_status,gateway_last_error,gateway_financial_terms,gateway_financial_terms_confirmed_at,gateway_submission_channel,gateway_submission_status,gateway_cnab_file_id",
     )
     .in("id", ids)
     .limit(ids.length);
@@ -100,9 +101,10 @@ const loadSelectedReceivables = async (
     );
   }
   const receivables: any[] = ids.map((id) => byId.get(id));
-  receivables.forEach((receivable) =>
-    assertReceivableEligibleForCnabRemittance(receivable, environment)
-  );
+  receivables.forEach((receivable) => {
+    assertReceivableEligibleForCnabRemittance(receivable, environment);
+    assertTechnicalIssuanceOrigin(receivable);
+  });
 
   const { data: transactions, error: transactionError } = await admin
     .from("payment_gateway_transactions")
@@ -128,7 +130,7 @@ const loadPayers = async (admin: any, receivables: any[]) => {
   const { data, error } = await admin
     .from("parceiros")
     .select(
-      "id,nome,cpf_cnpj,endereco,numero,complemento,cep,bairro,cidade,uf,estado",
+      "id,nome,cpf_cnpj,endereco,numero,complemento,cep,bairro,cidade,uf",
     )
     .in("id", ids)
     .limit(ids.length);
@@ -255,6 +257,8 @@ export const prepareRemittance = async (
       // contrato não reprifica encargos nem transforma o título em snapshot.
       writeOffDays: isDependencyReceivable(receivable)
         ? DEPENDENCY_BILLING_DAYS_TO_WRITE_OFF
+        : isNativeTechnicalBilling(receivable)
+        ? TECHNICAL_RECEIPT_DAYS
         : writeOffDays,
       payer: {
         name: fixedText(payer.nome, 40),
@@ -263,7 +267,7 @@ export const prepareRemittance = async (
         district: fixedText(payer.bairro, 15),
         postalCode: String(payer.cep || "").trim(),
         city: fixedText(payer.cidade, 15),
-        state: String(payer.uf || payer.estado || "").trim(),
+        state: String(payer.uf || "").trim(),
       },
       financialTerms: terms,
     };

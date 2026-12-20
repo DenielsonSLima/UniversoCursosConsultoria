@@ -76,7 +76,7 @@ const BaneseDocumentGroupCard = ({
           <div className="mt-3 grid gap-2 text-xs font-semibold text-slate-600 sm:grid-cols-2">
             <p className="flex min-w-0 items-center gap-2">
               <GraduationCap size={15} className="shrink-0 text-emerald-700" />
-              <span className="truncate">{group.courseName} · {group.className}</span>
+              <span className="truncate">{group.courseName} · {group.className}{group.cycleNumber ? ` · ${group.cycleNumber}º ciclo` : ''}</span>
             </p>
             <p className="flex items-center gap-2">
               <CalendarRange size={15} className="shrink-0 text-emerald-700" />

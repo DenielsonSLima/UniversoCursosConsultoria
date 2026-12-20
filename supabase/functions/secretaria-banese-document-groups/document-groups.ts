@@ -1,3 +1,4 @@
+import { technicalDocumentCycle } from "../banese/internal/document-windows.ts";
 import {
   BANESE_CARNET_MAX_ITEMS,
   type BaneseCarnetReceivableRow,
@@ -44,6 +45,7 @@ export type BaneseDocumentGroup = {
   courseName: string;
   classId: string;
   className: string;
+  cycleNumber?: 1 | 2;
   installmentCount: number;
   enrollmentCount: number;
   reenrollmentCount: number;
@@ -128,6 +130,7 @@ const groupKey = (row: BaneseCarnetReceivableRow) => {
   return [
     scope.clientId,
     scope.enrollmentId,
+    technicalDocumentCycle(row),
     scope.poloId ?? "",
     scope.environment,
     scope.issuerId,
@@ -230,6 +233,7 @@ const buildGroup = (
     courseName,
     classId: classRow.id,
     className,
+    ...(/^[12]$/.test(technicalDocumentCycle(selected)) ? { cycleNumber: Number(technicalDocumentCycle(selected)) as 1 | 2 } : {}),
     installmentCount: rows.length,
     enrollmentCount,
     reenrollmentCount,

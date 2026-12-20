@@ -160,7 +160,7 @@ const CanonicalSummary: React.FC<CanonicalSummaryProps> = ({
         {sourceItems.map((item) => (
           <div key={item.receivableId} className="financial-data-group flex items-center justify-between gap-4 py-2 text-xs">
             <span className="text-slate-500">
-              Parcela {item.number ?? item.position} • {formatRenegociacaoDate(item.dueDate)}
+              {item.label} • {formatRenegociacaoDate(item.dueDate)}
               {item.overdue ? ' • vencida' : ' • em aberto'}
             </span>
             <strong className="financial-data-money shrink-0 text-slate-700">{formatCents(item.openAmountCents)}</strong>

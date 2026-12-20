@@ -1,3 +1,5 @@
+import { gatewayAttemptIsOwned } from "../gateways/checkout/gateway-creation-fence.ts";
+import { hasAmbiguousGatewaySubmission } from "../gateways/checkout/remote-title-guard.ts";
 import type { GatewayChargeResult } from "../gateways/router.ts";
 import { normalizeBaneseFinancialTerms } from "../banese/internal/financial-terms.ts";
 import { strictTechnicalManualBaneseFinancialTerms } from "../gateways/api/banese-financial-terms.ts";
@@ -171,4 +173,26 @@ export const isStrictlyIssued = (
   } catch {
     return false;
   }
+};
+
+export const ownsAttempt = (
+  receivable: Record<string, unknown>,
+  attemptToken: string,
+) =>
+  gatewayAttemptIsOwned(receivable, attemptToken) &&
+  receivable.gateway_provider === "banese_card" &&
+  receivable.gateway_environment === "production" &&
+  receivable.gateway_payment_method === "BOLETO";
+
+export const requiresBaneseReconciliation = (
+  receivable: Record<string, unknown>,
+  attemptToken: string,
+) => {
+  if (!hasAmbiguousGatewaySubmission(receivable)) return false;
+  if (!ownsAttempt(receivable, attemptToken)) {
+    throw new Error(
+      "A tentativa Banese ambígua não pertence à geração atual.",
+    );
+  }
+  return true;
 };

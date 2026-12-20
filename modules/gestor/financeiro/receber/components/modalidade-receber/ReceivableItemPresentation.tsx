@@ -11,7 +11,7 @@ import {
 import type { ContasReceber } from '../../../financeiro.service';
 import { baneseCancellationLabel } from '../../../financeiro.operation-capabilities';
 import { hasProescEvidence, isProescPaymentUnderReview } from '../../../financeiro.proesc-evidence';
-import { receivableIssuanceNotice } from '../../../financeiro.receivable-issuance';
+import { receivableDisplayStatus, receivableIssuanceNotice } from '../../../financeiro.receivable-issuance';
 import { formatEnrollment } from './modalidade-receber.enrollment';
 import { ManualSettlementAudit } from './ManualSettlementAudit';
 import { FinancialPaymentBalance, hasPartialPayment } from '../../../settlements/financial-payment.presentation';
@@ -81,7 +81,7 @@ export const ReceivableStatusBadge: React.FC<{ item: ContasReceber }> = ({ item 
   <span title={underReview ? 'A situação de pagamento ainda aguarda confirmação na origem.' : undefined} className={`inline-flex max-w-[220px] items-center gap-1 rounded-full px-2.5 py-1 text-[9px] font-black uppercase ${
     underReview ? 'bg-amber-50 text-amber-700' : item.status === 'PAGO'
       ? 'bg-emerald-50 text-emerald-700'
-      : item.status === 'VENCIDO'
+      : receivableDisplayStatus(item) === 'VENCIDO'
         ? 'bg-rose-50 text-rose-600 font-black'
         : item.status === 'SUSPENSO'
           ? 'bg-blue-50 text-blue-700'
@@ -90,7 +90,7 @@ export const ReceivableStatusBadge: React.FC<{ item: ContasReceber }> = ({ item 
             : 'bg-amber-50 text-amber-700'
   }`}>
     {item.status === 'PAGO' ? <CheckCircle2 size={11} /> : <Clock3 size={11} />}
-    {cancellationLabel || (underReview ? 'Histórico Proesc em conferência' : partialPayment ? 'Baixa parcial' : item.status)}
+    {cancellationLabel || (underReview ? 'Histórico Proesc em conferência' : partialPayment ? 'Baixa parcial' : receivableDisplayStatus(item))}
   </span>
   );
 };
@@ -301,7 +301,7 @@ export const ReceivableRow: React.FC<ReceivableRowProps> = ({
         <ManualSettlementAudit item={item} />
         {['DELETED', 'CANCELED'].includes(String(item.asaasStatus || '').toUpperCase()) ? (
           <p className="text-[10px] font-bold text-rose-600">
-            Cobrança cancelada/excluída no {paymentGatewayLabel(item)} após baixa manual.
+            Cobrança encerrada no {paymentGatewayLabel(item)}.
           </p>
         ) : null}
       </div>

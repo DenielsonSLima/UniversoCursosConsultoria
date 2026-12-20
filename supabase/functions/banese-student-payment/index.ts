@@ -1,3 +1,4 @@
+import { applyDocumentWindows, technicalDocumentCycle, unavailableInstrumentMessage } from "../banese/internal/document-windows.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
   buildCorsHeaders,
@@ -218,10 +219,24 @@ Deno.serve(async (req: Request) => {
         ? await readSelectedPayment(client, receivableId, student.id)
         : recovery.receivable as BaneseStudentPaymentRow;
     }
-    const installments = await readGroupCandidates(client, selected);
+    const candidates = await readGroupCandidates(client, selected);
+    let installments = candidates;
+    const modality = paymentCourseModality(selected);
+    if (modality === "TECNICO" || selected.tipo_lancamento === "RENEGOCIACAO" ||
+      (!modality && selected.matricula_id && ["PARCELA", "MATRICULA", "REMATRICULA"].includes(selected.tipo_lancamento ?? ""))) {
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!serviceKey) throw new HttpError(503, "Conferência do boleto indisponível.");
+      const reader = createClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const eligible = await applyDocumentWindows(reader, [selected, ...candidates.filter(c => c.id !== selected.id)]);
+      if (!eligible.some(row => row.id === selected.id)) throw new HttpError(409, unavailableInstrumentMessage);
+      installments = selectSafeInstallmentRows(selected,
+        eligible.filter(row => technicalDocumentCycle(row) === technicalDocumentCycle(selected)));
+    }
     const isCarnet = installments.length >= 3;
     const groupScope = isCarnet
-      ? `carnet:v1:${selected.cliente_id}:${selected.matricula_id}:${selected.gateway_environment}`
+      ? `carnet:v1:${selected.cliente_id}:${selected.matricula_id}:${selected.gateway_environment}${technicalDocumentCycle(selected) ? ":" + technicalDocumentCycle(selected) : ""}`
       : `single:v1:${selected.id}`;
     const markerSecret = Deno.env.get("BANESE_STUDENT_GROUP_MARKER_SECRET") ||
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";

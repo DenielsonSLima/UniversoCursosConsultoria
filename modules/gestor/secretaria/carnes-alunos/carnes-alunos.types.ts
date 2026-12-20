@@ -14,6 +14,7 @@ export interface BaneseDocumentGroup {
   courseName: string;
   classId: string;
   className: string;
+  cycleNumber?: 1 | 2;
   installmentCount: number;
   enrollmentCount?: number;
   reenrollmentCount: number;
@@ -85,4 +86,3 @@ export interface PreparedBaneseDocument {
   groups: BaneseDocumentGroup[];
   requestCount: number;
 }
-

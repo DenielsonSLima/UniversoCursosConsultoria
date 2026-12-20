@@ -4,7 +4,10 @@ import { formatCents, formatRenegociacaoDate } from '../renegociacoes.model';
 import type { RenegociacaoProposalPage, RenegociacaoProposalSummary } from '../renegociacoes.types';
 import { EmptyPanel, ErrorPanel, LoadingPanel, Pagination } from './RenegociacaoPanels';
 
-const statusPresentation = {
+export const statusPresentation = {
+  ACTIVATING: { label: 'Em ativação', className: 'bg-amber-100 text-amber-900', icon: Clock3 },
+  ACTIVE: { label: 'Acordo ativo', className: 'bg-emerald-100 text-emerald-800', icon: FileCheck2 },
+  REVIEW_REQUIRED: { label: 'Revisão necessária', className: 'bg-rose-100 text-rose-800', icon: FileX2 },
   DRAFT: { label: 'Rascunho', className: 'bg-slate-100 text-slate-700', icon: Clock3 },
   PROPOSED: { label: 'Proposta salva', className: 'bg-blue-100 text-blue-800', icon: FileCheck2 },
   CANCELED: { label: 'Descartada', className: 'bg-rose-100 text-rose-800', icon: FileX2 },

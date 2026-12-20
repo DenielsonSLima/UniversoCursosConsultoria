@@ -61,6 +61,9 @@ export const createReceiptBank = (admin: any, cancel = cancelBaneseBoleto): Rece
     const input = receiptBankIdentity(claim, credential.data?.metadata ?? {});
     return await cancel(admin, environment, {
       ...input, signal: AbortSignal.timeout(25_000),
+      acceptExpiredUnpaid: claim.technicalTitle === true,
+      confirmOnly: claim.mode === 'CONFIRM_ONLY' ||
+        ['CANCELED', 'EXPIRED'].includes(claim.receivable?.gateway_status),
       onMutationStart: async () => {
         // A previous PUT with uncertain outcome is only queried. A fresh GET
         // returning code 5 exits the adapter before this callback.

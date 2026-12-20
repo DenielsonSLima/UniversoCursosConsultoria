@@ -14,6 +14,7 @@ import { alunoExtratoService, AlunoExtratoRecebivel } from './alunoExtrato.servi
 import ToastNotification, { useToast } from '../../../../../../parceiros/components/shared/ToastNotification';
 import { ReceivableAmountSummary } from '../../../../../../financeiro/receber/components/modalidade-receber/ReceivableAmountSummary';
 import { gestorBanesePaymentService } from '../../../../../../financeiro/receber/banese/gestor-banese-payment.service';
+import { receivableDisplayStatus } from '../../../../../../financeiro/financeiro.receivable-issuance';
 import { extratoChargeAction, extratoChargePresentation, extratoPaymentMethod, extratoPaymentOrigin } from './alunoExtrato.presentation';
 import { alunoExtratoQueryKey, useAlunoExtratoRealtime } from './useAlunoExtratoRealtime';
 import { canSettleExtratoReceivable } from './alunoExtrato.settlement-policy';
@@ -200,10 +201,10 @@ const AlunoFinanceiroExtrato: React.FC<AlunoFinanceiroExtratoProps> = ({ matricu
                   </td>
                   <td className="px-5 py-4">
                     <div className="space-y-1.5">
-                      <StatusBadge status={item.status} />
+                      <StatusBadge status={receivableDisplayStatus(item)} />
                       <p className="text-[10px] font-bold text-slate-500">Forma: {extratoPaymentMethod(item)}</p>
                       <p className="text-[10px] font-bold text-slate-500">Origem: {extratoPaymentOrigin(item)}</p>
-                      {item.status === 'PENDENTE' && <p className="text-[10px] font-bold text-slate-500">Aguardando pagamento</p>}
+                      {receivableDisplayStatus(item) === 'PENDENTE' && <p className="text-[10px] font-bold text-slate-500">Aguardando pagamento</p>}
                       {item.dataPagamento && <p className="text-[10px] font-bold text-emerald-700">Pago: {formatDate(item.dataPagamento)}</p>}
                     </div>
                   </td>
@@ -247,4 +248,3 @@ const AlunoFinanceiroExtrato: React.FC<AlunoFinanceiroExtratoProps> = ({ matricu
 };
 
 export default AlunoFinanceiroExtrato;
-

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { parseDocumentGroupsResponse } from './carnes-alunos.contract.ts';
 import {
   EnrollmentDocumentUnavailableError,
+  enrollmentDocumentChoices,
   selectEnrollmentDocumentGroup,
 } from './carnes-alunos.diagnostics.ts';
 import { buildDocumentRequests } from './carnes-alunos.selection.ts';
@@ -76,4 +77,21 @@ test('consulta parcial e escopo vazio são explicitados sem afirmar que não há
   const catalog = parseDocumentGroupsResponse({ ...response(0),
     diagnostics: { inspectedCount: 0, availableCount: 0, complete: false, exclusions: [] } });
   assert.throws(() => selectEnrollmentDocumentGroup(catalog, id(1)), /escopo consultado.*limite de inspeção/);
+});
+
+test('dois ciclos comprovados da mesma turma permitem escolha sem misturar boletos', () => {
+  const first = { ...response(4).groups[0], cycleNumber: 1 };
+  const second = { ...response(12).groups[0], cycleNumber: 2, id: `banese:${id(30)}`,
+    representativeReceivableId: id(30), receivableIds: Array.from({ length: 12 }, (_, index) => id(30 + index)) };
+  const catalog = (other: typeof second) => parseDocumentGroupsResponse({
+    ...response(0), total: 2, groups: [other, first],
+  });
+  const choices = enrollmentDocumentChoices(catalog(second), id(1));
+  assert.deepEqual(choices.map(group => [group.cycleNumber, group.installmentCount]), [[1, 4], [2, 12]]);
+  assert.equal(buildDocumentRequests([choices[0]]).length, 1);
+  assert.deepEqual(enrollmentDocumentChoices(catalog(second), id(99)), []);
+  for (const changed of [{ cycleNumber: 1 }, { cycleNumber: 3 }, { classId: id(44) },
+    { receivableIds: [id(10), ...second.receivableIds.slice(0, -1)] }]) {
+    assert.deepEqual(enrollmentDocumentChoices(catalog({ ...second, ...changed }), id(1)), []);
+  }
 });

@@ -195,7 +195,7 @@ const FinanceiroCicloManualStatus = ({
     const resumable = generated && cicloManual.decisaoGestor.opcoes.some((o) =>
       o.cicloNumero === generated.numero && o.acao === 'RETOMAR');
     return <div className="space-y-2">
-      {generated && (resumable
+      {generated && (resumable || (isFullyIssued(generated) && generated.origemEmissao !== 'PROESC')
         ? <GeneratedCycleStatus generated={generated} disabled={disabled} onResume={() => onResume(generated.numero)} />
         : <p className="text-xs font-semibold text-slate-600">{cycleLabel(generated.numero)}: histórico existente preservado para consulta.</p>)}
       {cicloManual.decisaoGestor.opcoes.filter((o) => o.acao === 'RETOMAR' && o.cicloNumero !== generated?.numero).map((o) =>
@@ -284,4 +284,3 @@ const FinanceiroCicloManualStatusWithHistory = (props: FinanceiroCicloManualStat
 </>;
 
 export default FinanceiroCicloManualStatusWithHistory;
-

@@ -87,6 +87,7 @@ Deno.test("baixa manual Banese confirma banco antes de atualizar o recebivel", a
     receivable,
     {
       cancelBoleto: async (_admin, environment, input) => {
+        assert.equal(input.strictEffectivePayments, true);
         input.onMutationStart?.();
         cancellationInput = {
           environment,
@@ -99,6 +100,10 @@ Deno.test("baixa manual Banese confirma banco antes de atualizar o recebivel", a
           situationCode: 5,
           remoteStatus: "CANCELED",
           alreadyCanceled: false,
+          mutationAttempted: true,
+          pixAvailable: false,
+          pixPayload: null,
+          pixEncodedImage: null,
           raw: {},
         };
       },
@@ -139,6 +144,16 @@ Deno.test("baixa manual Banese confirma banco antes de atualizar o recebivel", a
       item.field === "updated_at" && item.value === receivable.updated_at
     ),
   );
+});
+
+Deno.test("baixa legada sem prova de ciclo não reclassifica título expirado", async () => {
+  const { admin, updates, filters } = fakeAdmin();
+  await assert.rejects(
+    () => cancelBaneseReceivableBeforeManualSettlement(admin, { ...receivable, gateway_status: "EXPIRED" }),
+    RemoteCancellationPreflightError,
+  );
+  assert.deepEqual(updates, []);
+  assert.deepEqual(filters, []);
 });
 
 Deno.test("baixa manual rejeita recebivel que nao pertence ao Banese", async () => {
@@ -238,6 +253,10 @@ Deno.test("baixa Banese aceita gateway id sem zeros equivalente ao Nosso Numero"
           situationCode: 5,
           remoteStatus: "CANCELED",
           alreadyCanceled: false,
+          mutationAttempted: true,
+          pixAvailable: false,
+          pixPayload: null,
+          pixEncodedImage: null,
           raw: {},
         };
       },
@@ -285,6 +304,10 @@ Deno.test("baixa Banese completa com nove digitos quando existe apenas gateway i
           situationCode: 5,
           remoteStatus: "CANCELED",
           alreadyCanceled: false,
+          mutationAttempted: true,
+          pixAvailable: false,
+          pixPayload: null,
+          pixEncodedImage: null,
           raw: {},
         };
       },

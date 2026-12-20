@@ -6,6 +6,8 @@ export interface ReceivableOperationCapabilities {
   canEmit: boolean;
   canOpenExisting: boolean;
   canReconcile: boolean;
+  pastDue?: boolean;
+  bankDocumentRestriction?: 'LIMIT_PASSED' | 'EXPIRED' | 'REVIEW' | 'CANCELED' | 'CLOSED' | 'AGREEMENT_INACTIVE';
   readOnlyReason: string | null;
 }
 
@@ -31,6 +33,11 @@ export function parseReceivableOperationCapabilities(value: unknown): Receivable
     canEmit: input.canEmit === true,
     canOpenExisting: input.canOpenExisting === true,
     canReconcile: input.canReconcile === true,
+    ...(input.pastDue === true ? { pastDue: true } : {}),
+    ...(['LIMIT_PASSED', 'EXPIRED', 'REVIEW', 'CANCELED', 'CLOSED', 'AGREEMENT_INACTIVE']
+      .includes(String(input.bankDocumentRestriction))
+      ? { bankDocumentRestriction: input.bankDocumentRestriction as ReceivableOperationCapabilities['bankDocumentRestriction'] }
+      : {}),
     readOnlyReason: typeof input.readOnlyReason === 'string' ? input.readOnlyReason : null,
   };
 }

@@ -2,9 +2,10 @@ import { resolveRejectedFeeRequest } from "../technical-rejected-fee-correction/
 import { correctionAuthorizationRequestId } from './bounded-correction-context.ts';
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { queryBaneseBoleto } from "../banese/core/adapter.ts";
+import { isNativeTechnicalBilling } from "../banese/internal/technical-receipt-deadline.ts";
+import { readTechnicalCreation, recordTechnicalCreation, verifyTechnicalRecovery } from "./creation-evidence.ts";
 import {
   claimExistingGatewayCheckout,
-  gatewayAttemptIsOwned,
 } from "../gateways/checkout/gateway-creation-fence.ts";
 import {
   hasAmbiguousGatewaySubmission,
@@ -23,6 +24,8 @@ import {
 } from "./contract.ts";
 import {
   hasUnsafePartialBaneseEvidence,
+  ownsAttempt,
+  requiresBaneseReconciliation,
   type LoadedReceivable,
 } from "./receivable-state.ts";
 import { resolveCanonicalManualCycleBaneseTerms } from "./financial-terms.ts";
@@ -31,6 +34,8 @@ import {
   reconciliationClaimError,
   skipManualCycleFailureMutation,
 } from "./recovery-policy.ts";
+
+export { requiresBaneseReconciliation };
 
 type Client = SupabaseClient;
 
@@ -103,15 +108,6 @@ export const payerForGateway = (payer: Record<string, unknown>) => ({
   state: payer.uf,
 });
 
-const ownsAttempt = (
-  receivable: Record<string, unknown>,
-  attemptToken: string,
-) =>
-  gatewayAttemptIsOwned(receivable, attemptToken) &&
-  receivable.gateway_provider === PROVIDER &&
-  receivable.gateway_environment === ENVIRONMENT &&
-  receivable.gateway_payment_method === PAYMENT_METHOD;
-
 const markFailure = async (
   admin: Client,
   input: {
@@ -140,19 +136,6 @@ const markFailure = async (
       message: errorMessage(error),
     });
   }
-};
-
-export const requiresBaneseReconciliation = (
-  receivable: Record<string, unknown>,
-  attemptToken: string,
-) => {
-  if (!hasAmbiguousGatewaySubmission(receivable)) return false;
-  if (!ownsAttempt(receivable, attemptToken)) {
-    throw new Error(
-      "A tentativa Banese ambígua não pertence à geração atual.",
-    );
-  }
-  return true;
 };
 
 const claimAmbiguousReconciliation = async (input: {
@@ -187,7 +170,7 @@ const claimAmbiguousReconciliation = async (input: {
 const recoverAmbiguousBaneseResult = async (input: {
   admin: Client;
   loaded: LoadedReceivable;
-  scope: IssuanceScope; strictEffectivePayments?: boolean;
+  scope: IssuanceScope;
 }): Promise<GatewayChargeResult> => {
   const receivable = input.loaded.receivable;
   const { data: credential, error: credentialError } = await input.admin
@@ -202,6 +185,7 @@ const recoverAmbiguousBaneseResult = async (input: {
     receivableId,
     authorizationRequestId: String(receivable.gateway_creation_token || ""),
   });
+  const evidence = await readTechnicalCreation(input.admin, receivable);
   const snapshot = await queryBaneseBoleto(
     input.admin as unknown as Parameters<typeof queryBaneseBoleto>[0],
     ENVIRONMENT,
@@ -210,7 +194,10 @@ const recoverAmbiguousBaneseResult = async (input: {
         metadata.baneseBoletoConvenio || metadata.baneseConvenio,
       nossoNumero: receivable.gateway_boleto_nosso_numero,
       recoverPix: true,
-      validateTitleIdentity: true, strictEffectivePayments: input.strictEffectivePayments === true,
+      validateTitleIdentity: true,
+      strictEffectivePayments: true,
+      requireSettlementEvidence: true,
+      expectedCreationPix: evidence?.pixPayload ?? undefined,
       expectedAmount: receivable.valor,
       expectedDueDate: String(receivable.data_vencimento || "").slice(0, 10),
       expectedAgency: receivable.gateway_boleto_agencia ||
@@ -222,17 +209,8 @@ const recoverAmbiguousBaneseResult = async (input: {
       signal: AbortSignal.timeout(8_000),
     },
   );
-  if (
-    snapshot.paid || snapshot.payments.length > 0 || snapshot.paymentsError ||
-    snapshot.financialTermsError || !snapshot.financialTerms ||
-    !snapshot.pixPayload || !snapshot.pixEncodedImage ||
-    snapshot.remoteStatus !== "PENDING"
-  ) {
-    throw new Error(
-      "A consulta oficial não confirmou um BolePix aberto e completo.",
-    );
-  }
   const raw = asRecord(snapshot.raw);
+  const pix = await verifyTechnicalRecovery(receivable, evidence, snapshot);
   return {
     providerCode: PROVIDER,
     remotePaymentId: snapshot.nossoNumero,
@@ -241,8 +219,7 @@ const recoverAmbiguousBaneseResult = async (input: {
     remoteStatus: snapshot.remoteStatus,
     invoiceUrl: null,
     bankSlipUrl: null,
-    pixPayload: snapshot.pixPayload,
-    pixEncodedImage: snapshot.pixEncodedImage,
+    ...pix,
     bankSlipDigitableLine: String(
       raw.NumeroLinhaDigitavel || raw.numeroLinhaDigitavel || "",
     ),
@@ -254,7 +231,8 @@ const recoverAmbiguousBaneseResult = async (input: {
     financialTerms: snapshot.financialTerms,
     rawPayload: {
       recoveryMode: "BANESE_EXACT_GET_ONLY",
-      request: {
+      ...(evidence ? { creationResponse: evidence.creationResponse } : {}),
+      request: evidence?.request ?? {
         receivableId,
         nossoNumero: snapshot.nossoNumero,
         expectedAmount: receivable.valor,
@@ -406,7 +384,7 @@ async (context: ManualCycleContext, receivableId: string) => {
       result = await recoverAmbiguousBaneseResult({
         admin: input.admin,
         loaded: { ...loaded, receivable: locked },
-        scope, strictEffectivePayments: authorizationRequestId !== defaultRequestId,
+        scope,
       });
     } else {
       const financialTerms = await resolveCanonicalManualCycleBaneseTerms(
@@ -431,6 +409,9 @@ async (context: ManualCycleContext, receivableId: string) => {
         pendingUrl: null,
         financialTerms,
         allowPendingBolePix: false,
+        onCreationEvidence: isNativeTechnicalBilling(locked)
+          ? (evidence) => recordTechnicalCreation(input.admin, receivableId, authorizationRequestId, evidence)
+          : undefined,
       });
     }
   } catch (error) {

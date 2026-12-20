@@ -1,3 +1,4 @@
+import { technicalDocumentCycle } from "../banese/internal/document-windows.ts";
 import {
   assertBaneseBankNumbers,
   assertBaneseDueDateFactor,
@@ -51,6 +52,7 @@ export type BaneseCarnetReceivableRow = {
   gateway_environment: string | null;
   gateway_payment_method: string | null;
   gateway_status: string | null;
+  paymentWindow?: { reason?: string; cycle?: string; lastPaymentDate?: string };
   gateway_last_error?: string | null;
   data_pagamento?: string | null;
   gateway_pix_payload: string | null;
@@ -135,7 +137,7 @@ const environmentOf = (value: unknown) => {
 };
 
 const isPayable = (row: BaneseCarnetReceivableRow) =>
-  !isBankPaymentUnderReview(row) &&
+  !row.paymentWindow?.reason && !isBankPaymentUnderReview(row) &&
   PAYABLE_LOCAL_STATUSES.has(upper(row.status)) &&
   PAYABLE_BANK_STATUSES.has(upper(row.gateway_status));
 
@@ -301,7 +303,8 @@ const selectScopeRows = (
   candidates: BaneseCarnetReceivableRow[],
 ) => {
   const scope = readBaneseCarnetScope(selected);
-  return candidates.filter((row) => isPayable(row) && matchesScope(row, scope))
+  return candidates.filter((row) => isPayable(row) && matchesScope(row, scope)
+      && technicalDocumentCycle(row) === technicalDocumentCycle(selected))
     .sort((left, right) =>
       installmentOrder(left) - installmentOrder(right) ||
       text(left.data_vencimento).localeCompare(text(right.data_vencimento)) ||

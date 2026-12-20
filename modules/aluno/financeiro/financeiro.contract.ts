@@ -132,6 +132,7 @@ export const parseAlunoFinancialItem = (value: unknown): AlunoFinancialItem => {
     gateway_payment_method: asOptionalString(row.gateway_payment_method, 'O método do gateway'),
     gateway_payment_id: asOptionalString(row.gateway_payment_id, 'O pagamento do gateway'),
     gateway_status: asOptionalString(row.gateway_status, 'O status do gateway'),
+    bankDocumentRestriction: asOptionalString(row.bankDocumentRestriction, 'A situação do boleto'),
     gateway_bank_slip_url: asOptionalString(row.gateway_bank_slip_url, 'O boleto do gateway'),
     gateway_invoice_url: asOptionalString(row.gateway_invoice_url, 'A fatura do gateway'),
     gateway_boleto_linha_digitavel: asOptionalString(

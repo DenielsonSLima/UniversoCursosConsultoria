@@ -1,8 +1,8 @@
 {
-  "version": "4.8.403",
+  "version": "4.8.404",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 412,
-  "releasedAt": "2026-12-15",
-  "summary": "Mostra a UF dos modelos de emissão no cadastro de serviços NFS-e"
+  "revision": 413,
+  "releasedAt": "2026-12-20",
+  "summary": "Separa o saldo técnico do prazo do boleto e protege a baixa manual e a renegociação no Banese"
 }

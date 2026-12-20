@@ -25,16 +25,22 @@ test('serviço usa apenas RPCs canônicos e save envia CAS sem snapshot do clien
   assert.doesNotMatch(payloads, /snapshot|totals|schedule/);
 });
 
-test('interface não simula ativação e informa escopo inicial', async () => {
+test('salvar não ativa e o detalhe exige aceite explícito do acordo técnico', async () => {
   const [tab, wizard, detail] = await Promise.all([
     read('./RenegociacoesTab.tsx'),
     read('./components/RenegociacaoWizard.tsx'),
     read('./components/ProposalDetail.tsx'),
   ]);
-  assert.match(tab, /Escopo inicial/);
+  assert.match(tab, /ativação é exclusiva/);
   assert.match(tab, /Proesc, EAD e parcelas com pagamento parcial/);
   assert.match(wizard.replace(/\s+/g, ' '), /Nenhum título original será cancelado, substituído ou enviado ao banco/);
-  assert.match(detail.replace(/\s+/g, ' '), /ativação e a emissão dos novos títulos ficarão disponíveis/);
+  assert.match(detail, /<ActivationPanel/);
+  const panel = await read('./components/ActivationPanel.tsx');
+  assert.match(panel, /disabled \|\| !confirmed \|\| \(approval && !approved\)/);
+  assert.match(panel, /canResume \? 'resume' : 'activate'/);
+  assert.match(panel, /fingerprint: proposal.proposalFingerprint/);
+  assert.match(await read('./renegociacoes.activation.ts'), /functions.invoke\('receivable-renegotiation-activate'/);
+  assert.doesNotMatch(wizard, /activation.mutate|activateAgreement/);
   assert.doesNotMatch(`${tab}${wizard}${detail}`, /activate_receivable|cancel_source|issue_replacement/i);
 });
 

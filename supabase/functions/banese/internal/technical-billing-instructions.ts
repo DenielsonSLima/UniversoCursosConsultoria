@@ -14,6 +14,7 @@ type TechnicalBillingInstructionInput = {
   environment: "sandbox" | "production";
   documentKind: "boleto" | "carne";
   description?: unknown;
+  lastPaymentDate?: string;
   academicContext?: BaneseAcademicBillingContext | null;
 };
 
@@ -65,8 +66,13 @@ export const buildBaneseTechnicalBillingInstructions = (
     instructions.push(`TURMA: ${classIdentification}`);
   }
 
+  // A pre-existing title can still have a shorter bank window than its class template.
+  const limit = input.lastPaymentDate;
+  const original = context?.instruction || DEFAULT_TECHNICAL_BILLING_INSTRUCTION;
+  const hasDate = limit && /^\d{4}-\d{2}-\d{2}$/.test(limit);
+  const exact = hasDate ? `RECEBER ATÉ ${limit.split("-").reverse().join("/")}` : "";
   const instruction = singleLine(
-    context?.instruction || DEFAULT_TECHNICAL_BILLING_INSTRUCTION,
+    exact ? original.replace(/N[ÃA]O RECEBER[^.\n]+?DIAS DO VENCIMENTO/i, exact) : original,
     carneLimit(input.documentKind, 180),
   );
   if (instruction) instructions.push(instruction);

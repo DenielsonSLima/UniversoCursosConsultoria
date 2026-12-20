@@ -70,3 +70,28 @@ test('A Home usa somente as parcelas que ainda podem ser cobradas', () => {
   assert.match(mixedHtml,/1 pagamento\(s\) em atraso/);
   assert.match(mixedHtml,/15\/12\/2026/);
 });
+for (const viewMode of ['cards','table'] as const) {
+  test('Preserva o saldo e oculta as ações de boletos técnicos restritos em ' + viewMode, () => {
+    const render = (reason: string | null, modalidade = 'TECNICO') => {
+      const items = parseAlunoFinancialListPayload({
+        ...payload,
+        items: [{
+          ...record, modalidade, bankDocumentRestriction: reason, tipo_lancamento: 'RENEGOCIACAO',
+          status: 'PENDENTE', statusCode: 'ATRASADO', statusLabel: 'Atrasado', valueOutstanding: 279.90,
+          financial_summary: { ...record.financial_summary, highlightValue: 279.90, highlightLabel: 'Saldo em atraso' },
+        }],
+      }).items;
+      assert.equal(items[0].valueOutstanding, 279.90);
+      return renderToStaticMarkup(<AlunoFinanceiroList items={items} pagination={payload.pagination} viewMode={viewMode}
+        onPageChange={noop} onCopyLink={noop} onOpenReceipt={noop} onPayEad={noop} onOpenBanese={noop} />);
+    };
+    for (const reason of ['EXPIRED','LIMIT_PASSED','CANCELED','AGREEMENT_INACTIVE','REVIEW']) {
+      const html = render(reason);
+      assert.match(html,/secretaria|financeiro/i);
+      assert.doesNotMatch(html,/Pagar agora|Copiar link|Abrir boleto|Pagando até o vencimento/i);
+      assert.match(html,/279,90/);
+    }
+    assert.match(render(null),/boleto|Pix/i);
+    assert.match(render(null,'EAD'),/boleto|Pix/i);
+  });
+}

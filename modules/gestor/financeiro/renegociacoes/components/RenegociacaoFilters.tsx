@@ -11,13 +11,13 @@ import { RenegociacaoSearch } from './RenegociacaoPanels';
 
 interface RenegociacaoFiltersProps {
   view: RenegociacaoView;
-  ongoingStatus: Extract<RenegociacaoLifecycleStatus, 'DRAFT' | 'PROPOSED'>;
+  ongoingStatus: Exclude<RenegociacaoLifecycleStatus, 'CANCELED'>;
   search: string;
   filters: RenegociacaoCandidateFilters;
   filterOptions?: RenegociacaoFilterOptions;
   loading: boolean;
   error: boolean;
-  onStatus: (status: Extract<RenegociacaoLifecycleStatus, 'DRAFT' | 'PROPOSED'>) => void;
+  onStatus: (status: Exclude<RenegociacaoLifecycleStatus, 'CANCELED'>) => void;
   onSearch: (value: string) => void;
   onFilters: (filters: RenegociacaoCandidateFilters) => void;
   onRetry: () => void;
@@ -34,6 +34,9 @@ const RenegociacaoFilters: React.FC<RenegociacaoFiltersProps> = ({
         items={[
           { id: 'PROPOSED' as const, label: 'Propostas' },
           { id: 'DRAFT' as const, label: 'Rascunhos' },
+          { id: 'ACTIVATING' as const, label: 'Em ativação' },
+          { id: 'ACTIVE' as const, label: 'Ativos' },
+          { id: 'REVIEW_REQUIRED' as const, label: 'Para revisar' },
         ]}
         value={ongoingStatus}
         onChange={onStatus}

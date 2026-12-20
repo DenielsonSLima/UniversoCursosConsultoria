@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { financeiroQueryKeys } from '../../financeiro.queryKeys';
 import { renegociacoesQueryKeys } from '../renegociacoes.queryKeys';
+import { activateAgreement } from '../renegociacoes.activation';
 import { renegociacoesService } from '../renegociacoes.service';
 import type {
   DiscardRenegociacaoProposalInput,
@@ -84,6 +85,7 @@ export const useRenegociacaoMutations = (poloId?: string | null) => {
       mutationFn: (input: SaveRenegociacaoProposalInput) => renegociacoesService.save(input),
       onSuccess: invalidate,
     }),
+    activate: useMutation({ mutationFn: activateAgreement, retry: false, onSettled: invalidate }),
     discard: useMutation({
       mutationFn: (input: DiscardRenegociacaoProposalInput) => renegociacoesService.discard(input),
       onSuccess: invalidate,
