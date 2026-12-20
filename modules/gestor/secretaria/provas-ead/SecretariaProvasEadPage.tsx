@@ -88,7 +88,7 @@ export default function SecretariaProvasEadPage({ poloId, contextId }: Props) {
             type="search"
             maxLength={80}
             value={search}
-            placeholder={searchLabel}
+            placeholder={showHistory ? 'Aluno, curso, turma ou gestor' : searchLabel}
             onChange={event => { setSelected(null); setSearch(event.target.value); }}
             className="min-w-0 flex-1 bg-transparent text-base text-[#122b42] outline-none sm:text-[13px]"
           />
