@@ -134,7 +134,8 @@ export function upgradeNfseModelPeopleOptions(value: NfseModelPeopleOptions | nu
   includeIbsCbs: boolean | null): NfseModelPeopleOptionsV2 {
   if (!value) return createDefaultNfseModelPeopleOptionsV2();
   const common = Object.fromEntries(commonFields.map(key => [key, value[key]])) as Pick<NfseModelPeopleOptionsV2, typeof commonFields[number]>;
-  const recipientIsDestination = includeIbsCbs === true ? value.recipientIsDestination : null;
+  const recipientIsDestination = includeIbsCbs === true ? value.recipientIsDestination
+    : includeIbsCbs === false && value.version === 2 && value.recipientIsDestination === true ? true : null;
   return { ...common, version: 2, recipientSource: 'AT_ISSUANCE',
     recipientAddressSource: value.version === 2 ? value.recipientAddressSource : value.recipientIncludeAddress ? 'FROM_PARTNER' : 'OMIT',
     recipientIsDestination, destinationSource: recipientIsDestination === false ? 'AT_ISSUANCE' : null,
@@ -153,7 +154,8 @@ export function parseNfseModelPeopleOptions(value: unknown,
   const recipientIsDestination = row.recipientIsDestination === null ? null : boolean(row.recipientIsDestination);
   const destinationSource = row.destinationSource === null ? null : oneOf(row.destinationSource, ['AT_ISSUANCE']);
   if ((includeIbsCbs === true && recipientIsDestination === null)
-    || (includeIbsCbs !== true && recipientIsDestination !== null)
+    || (includeIbsCbs === false && recipientIsDestination === false)
+    || (includeIbsCbs === null && recipientIsDestination !== null)
     || (recipientIsDestination === false) !== (destinationSource === 'AT_ISSUANCE')) return fail();
   // Reuse the mature calendar, DPS-series and Simples validation without exposing v1 fields in v2.
   const common = parsePeopleV1({ ...createDefaultNfseModelPeopleOptions(),

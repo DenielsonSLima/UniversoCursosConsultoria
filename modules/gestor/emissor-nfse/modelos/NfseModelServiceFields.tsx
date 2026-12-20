@@ -1,7 +1,8 @@
 import React from 'react';
 import InstitutionalSelect from '../../../shared/components/InstitutionalSelect';
 import type { NfseModelInput } from '../types/nfse.types';
-import NfseFiscalCodeField, { type NfseFiscalCodeOption } from './NfseFiscalCodeField';
+import NfseFiscalCodeField from './NfseFiscalCodeField';
+import type { NfseFiscalCatalogs } from './catalogos/nfse-fiscal-catalogs.types';
 import NfseModelDescriptionEditor from './NfseModelDescriptionEditor';
 import type { NfseDescriptionPreviewState } from './NfseDescriptionPreview';
 import type { NfseModelServiceOptions } from './services/nfse-model-service-options';
@@ -40,11 +41,7 @@ interface Props {
   setField: SetNfseModelField;
   specialTreatment: boolean | null;
   onSpecialTreatmentChange: (value: boolean) => void;
-  catalogs?: {
-    nationalServices: readonly NfseFiscalCodeOption[];
-    nbs: readonly NfseFiscalCodeOption[];
-    operationIndicators: readonly NfseFiscalCodeOption[];
-  };
+  catalogs?: NfseFiscalCatalogs;
   catalogsLoading: boolean;
   catalogsError: boolean;
   onRetryCatalogs: () => void;
@@ -116,7 +113,8 @@ export default function NfseModelServiceFields({
           options={catalogs?.nbs} loading={catalogsLoading} error={catalogsError} />
         {serviceOptions.includeIbsCbs === true && <NfseFiscalCodeField id="nfse-model-operation-code" label="Código indicador da operação" required
           value={fields.operationIndicatorCode} onChange={(value) => setField('operationIndicatorCode', value)}
-          options={catalogs?.operationIndicators} loading={catalogsLoading} error={catalogsError} />}
+          options={catalogs?.operationIndicators} retiredOptions={catalogs?.retiredOperationIndicators}
+          loading={catalogsLoading} error={catalogsError} />}
         <NfseModelDescriptionEditor modelType={fields.modelType} value={fields.serviceDescription} onChange={(value) => setField('serviceDescription', value)} preview={descriptionPreview} />
       </div>
     </section>

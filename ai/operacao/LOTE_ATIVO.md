@@ -1,7 +1,7 @@
 # Lote ativo
 
-## Lote: 2026-12-20-historico-provas-ead
+## Lote: 2026-12-20-publicacao-nfse-nt009
 
-Objetivo: consultar as liberações antecipadas na aba Provas EAD da Secretaria.
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-20-historico-provas-ead.md`.
-Aceite: exibir aluno, curso, responsável, data, hora e justificativa por polo. Conferir a permissão individual, manter as atividades obrigatórias e publicar a versão 4.8.406.
+Objetivo: publicar a compatibilidade da NFS-e Nacional com os leiautes 1.01 e 1.02 da NT009 no fluxo fiscal já atendido.
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-20-publicacao-nfse-nt009.md`.
+Aceite: manter a seleção inicial em 1.01, preservar as operações existentes e conferir banco, canal privado, três funções e portal. Sem envio fiscal real, reclassificação contábil ou ativação geral de 1.02.

@@ -1,3 +1,5 @@
+import { isNationalAccessKey } from './layout.ts';
+
 /** Canonical backend policy only: these facts must never be trusted from a browser request. */
 export interface CancellationPolicyInput {
   now: string;
@@ -71,7 +73,7 @@ export function evaluateCancellationPolicy(input: CancellationPolicyInput): {
   const doc = input.document;
   const now = time(input.now);
   if (input.actorAuthorizedAsIssuer !== true) common.push('ISSUER_AUTHORIZATION_REQUIRED');
-  if (doc.state !== 'AUTHORIZED' || typeof doc.accessKey !== 'string' || !/^\d{50}$/.test(doc.accessKey) ||
+  if (doc.state !== 'AUTHORIZED' || !isNationalAccessKey(doc.accessKey, doc.environment === 'PRODUCAO' ? undefined : '1.01') ||
       typeof doc.municipalityCode !== 'string' || !/^\d{7}$/.test(doc.municipalityCode) ||
       !['HOMOLOGACAO', 'PRODUCAO'].includes(doc.environment)) common.push('AUTHORIZED_DOCUMENT_REQUIRED');
   const amount = money(doc.serviceAmount);

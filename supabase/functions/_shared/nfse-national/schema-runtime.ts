@@ -3,11 +3,13 @@ import { ParseOption, XmlDocument, XsdValidator, XmlBufferInputProvider,
   xmlRegisterInputProvider } from 'npm:libxml2-wasm@0.7.2';
 import { HOMOLOGATION_SCHEMAS } from './schemas/homologation.generated.ts';
 import { PRODUCTION_SCHEMAS } from './schemas/production.generated.ts';
+import { PRODUCTION_102_SCHEMAS } from './schemas/production-102.generated.ts';
 import { deriveProductionNumericSeriesSchemas } from './production-series-compatibility.ts';
 import { assertSafeFiscalXml } from './pilot-codec.ts';
 import { NfseContractError, requireContract } from './xml.ts';
 
 const packages = { homologation: HOMOLOGATION_SCHEMAS, production: PRODUCTION_SCHEMAS,
+  'production-102': PRODUCTION_102_SCHEMAS,
   'production-numeric-series-compatibility': deriveProductionNumericSeriesSchemas() };
 const options = ParseOption.XML_PARSE_NONET | ParseOption.XML_PARSE_NO_XXE;
 const validators = new Map<string, XsdValidator>();

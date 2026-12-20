@@ -1,4 +1,5 @@
 import { decodeFiscalXml } from './pilot-codec.ts';
+import { productionLayout, isNationalAccessKey } from './layout.ts';
 import { assertNationalEnvelope, parseNationalFiscalXml, nationalFiscalChild,
   nationalFiscalSemantic } from './pilot-response.ts';
 import { NFSE_NAMESPACE, NfseContractError, requireContract } from './xml.ts';
@@ -50,19 +51,20 @@ export async function readProductionEvents(envelope: Record<string, unknown>,
   const items = archive ? productionEventArchiveItems(envelope,prepared) : single ? [envelope] : envelope[contract.listProperty!];
   requireContract(Array.isArray(items) && items.length <= 1000, 'UNCONFIRMED_EVENT_LIST');
   const events: VerifiedProductionEvent[] = [];
+  const layout = productionLayout(prepared.input.schemaVersion);
   const ids = new Set<string>();
   for (const item of items) {
     requireContract(item !== null && typeof item === 'object' && !Array.isArray(item), 'UNCONFIRMED_EVENT_LIST');
     const xml = archive ? decodeProductionEventArchive(item[contract.xmlProperty]) : decodeFiscalXml(item[contract.xmlProperty]);
-    try { await schema.validate(xml, 'evento_v1.01.xsd', 'PRODUCAO'); }
+    try { await schema.validate(xml, `evento_v${layout}.xsd`, 'PRODUCAO'); }
     catch { throw new NfseContractError('EVENT_XML_SCHEMA_INVALID'); }
     const root = parseNationalFiscalXml(xml).documentElement;
     requireContract(root.namespaceURI === NFSE_NAMESPACE && root.localName === 'evento' &&
-      root.getAttribute('versao') === '1.01', 'EVENT_XML_ROOT_MISMATCH');
+      root.getAttribute('versao') === layout, 'EVENT_XML_ROOT_MISMATCH');
     const info = nationalFiscalChild(root, 'infEvento');
     const id = info.getAttribute('Id') || '';
-    const match = id.match(/^EVT(\d{50})(\d{6})(\d{3})$/);
-    requireContract(match, 'EVENT_XML_ID_FORMAT_MISMATCH');
+    const match = id.match(/^EVT([0-9A-Z]{50})(\d{6})(\d{3})$/);
+    requireContract(match && isNationalAccessKey(match[1], layout), 'EVENT_XML_ID_FORMAT_MISMATCH');
     requireContract(match[1] === prepared.input.accessKey, 'EVENT_XML_ACCESS_KEY_MISMATCH');
     requireContract(!ids.has(id), 'EVENT_XML_DUPLICATE_ID');
     ids.add(id);
@@ -77,6 +79,7 @@ export async function readProductionEvents(envelope: Record<string, unknown>,
     if (contract.eventIdProperty !== null) requireContract(item[contract.eventIdProperty] === id,
       'EVENT_JSON_IDENTITY_MISMATCH');
     const request = nationalFiscalChild(info, 'pedRegEvento');
+    requireContract(request.getAttribute('versao') === layout, 'EVENT_XML_ROOT_MISMATCH');
     const requestInfo = nationalFiscalChild(request, 'infPedReg');
     requireContract(requestInfo.getAttribute('Id') === `PRE${accessKey}${code}`, 'EVENT_XML_REQUEST_ID_MISMATCH');
     requireContract(nationalFiscalChild(requestInfo, 'chNFSe').textContent === accessKey, 'EVENT_XML_REQUEST_KEY_MISMATCH');

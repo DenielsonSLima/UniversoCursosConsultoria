@@ -1,4 +1,5 @@
 import { assertScope } from '../services/nfse.validation';
+import { isNfseAccessKey } from '../services/nfse-access-key';
 import type { NfseScope } from '../types/nfse.types';
 import type { IssuedNfseIdentity } from '../visualizador/services/nfse-issued-xml.service-core';
 
@@ -24,7 +25,7 @@ export function assertNfseDownloadSelection(scope: NfseScope, documents: readonl
   if (new Set(documents.map(item => item.id)).size !== documents.length
     || new Set(documents.map(item => item.accessKey)).size !== documents.length
     || documents.some(item => item.status !== 'EMITIDA' || typeof item.id !== 'string' || !item.id.trim()
-      || !/^\d{50}$/.test(item.accessKey ?? '') || !/^\d{1,15}$/.test(item.number ?? ''))) {
+      || !isNfseAccessKey(item.accessKey) || !/^\d{1,15}$/.test(item.number ?? ''))) {
     throw new Error('A seleção contém notas sem autorização ou identificação válida. Atualize a lista.');
   }
 }

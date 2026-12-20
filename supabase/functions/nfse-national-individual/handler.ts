@@ -1,6 +1,8 @@
 import { type IndividualCommand, readIndividualCommand } from "./contract.ts";
 import { cancellationRetryProof } from "./cancellation-retry.ts";
 export interface IndividualRow {
+  /** Supplied only by the internal projection after versioned persistence is installed. */
+  nt009Ready?: boolean;
   previewId: string;
   expiresAt: string;
   state: string;

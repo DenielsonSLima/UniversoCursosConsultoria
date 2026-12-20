@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNfseDocuments } from '../hooks/useNfseQueries';
+import { isNfseAccessKey } from '../services/nfse-access-key';
 import type { NfseDocument, NfseDocumentStatus } from '../types/nfse.types';
 import { useNfseTabContext } from './NfseTabContext';
 import NfseDataState from './NfseDataState';
@@ -65,7 +66,7 @@ export default function NfseDocumentsList({ status, issuedState, errorArchiveMod
   const rows = data?.rows || [];
   const available = canRead && !invalidDates && !query.error && !query.isFetching && !sharedPeriod?.isSettling;
   const selectableRows = rows.filter(item => selection?.isSelectable ? selection.isSelectable(item)
-    : item.status === 'EMITIDA' && /^\d{50}$/.test(item.accessKey ?? '') && /^\d{1,15}$/.test(item.number ?? ''));
+    : item.status === 'EMITIDA' && isNfseAccessKey(item.accessKey) && /^\d{1,15}$/.test(item.number ?? ''));
   const allSelected = selectableRows.length > 0 && selectableRows.every(item => selection?.ids.has(item.id));
   const someSelected = selectableRows.some(item => selection?.ids.has(item.id));
   useEffect(() => {
@@ -89,11 +90,7 @@ export default function NfseDocumentsList({ status, issuedState, errorArchiveMod
         {selection && rows.length > 0 && <label className="nfse-issued-page-selection"><input type="checkbox" aria-label="Selecionar todas as notas desta página"
         checked={allSelected} ref={node => { if (node) node.indeterminate = someSelected && !allSelected; }} disabled={!available || selection.disabled || !selectableRows.length}
         onChange={event => selection.onTogglePage(selectableRows, event.target.checked)} />Selecionar página</label>}
-        <span className="nfse-inline-help">{data ? `${data.totalItems} registro(s)` : 'Registros do período'}
-          {issuedState === 'ACTIVE' && canRead && !invalidDates && !query.error && !sharedPeriod?.isSettling
-            && search.trim() === deferredSearch && query.data?.totalAmount != null
-            && <> · Total dos resultados: <strong>{formatNfseMoney(query.data.totalAmount)}</strong></>}
-        </span>
+        <span className="nfse-inline-help">{data ? `${data.totalItems} registro(s)` : 'Registros do período'}</span>
         <div className="nfse-issued-utility-actions">{actions}{selectionActions?.(rows.filter(item => selection?.ids.has(item.id)), available)}</div>
       </div>}
       {status === 'EMITIDA' && query.error && <p className="nfse-issued-filter-hint" role="alert">Não foi possível atualizar esta consulta. Corrija os filtros e tente novamente.{data ? ' Exibindo a última lista carregada neste estabelecimento e ambiente.' : ''}

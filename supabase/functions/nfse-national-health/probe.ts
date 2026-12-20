@@ -1,3 +1,7 @@
+import { productionLayout, isNationalAccessKey, type ProductionLayout } from '../_shared/nfse-national/layout.ts';
+import { validProductionDpsId } from '../_shared/nfse-national/production-relay.ts';
+import { productionDpsJsonIdentityMatches } from '../_shared/nfse-national/production-json-identity.ts';
+
 export interface HealthScope { contextKey: string; poloId: string; environment: 'PRODUCAO'; month: string }
 export interface HealthObservation {
   state: 'AVAILABLE' | 'UNAVAILABLE' | 'UNKNOWN';
@@ -5,7 +9,7 @@ export interface HealthObservation {
   checkedAt: string;
   expiresAt: string;
 }
-interface Reference { dpsId: string; accessKey: string; issuerCnpj: string }
+interface Reference { dpsId: string; accessKey: string; issuerCnpj: string; schemaVersion?: ProductionLayout }
 interface Material extends HealthScope {
   actorId: string;
   issuer: { cnpj: string };
@@ -14,7 +18,7 @@ interface Material extends HealthScope {
 }
 export interface HealthDependencies {
   rpc(name: string, args: Record<string, unknown>): Promise<unknown>;
-  transport(config: unknown, credential: Material['material']): {
+  transport(config: unknown, credential: Material['material'], schemaVersion: ProductionLayout): {
     request(method: 'GET', path: string): Promise<{ status: number; body: Uint8Array }>;
     close(): void;
   };
@@ -39,7 +43,8 @@ export async function probeNationalHealth(scope: HealthScope, actor: string,
     if (!result || !Object.hasOwn(result, 'reference')) return unknown();
     if (result.reference === null) return observation('UNKNOWN', 'NO_REFERENCE');
     const reference = result.reference;
-    if (!/^DPS\d{42}$/.test(reference.dpsId) || !/^\d{50}$/.test(reference.accessKey)
+    const schemaVersion = productionLayout(reference.schemaVersion);
+    if (!validProductionDpsId(reference.dpsId, schemaVersion) || !isNationalAccessKey(reference.accessKey, schemaVersion)
       || !/^\d{14}$/.test(reference.issuerCnpj)) return unknown();
     const material = await deps.rpc('get_nfse_production_material_internal', args) as Material;
     if (!material || material.actorId !== actor || Object.entries(scope).some(([key, value]) =>
@@ -49,7 +54,7 @@ export async function probeNationalHealth(scope: HealthScope, actor: string,
       || Date.parse(material.certificate.notBefore) > now()
       || Date.parse(material.certificate.expiresAt) <= now()) return unknown();
     const config = await deps.rpc('get_nfse_production_relay_config_internal', args);
-    transport = deps.transport(config, material.material);
+    transport = deps.transport(config, material.material, schemaVersion);
     const response = await transport.request('GET', `/dps/${reference.dpsId}`);
     if (response.status >= 500 && response.status <= 599) return observation('UNAVAILABLE', 'NATIONAL_QUERY_ERROR');
     // 401/403/404/429 and network/relay failures cannot establish a government outage.
@@ -57,7 +62,7 @@ export async function probeNationalHealth(scope: HealthScope, actor: string,
     const body = JSON.parse(new globalThis.TextDecoder('utf-8', { fatal: true }).decode(response.body));
     if (!body || typeof body !== 'object' || Array.isArray(body) || body.tipoAmbiente !== 1
       || body.chaveAcesso !== reference.accessKey || Object.hasOwn(body, 'erros')
-      || ['idDps', 'idDPS'].some(key => Object.hasOwn(body, key) && body[key] !== reference.dpsId)) return unknown();
+      || !productionDpsJsonIdentityMatches(body, reference.dpsId, schemaVersion)) return unknown();
     return observation('AVAILABLE', 'NATIONAL_QUERY_OK');
   } catch {
     return unknown();

@@ -1,6 +1,7 @@
 import type { NfseScope } from '../../types/nfse.types';
 import type { NfseRpcTransport } from '../../services/nfse.service-core';
 import { NfseContractError, NfseUnavailableError } from '../../services/nfse.errors';
+import { isNfseAccessKey } from '../../services/nfse-access-key';
 import { assertScope, record, unwrapNfseEnvelope } from '../../services/nfse.validation';
 import { DANFSE_XML_MAX_BYTES } from '../danfse.types';
 import { parseDanfseXml } from '../danfse.xml';
@@ -17,7 +18,7 @@ export function createNfseIssuedArtifactService(
     assertScope(scope);
     if (!enabled) throw new NfseUnavailableError();
     if (selected.status !== 'EMITIDA' || typeof selected.id !== 'string' || !selected.id.trim()
-      || selected.id.length > 128 || !/^\d{50}$/.test(selected.accessKey ?? '')
+      || selected.id.length > 128 || !isNfseAccessKey(selected.accessKey)
       || !/^\d{1,15}$/.test(selected.number ?? '')) throw new NfseContractError();
     signal?.throwIfAborted();
     const data = record(unwrapNfseEnvelope(await transport(NFSE_AUTHORIZED_XML_RPC, {

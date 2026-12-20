@@ -45,6 +45,24 @@ Deno.test('probe only reads an own existing DPS and returns sanitized fresh evid
   assert.equal(f.closed(), 1);
 });
 
+Deno.test('health reads the version of the reference even for numeric NT009 keys and blocks unknown layouts', async () => {
+  for (const accessKey of ['2'.repeat(50), '2'.repeat(45) + 'AB1X0']) {
+    const f = fixture();
+    f.refs.reference = Object.assign({ ...reference, accessKey }, { schemaVersion: '1.02' });
+    const called: string[] = [];
+    const transport = f.deps.transport;
+    f.deps.transport = (config, credential, layout) => {
+      called.push(layout);
+      return transport(config, credential, layout);
+    };
+    f.response.body = new TextEncoder().encode(JSON.stringify({ tipoAmbiente: 1, chaveAcesso: accessKey, idDps: 'NFS' + accessKey }));
+    assert.equal((await probeNationalHealth(scope, id(3), f.deps)).state, 'AVAILABLE');
+    f.refs.reference = Object.assign({ ...reference, accessKey }, { schemaVersion: '1.99' });
+    assert.equal((await probeNationalHealth(scope, id(3), f.deps)).state, 'UNKNOWN');
+    assert.deepEqual(called, ['1.02']);
+  }
+});
+
 Deno.test('only a validated successful government read is green; access/missing/rate-limit/network remain unknown', async () => {
   for (const status of [200, 400, 401, 403, 404, 429, 500, 502, 503, 504]) {
     const f = fixture(); f.response.status = status;

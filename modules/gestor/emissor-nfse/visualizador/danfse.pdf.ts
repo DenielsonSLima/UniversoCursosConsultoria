@@ -49,7 +49,7 @@ function identification(layout: DanfseLayout, document: DanfseDocument, cancelle
     { ...field('EMITENTE DA NFS-e', codeLabel(dps('tpEmit'), { 1: 'Prestador', 2: 'Tomador', 3: 'Intermediário' })), shade: true },
     field('SITUAÇÃO DA NFS-e', cancelled ? 'Cancelada'
       : codeLabel(xmlValue(document, 'cStat'), { 100: 'NFS-e Gerada', 107: 'NFS-e MEI' })),
-    field('FINALIDADE', dps('IBSCBS/finNFSe')),
+    field('FINALIDADE', dps('finNFSe') || dps('IBSCBS/finNFSe')),
   ], 20.2241);
   const qr = QRCode.create(danfseConsultationUrl(document.accessKey), { errorCorrectionLevel: 'M' });
   const qrSize = 43.1;

@@ -20,7 +20,8 @@ test('issued list keeps three compact columns per note, visible actions and serv
   const { createRoot } = await import('react-dom/client'); const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const output = resolve(temp, 'test.mjs'), requested = [], actions = [];
   const rows = [2, 3].map(number => ({ id: `synthetic-note-${number}`, studentName: 'PARCEIRO SINTÉTICO', classLabel: 'Turma sintética', modelLabel: 'MODELO SINTÉTICO', amount: '260.00',
-    recipientDocument: '00100203000100', recipientCity: 'Canhoba', recipientState: 'SE', status: 'EMITIDA', state: number === 2 ? 'CANCELLED' : 'AUTHORIZED', number: String(number), accessKey: String(number).repeat(50),
+    recipientDocument: '00100203000100', recipientCity: 'Canhoba', recipientState: 'SE', status: 'EMITIDA', state: number === 2 ? 'CANCELLED' : 'AUTHORIZED',
+    number: String(number), accessKey: number === 2 ? '2'.repeat(45) + 'A7Z10' : String(number).repeat(50),
     emittedAt: '2026-11-11T01:00:00Z', dateSource: 'NFSE_DH_PROC', origin: 'SERVICO', courseTypeLabel: null }));
   globalThis.__issuedQuery = (_scope, filters) => { requested.push(filters); if (globalThis.__issuedFail) return { data: undefined, error: new Error('Synthetic query failure'), isPending: false, isFetching: false, refetch: async () => {} }; const serverRows = filters.issuedState === 'CANCELLED' ? rows.filter(row => row.state === 'CANCELLED') : filters.issuedState === 'ACTIVE' ? rows.filter(row => row.state !== 'CANCELLED') : rows; return { data: { rows: serverRows, page: filters.page, pageSize: 25, totalItems: 26,
     supportsFilters: true, courseTypes: [{ value: 'TECNICO', label: 'Técnico' }, { value: 'EAD', label: 'EAD' }] }, error: null, isPending: false, isFetching: false, refetch: async () => {} }; };

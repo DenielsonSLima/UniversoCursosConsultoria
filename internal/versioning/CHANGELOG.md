@@ -1,3 +1,9 @@
+## [4.8.407] - 2026-12-20
+
+- NFS-e Nacional com suporte aos leiautes 1.01 e 1.02 da NT009. O emissor preserva a versão de cada operação na consulta, conciliação e cancelamento. O painel, o XML e o DANFSe reconhecem as novas chaves. A emissão permanece inicialmente em 1.01.
+
+Histórico [4.8.334](./changelog/2026-12-20-versao-4-8-334.md).
+
 ## [4.8.406] - 2026-12-20
 
 - Em Secretaria → Provas EAD, o histórico de liberações antecipadas mostra aluno, curso, turma, responsável, data, hora e justificativa. A consulta respeita o polo selecionado e permite buscar pelo responsável.
@@ -490,8 +496,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 
 - Fontes das migrations e testes de importação externa de NFS-e preservados no GitHub, correspondentes ao banco já implantado.
 - Registros de publicação do Pix, portal do aluno e confiança EAD atualizados com as evidências de entrega.
-
-## [4.8.334] - 2026-11-13
-
-- EAD: confiança por 24 horas inclui aulas, prova e certificado; confirmação canônica do pagamento ativa a matrícula e consolida o certificado automaticamente. Sem confirmação no prazo, acesso bloqueado e código revogado.
-- Baixa manual confirma somente o recebível da própria matrícula; conflitos SQL podem ser retomados sem repetir cancelamento bancário.

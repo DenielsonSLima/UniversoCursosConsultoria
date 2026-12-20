@@ -2,14 +2,15 @@ import type { NationalDpsInput } from './dps.types.ts';
 import type { CancellationInput, CancellationEventCode } from './events.ts';
 import type { NationalHttpResponse } from './mtls.ts';
 import type { XmlSignatureProfile } from './signature.ts';
+import type { ProductionLayout } from './layout.ts';
 
-export type ProductionSchemaName = 'DPS_v1.01.xsd' | 'NFSe_v1.01.xsd' |
-  'pedRegEvento_v1.01.xsd' | 'evento_v1.01.xsd';
+export type ProductionSchemaName = `${'DPS' | 'NFSe' | 'pedRegEvento' | 'evento'}_v${'1.01' | '1.02'}.xsd`;
 export interface ProductionSchemaValidator {
   validate(xml: string, schema: ProductionSchemaName,
     environment: 'HOMOLOGACAO' | 'PRODUCAO'): Promise<void>;
 }
 export interface ProductionDependencies {
+  schemaVersion?: ProductionLayout;
   schema: ProductionSchemaValidator;
   credential: { privateKeyPem: string; certificatePem: string };
   signatureProfile: XmlSignatureProfile;

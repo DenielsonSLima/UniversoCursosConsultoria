@@ -1,4 +1,6 @@
 import type { NationalDpsInput, NationalParty } from './dps.types.ts';
+import { requiresNt009TaxDetails } from './dps-nt009.ts';
+import { isNationalAccessKey, productionLayout } from './layout.ts';
 import { date, decimal, digits, exactKeys, NFSE_NAMESPACE, requireContract, tag, timestamp,
   type UnsignedFiscalXml, xmlText } from './xml.ts';
 
@@ -61,11 +63,22 @@ function governmentPurchaseXml(input: NationalDpsInput, ibs: NonNullable<Nationa
   return tag('tpOper', government.operationType) + tag('tpEnteGov', government.entityType);
 }
 
-/** Verified subset of the downloaded national DPS v1.01 schema. Not a fiscal eligibility engine. */
+/** Supported regular domestic operations. The backend supplies the reviewed tax choices. */
 export function buildNationalDps(input: NationalDpsInput): UnsignedFiscalXml {
-  exactKeys(input, ['environment', 'purpose', 'issuedAt', 'applicationVersion', 'series', 'number',
-    'competence', 'issuerMunicipalityCode', 'issuer', 'recipient', 'service', 'values', 'ibscbs', 'substitution', 'review']);
+  exactKeys(input, ['environment', 'schemaVersion', 'recipientIsDestination', 'purpose', 'issuedAt',
+    'applicationVersion', 'series', 'number', 'competence', 'issuerMunicipalityCode', 'issuer', 'recipient',
+    'service', 'values', 'ibscbs', 'substitution', 'review']);
   requireContract(input.environment === 'HOMOLOGACAO' || input.environment === 'PRODUCAO', 'INVALID_ENVIRONMENT');
+  const schemaVersion = productionLayout(input.schemaVersion);
+  const nt009 = schemaVersion === '1.02';
+  requireContract(!nt009 || input.environment === 'PRODUCAO', 'UNSUPPORTED_DPS_SCHEMA');
+  const legacyProduction = input.environment === 'PRODUCAO' && !nt009;
+  requireContract(input.recipientIsDestination === undefined || (nt009 && input.recipientIsDestination === true),
+    'UNSUPPORTED_DPS_DESTINATION');
+  if (nt009) {
+    requireContract(input.recipientIsDestination === true || input.ibscbs?.recipientIsAcquirer === true,
+      'FISCAL_IBSCBS_DESTINATION_REVIEW_REQUIRED');
+  }
   requireContract(input.purpose === 'REGULAR', 'UNSUPPORTED_NFSE_PURPOSE');
   requireContract(input.review?.recipientConfirmed === true && input.review.competenceConfirmed === true &&
     input.review.classificationConfirmed === true &&
@@ -73,7 +86,8 @@ export function buildNationalDps(input: NationalDpsInput): UnsignedFiscalXml {
     input.review.deductionsAndDiscounts === 'NONE_CONFIRMED', 'FISCAL_REVIEW_REQUIRED');
   exactKeys(input.review, ['recipientConfirmed', 'competenceConfirmed', 'classificationConfirmed',
     'ibscbs', 'federalRetentions', 'deductionsAndDiscounts']);
-  const declaredIbs = input.review.ibscbs === 'DECLARED_CONFIRMED' && input.ibscbs !== undefined;
+  const declaredIbs = input.review.ibscbs === 'DECLARED_CONFIRMED' && input.ibscbs != null &&
+    typeof input.ibscbs === 'object' && !Array.isArray(input.ibscbs);
   const omittedIbs = input.ibscbs === undefined && (input.review.ibscbs === 'NOT_APPLICABLE_CONFIRMED' ||
     (input.environment === 'HOMOLOGACAO' && input.review.ibscbs === 'SYNTHETIC_PILOT_OMISSION'));
   requireContract(declaredIbs || omittedIbs, 'IBSCBS_REVIEW_REQUIRED');
@@ -96,20 +110,22 @@ export function buildNationalDps(input: NationalDpsInput): UnsignedFiscalXml {
   let xml = tag('tpAmb', input.environment === 'HOMOLOGACAO' ? '2' : '1') +
     tag('dhEmi', timestamp(input.issuedAt)) + tag('verAplic', input.applicationVersion) +
     tag('serie', input.series) + tag('nDPS', input.number) + tag('dCompet', date(input.competence)) +
-    tag('tpEmit', '1') + (input.environment === 'HOMOLOGACAO' ? tag('finNFSe', '0') : '') +
+    tag('tpEmit', '1') + (legacyProduction ? '' : tag('finNFSe', '0')) +
     tag('cLocEmi', municipality);
   if (input.substitution) {
     const s = input.substitution;
     exactKeys(s, ['originalAccessKey', 'reasonCode', 'reason']);
     requireContract(['01', '02', '03', '04', '05', '99'].includes(s.reasonCode), 'INVALID_SUBSTITUTION_REASON');
     xmlText(s.reason, 15, 255);
-    xml += `<subst>${tag('chSubstda', digits(s.originalAccessKey, 50))}${tag('cMotivo', s.reasonCode)}` +
+    requireContract(isNationalAccessKey(s.originalAccessKey, schemaVersion), 'INVALID_SUBSTITUTION_ACCESS_KEY');
+    xml += `<subst>${tag('chSubstda', s.originalAccessKey)}${tag('cMotivo', s.reasonCode)}` +
       `${tag('xMotivo', s.reason)}</subst>`;
   }
   requireContract(Boolean(input.recipient.name), 'RECIPIENT_NAME_REQUIRED');
   xml += `<prest>${issuerXml}<regTrib>${tag('opSimpNac', issuer.simpleNationalOption)}` +
     (issuer.simpleNationalAssessment ? tag('regApTribSN', issuer.simpleNationalAssessment) : '') +
     `${tag('regEspTrib', issuer.specialTaxRegime)}</regTrib></prest><toma>${party(input.recipient)}</toma>`;
+  if (nt009) xml += tag('indDest', '0');
   const service = input.service;
   exactKeys(service, ['municipalityCode', 'nationalTaxCode', 'municipalTaxCode', 'nbs', 'description', 'complementaryInfo']);
   xmlText(service.description, 1, 2000);
@@ -117,8 +133,8 @@ export function buildNationalDps(input: NationalDpsInput): UnsignedFiscalXml {
   xml += `<serv><locPrest>${tag('cLocPrestacao', digits(service.municipalityCode, 7))}</locPrest>` +
     `<cServ>${tag('cTribNac', digits(service.nationalTaxCode, 6))}` +
     (service.municipalTaxCode ? tag('cTribMun', digits(service.municipalTaxCode, 3)) : '') +
-    (input.environment === 'HOMOLOGACAO' ? nbsXml : '') + tag('xDescServ', service.description) +
-    (input.environment === 'PRODUCAO' ? nbsXml : '') + '</cServ>';
+    (legacyProduction ? '' : nbsXml) + tag('xDescServ', service.description) +
+    (legacyProduction ? nbsXml : '') + '</cServ>';
   if (service.complementaryInfo !== undefined) {
     xmlText(service.complementaryInfo, 1, 2000);
     xml += `<infoCompl>${tag('xInfComp', service.complementaryInfo)}</infoCompl>`;
@@ -155,15 +171,19 @@ export function buildNationalDps(input: NationalDpsInput): UnsignedFiscalXml {
     exactKeys(ibs, ['personalUse', 'operationCode', 'recipientIsAcquirer', 'cst', 'classificationCode', 'governmentPurchase']);
     requireContract(['0', '1'].includes(ibs.personalUse) && ibs.recipientIsAcquirer === true,
       'UNSUPPORTED_IBSCBS_SCENARIO');
-    const production = input.environment === 'PRODUCAO';
-    xml += '<IBSCBS>' + (production ? tag('finNFSe', '0') : '') + tag('indFinal', ibs.personalUse) +
-      tag('cIndOp', digits(ibs.operationCode, 6)) + governmentPurchaseXml(input, ibs) +
-      '<indDest>0</indDest><valores><trib>' +
-      (production ? '<gIBSCBS>' : '') + tag('CST', digits(ibs.cst, 3)) +
+    const includeDetails = !nt009 || requiresNt009TaxDetails(input, ibs);
+    const operation = includeDetails ? tag('cIndOp', digits(ibs.operationCode ?? '', 6)) : '';
+    // FAQ 15.3 requires the group when ind_gIBSCBS=1. All three child groups are
+    // optional in TCRTCInfoTributosSitClas and unsupported tax details are blocked above.
+    xml += '<IBSCBS>' + (legacyProduction ? tag('finNFSe', '0') : '') + tag('indFinal', ibs.personalUse) +
+      operation + governmentPurchaseXml(input, ibs) +
+      (nt009 ? '' : tag('indDest', '0')) + '<valores><trib>' +
+      (legacyProduction ? '<gIBSCBS>' : '') + tag('CST', digits(ibs.cst, 3)) +
       tag('cClassTrib', digits(ibs.classificationCode, 6)) +
-      (production ? '</gIBSCBS>' : '') + '</trib></valores></IBSCBS>';
+      (legacyProduction ? '</gIBSCBS>' : '') +
+      (nt009 && includeDetails ? '<gIBSCBS/>' : '') + '</trib></valores></IBSCBS>';
   }
-  return { kind: 'DPS', environment: input.environment, schemaVersion: '1.01', referenceId,
-    xml: `<?xml version="1.0" encoding="UTF-8"?><DPS xmlns="${NFSE_NAMESPACE}" versao="1.01">` +
+  return { kind: 'DPS', environment: input.environment, schemaVersion, referenceId,
+    xml: `<?xml version="1.0" encoding="UTF-8"?><DPS xmlns="${NFSE_NAMESPACE}" versao="${schemaVersion}">` +
       `<infDPS Id="${referenceId}">${xml}</infDPS></DPS>` };
 }

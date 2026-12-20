@@ -1,7 +1,8 @@
 import { DOMParser } from 'npm:@xmldom/xmldom@0.8.15';
 import { assertSafeFiscalXml, decodeFiscalXml } from './pilot-codec.ts';
 import { NFSE_NAMESPACE, NfseContractError, requireContract } from './xml.ts';
-import type { HomologationSchemaValidator } from './pilot.types.ts';
+import type { ProductionSchemaValidator } from './production.types.ts';
+import { isNationalAccessKey, type ProductionLayout } from './layout.ts';
 
 type XmlElement = ReturnType<DOMParser['parseFromString']>['documentElement'];
 
@@ -50,32 +51,35 @@ export function assertNationalEnvelope(envelope: Record<string, unknown>,
   }
 }
 
-export function readAccessKey(envelope: Record<string, unknown>): string {
-  requireContract(typeof envelope.chaveAcesso === 'string' && /^\d{50}$/.test(envelope.chaveAcesso),
-    'INVALID_AUTHORIZED_ACCESS_KEY');
+export function readAccessKey(envelope: Record<string, unknown>, layout: ProductionLayout = '1.01'): string {
+  requireContract(isNationalAccessKey(envelope.chaveAcesso, layout), 'INVALID_AUTHORIZED_ACCESS_KEY');
   return envelope.chaveAcesso;
 }
 
 export async function readAuthorizedXml(envelope: Record<string, unknown>, expected: {
   dpsId: string; accessKey: string; signedDpsXml: string;
-}, schema: HomologationSchemaValidator,
-  environment: 'HOMOLOGACAO' | 'PRODUCAO' = 'HOMOLOGACAO'): Promise<{ authorizedXml: string; number: string }> {
+}, schema: ProductionSchemaValidator, environment: 'HOMOLOGACAO' | 'PRODUCAO' = 'HOMOLOGACAO',
+  layout: ProductionLayout = '1.01'): Promise<{ authorizedXml: string; number: string }> {
   assertNationalEnvelope(envelope, environment);
+  requireContract(layout === '1.01' || environment === 'PRODUCAO', 'UNSUPPORTED_FISCAL_SCHEMA');
+  requireContract(isNationalAccessKey(expected.accessKey, layout), 'INVALID_AUTHORIZED_ACCESS_KEY');
   const xml = decodeFiscalXml(envelope.nfseXmlGZipB64);
-  await schema.validate(xml, 'NFSe_v1.01.xsd', environment);
+  await schema.validate(xml, `NFSe_v${layout}.xsd`, environment);
   const dom = parse(xml);
   const root = dom.documentElement;
   requireContract(root.localName === 'NFSe' && root.namespaceURI === NFSE_NAMESPACE &&
-    root.getAttribute('versao') === '1.01', 'AUTHORIZATION_XML_IDENTITY_MISMATCH');
+    root.getAttribute('versao') === layout, 'AUTHORIZATION_XML_IDENTITY_MISMATCH');
   const info = one(root, 'infNFSe');
   requireContract(info.getAttribute('Id') === `NFS${expected.accessKey}` && one(info, 'cStat').textContent === '100',
     'AUTHORIZATION_XML_IDENTITY_MISMATCH');
   const dps = one(info, 'DPS');
   const dpsInfo = one(dps, 'infDPS');
-  requireContract(dpsInfo.getAttribute('Id') === expected.dpsId &&
+  requireContract(dps.getAttribute('versao') === layout && dpsInfo.getAttribute('Id') === expected.dpsId &&
     one(dpsInfo, 'tpAmb').textContent === (environment === 'HOMOLOGACAO' ? '2' : '1'),
     'AUTHORIZATION_XML_IDENTITY_MISMATCH');
-  const sentInfo = one(parse(expected.signedDpsXml).documentElement, 'infDPS');
+  const sent = parse(expected.signedDpsXml).documentElement;
+  requireContract(sent.getAttribute('versao') === layout, 'PREPARED_DPS_LAYOUT_MISMATCH');
+  const sentInfo = one(sent, 'infDPS');
   requireContract(semantic(dpsInfo) === semantic(sentInfo), 'AUTHORIZED_DPS_PAYLOAD_MISMATCH');
   const number = one(info, 'nNFSe').textContent || '';
   requireContract(/^[1-9]\d{0,12}$/.test(number), 'INVALID_AUTHORIZED_NUMBER');
@@ -85,7 +89,9 @@ export async function readAuthorizedXml(envelope: Record<string, unknown>, expec
     expected.accessKey.slice(0, 7) === one(sentInfo, 'cLocEmi').textContent &&
     expected.accessKey[7] === one(info, 'ambGer').textContent && expected.accessKey[8] === '2' &&
     expected.accessKey.slice(9, 23) === issuerCnpj &&
-    expected.accessKey.slice(23, 36) === number.padStart(13, '0'), 'ACCESS_KEY_XML_MISMATCH');
+    expected.accessKey.slice(23, 36) === number.padStart(13, '0') &&
+    (layout === '1.01' || expected.accessKey.slice(40, 45) === one(sentInfo, 'serie').textContent?.padStart(5, '0')),
+    'ACCESS_KEY_XML_MISMATCH');
   return { authorizedXml: xml, number };
 }
 

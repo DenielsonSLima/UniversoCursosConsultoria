@@ -1,5 +1,6 @@
 import { buildNationalDps } from "../_shared/nfse-national/dps.ts";
 import type { NationalDpsInput } from "../_shared/nfse-national/dps.types.ts";
+import type { ProductionLayout } from "../_shared/nfse-national/layout.ts";
 import {
   NfseContractError,
   requireContract,
@@ -211,6 +212,7 @@ function totals(
 export function buildIndividualDps(
   row: IndividualRow,
   recipientMunicipalityCode?: string,
+  schemaVersion: ProductionLayout = "1.01",
 ): NationalDpsInput {
   const snapshot = object(row.snapshot),
     issuer = object(snapshot.issuer),
@@ -344,7 +346,18 @@ export function buildIndividualDps(
   );
   const description = queueDescription(snapshot, definition, command);
   const ibscbs = queueDeclaredIbsCbs(definition, text(command.competenceDate));
+  // Ato Conjunto 7/2026, serviços comuns do Simples sujeitos ao ISS (080201).
+  // A classificação e os valores continuam sendo escolhas do modelo revisado.
+  requireContract(text(command.competenceDate) < "2027-01-01" || ibscbs !== undefined,
+    "FISCAL_IBSCBS_REVIEW_REQUIRED");
+  if (schemaVersion === "1.02") {
+    requireContract(
+      people.recipientIsDestination === true && people.destinationSource == null,
+      "FISCAL_IBSCBS_DESTINATION_REVIEW_REQUIRED",
+    );
+  }
   const result: NationalDpsInput = {
+    ...(schemaVersion === "1.02" ? { schemaVersion, recipientIsDestination: true as const } : {}),
     environment: "PRODUCAO",
     purpose: "REGULAR",
     issuedAt: row.issuedAt,
@@ -414,9 +427,10 @@ export function buildIndividualDps(
 export function assessIndividualDps(
   row: IndividualRow,
   recipientMunicipalityCode?: string,
+  schemaVersion: ProductionLayout = "1.01",
 ): { available: boolean; reason: string | null } {
   try {
-    buildNationalDps(buildIndividualDps(row, recipientMunicipalityCode));
+    buildNationalDps(buildIndividualDps(row, recipientMunicipalityCode, schemaVersion));
     return { available: true, reason: null };
   } catch (error) {
     return {

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Download, X } from 'lucide-react';
+import { isNfseAccessKey } from '../services/nfse-access-key';
 import NfseDocumentsList from '../components/NfseDocumentsList';
 import { useNfseTabContext } from '../components/NfseTabContext';
 import type { NfseDocument } from '../types/nfse.types';
@@ -24,7 +25,7 @@ export default function EmitidasNfseTab({ issuedState = 'ACTIVE', initialDocumen
     if (!scope || !canRead || issuedState !== 'ACTIVE' || !initialDocument
       || initialDocument.sourceKind !== 'PARTNER_SERVICE' || initialDocument.state !== 'AUTHORIZED'
       || initialDocument.status !== 'EMITIDA' || !/^\d{1,15}$/.test(initialDocument.number ?? '')
-      || !/^\d{50}$/.test(initialDocument.accessKey ?? '')) return;
+      || !isNfseAccessKey(initialDocument.accessKey)) return;
     const identity = `${scopeKey}:${initialDocument.id}`;
     if (initialSelection.current === identity) return;
     initialSelection.current = identity;
@@ -60,7 +61,7 @@ export default function EmitidasNfseTab({ issuedState = 'ACTIVE', initialDocumen
       </div>}
       documentActions={(item, available) => <NfseDocumentActions number={item.number}
         disabled={!available || downloads.busy || item.status !== 'EMITIDA'
-          || !/^\d{1,15}$/.test(item.number ?? '') || !/^\d{50}$/.test(item.accessKey ?? '')}
+          || !/^\d{1,15}$/.test(item.number ?? '') || !isNfseAccessKey(item.accessKey)}
         onPreview={() => setSelected({ document: item, scopeKey })}
         onPdf={() => downloads.download([item], 'pdf')} onXml={() => downloads.download([item], 'xml')} />} />
     {document && <Suspense fallback={<p role="status">Abrindo visualizador…</p>}>

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { createIndividualRuntime } from './runtime.ts';
+import { buildIndividualDps } from './adapter.ts';
 import { reviewedIndividualFixture } from './adapter.fixture.ts';
 import type { IndividualCommand } from './contract.ts';
+import type { CancellationRow } from './handler.ts';
 import type { ProductionContractEvidence } from '../_shared/nfse-national/production-live-contract.ts';
 import { APPROVED_PRODUCTION_RELAY_URLS } from '../_shared/nfse-national/production-relay.ts';
 const object = (types: Record<string, string>, required: string[] = []) => ({ type: 'object', required,
@@ -31,6 +33,74 @@ function evidence(): ProductionContractEvidence {
       },
     } } };
 }
+
+Deno.test('new issue configuration, prepared snapshots and cancellation keep their own Swagger evidence', async () => {
+  const oldFetch = globalThis.fetch;
+  const layouts: unknown[] = [];
+  const actor = 'layout-test-actor', row = reviewedIndividualFixture();
+  row.expiresAt = '2099-12-10T00:00:00Z';
+  const model = row.snapshot.model as { definition: { peopleOptions: Record<string, unknown> } };
+  model.definition.peopleOptions.recipientIsDestination = true;
+  const command: IndividualCommand = { scope: { contextKey: 'layout-test', poloId: 'polo', environment: 'PRODUCAO',
+    month: '2026-11' }, action: 'PREVIEW', requestId: 'request', partnerId: 'partner', modelId: 'model',
+    modelVersion: 1, amount: '1.00', competenceDate: '2026-11-10', serviceDate: '2026-11-10' };
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(new TextDecoder().decode(init?.body as Uint8Array));
+    assert.equal(body.method, 'GET');
+    assert.equal(body.path, '/swagger/docs/v1');
+    layouts.push(body.schemaVersion);
+    return Response.json({ status: 200, bodyBase64: btoa(JSON.stringify(evidence().specification)) });
+  };
+  const accessKey = '1'.repeat(50);
+  const cancel: CancellationRow = {
+    previewId: row.previewId, cancelPreviewId: 'cancel', expiresAt: row.expiresAt, state: 'PREVIEWED',
+    dispatch: false, accessKey, number: '1', reasonCode: '1', justification: 'Justificativa de teste sintético',
+    eventReferenceId: 'PRE' + accessKey + '101101', occurredAt: row.issuedAt, issuerCnpj: '00000000000100',
+    eventInput: null, signedEventXml: null, result: null,
+  };
+  let ownerLayout: string | undefined;
+  async function check(newIssueLayout?: string, cancellation = false) {
+    const runtime = createIndividualRuntime({
+      newIssueLayout, authorize: async () => actor, respond: (_r, body, status) => Response.json(body, { status }),
+      rateLimited: () => false,
+      rpc: async name => {
+        if (name === 'nfse_individual_operation_internal') return { error: null, data: {
+          ...row, state: 'AUTHORIZED', result: { accessKey }, authorizedXml: '<synthetic/>',
+          fiscalInput: ownerLayout === undefined ? {} : { schemaVersion: ownerLayout },
+        } };
+        if (name === 'get_nfse_production_material_internal') return { error: null, data: {
+          actorId: actor, ...command.scope, configurationVersion: row.configurationVersion, issuer: { cnpj: cancel.issuerCnpj },
+          certificate: { fingerprint: row.certificateFingerprint, notBefore: '2020-01-01', expiresAt: '2099-12-10' },
+          material: { privateKeyPem: 'SYNTHETIC', certificatePem: 'SYNTHETIC', chainPem: '' },
+        } };
+        assert.equal(name, 'get_nfse_production_relay_config_internal');
+        return { error: null, data: { url: APPROVED_PRODUCTION_RELAY_URLS[0], key: '12'.repeat(32) } };
+      },
+    });
+    try { return await runtime.dependencies.capability(command, actor, cancellation ? cancel : row); }
+    finally { runtime.close(); }
+  }
+  try {
+    assert.equal((await check('invalid')).reason, 'UNSUPPORTED_PRODUCTION_LAYOUT');
+    assert.equal((await check()).available, true);
+    assert.equal((await check('1.02')).reason, 'PRODUCTION_NT009_STORAGE_UNAVAILABLE');
+    assert.deepEqual(layouts, [undefined]);
+    row.nt009Ready = true;
+    assert.equal((await check('1.02')).available, true);
+    assert.deepEqual(layouts, [undefined, '1.02']);
+    row.fiscalInput = buildIndividualDps(row);
+    row.signedDpsXml = '<synthetic/>';
+    assert.equal((await check('invalid')).available, true);
+    row.fiscalInput = buildIndividualDps(row, undefined, '1.02');
+    assert.equal((await check('invalid')).available, true);
+    assert.equal((await check('invalid', true)).available, true);
+    ownerLayout = '1.02';
+    assert.equal((await check('1.01', true)).available, true);
+    cancel.eventInput = {};
+    assert.equal((await check('1.01', true)).reason, 'PRODUCTION_EVENT_LAYOUT_MISMATCH');
+    assert.deepEqual(layouts, [undefined, '1.02']);
+  } finally { globalThis.fetch = oldFetch; }
+});
 
 Deno.test('runtime cache skips Swagger only: revalidates material/config each request and isolates rotations/scopes', async () => {
   const originalFetch = globalThis.fetch;

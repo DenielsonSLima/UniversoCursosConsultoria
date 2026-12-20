@@ -1,6 +1,7 @@
 import { SignedXml } from 'npm:xml-crypto@6.4.0';
 import { DOMParser } from 'npm:@xmldom/xmldom@0.8.15';
 import { X509Certificate } from 'node:crypto';
+import { isNationalAccessKey } from './layout.ts';
 import { NFSE_NAMESPACE, NfseContractError, requireContract, type UnsignedFiscalXml } from './xml.ts';
 
 const DS = 'http://www.w3.org/2000/09/xmldsig#';
@@ -31,7 +32,9 @@ function assertDocument(document: UnsignedFiscalXml, xml: string, signed: boolea
     root.getAttribute('versao') === document.schemaVersion && info.length === 1 &&
     info[0].parentNode === root && info[0].getAttribute('Id') === document.referenceId &&
     signatures.length === (signed ? 1 : 0) && children.length === (signed ? 2 : 1), 'XML_DOCUMENT_MISMATCH');
-  requireContract((document.kind === 'DPS' ? /^DPS\d{42}$/ : /^PRE\d{56}$/).test(document.referenceId),
+  const id = document.referenceId;
+  requireContract(document.kind === 'DPS' ? /^DPS\d{42}$/.test(id) :
+    /^PRE[A-Z0-9]{50}\d{6}$/.test(id) && isNationalAccessKey(id.slice(3, 53), document.schemaVersion),
     'INVALID_REFERENCE_ID');
   if (signed) requireContract(signatures[0].parentNode === root, 'INVALID_SIGNATURE_LOCATION');
   return { dom, info: info[0], signature: signatures[0] };

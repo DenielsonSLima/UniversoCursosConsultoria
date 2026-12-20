@@ -25,6 +25,7 @@ Deno.serve(async (req) => {
     options,
   );
   const runtime = createIndividualRuntime({
+    newIssueLayout: Deno.env.get("NFSE_PRODUCTION_LAYOUT"),
     rpc: async (name, args) => {
       const { data, error } = await admin.rpc(name, args);
       return { data, error };

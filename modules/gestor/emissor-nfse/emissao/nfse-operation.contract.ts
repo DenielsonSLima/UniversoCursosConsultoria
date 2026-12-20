@@ -1,4 +1,5 @@
 import { NfseContractError } from '../services/nfse.errors';
+import { isNfseAccessKey } from '../services/nfse-access-key';
 import { record, string } from '../services/nfse.validation';
 import type { IndividualIssueResult, IndividualPreview } from '../individual/nfse-individual.types';
 export interface NfseEmissionSource { kind: 'PARTNER_SERVICE' | 'ACADEMIC_QUEUE'; id: string }
@@ -28,7 +29,7 @@ export function operationReference(value: unknown): NfseOperationReference {
   const nullable = (value: unknown) => value == null ? null : string(value);
   const state = nullable(row.state), number = nullable(row.number), accessKey = nullable(row.accessKey), message = nullable(row.message);
   if (state && !/^[A-Z_]{1,40}$/.test(state) || operationId && number && !/^[1-9][0-9]{0,12}$/.test(number)
-    || operationId && accessKey && !/^[0-9]{50}$/.test(accessKey) || message && message.length > 500) throw new NfseContractError();
+    || operationId && accessKey && !isNfseAccessKey(accessKey) || message && message.length > 500) throw new NfseContractError();
   return { operationId, requestId, cancelPreviewId, state, number, accessKey, message, sourceKind: source?.kind || null, sourceId: source?.id || null };
 }
 export function operationLabel(state?: string | null): string {

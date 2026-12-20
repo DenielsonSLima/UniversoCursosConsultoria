@@ -1,5 +1,6 @@
 import { TextDecoder } from 'node:util';
 import type { NationalHttpResponse } from './mtls.ts';
+import { isNationalAccessKey, productionLayout, type ProductionLayout } from './layout.ts';
 
 /** Fill only with the exact reviewed Preview URL returned by the Universo deployment. */
 export const APPROVED_PRODUCTION_RELAY_URLS: readonly string[] = Object.freeze([
@@ -10,6 +11,7 @@ export const APPROVED_PRODUCTION_RELAY_URLS: readonly string[] = Object.freeze([
 export interface ProductionRelayConfig { url: string; key: string; protectionBypass?: string }
 interface Credential { certificatePem: string; chainPem: string; privateKeyPem: string }
 interface RelayOptions {
+  schemaVersion?: ProductionLayout;
   assertPostAllowed?: () => void;
   fetch?: typeof fetch;
   now?: () => number;
@@ -38,9 +40,16 @@ export function assertProductionRelayConfig(config: ProductionRelayConfig,
   }
 }
 
-function assertRoute(method: string, path: string, body?: string) {
-  const readable = /^\/(?:swagger\/(?:docs\/v1|v1\/swagger.json)|dps\/DPS\d{42}|nfse\/\d{50}(?:\/eventos(?:\/\d{6}(?:\/\d{1,3})?)?)?)$/.test(path);
-  const writable = path === '/nfse' || /^\/nfse\/\d{50}\/eventos$/.test(path);
+export function validProductionDpsId(id: string, layout: ProductionLayout): boolean {
+  return (layout === '1.02' ? /^DPS\d{7}(?:1\d{14}|2[0-9A-Z]{14})\d{20}$/ : /^DPS\d{42}$/).test(id);
+}
+
+function assertRoute(layout: ProductionLayout, method: string, path: string, body?: string) {
+  const note = /^\/nfse\/([^/]+)(\/eventos(?:\/\d{6}(?:\/\d{1,3})?)?)?$/.exec(path);
+  const validNote = note && isNationalAccessKey(note[1], layout);
+  const readable = path === '/swagger/docs/v1' || path === '/swagger/v1/swagger.json'
+    || path.startsWith('/dps/') && validProductionDpsId(path.slice(5), layout) || validNote;
+  const writable = path === '/nfse' || (validNote && note[2] === '/eventos');
   if (!((method === 'GET' && readable && body === undefined)
     || (method === 'POST' && writable && typeof body === 'string' && body.length > 0))) {
     throw new Error('UNSUPPORTED_RELAY_ROUTE');
@@ -88,6 +97,7 @@ async function readEnvelope(response: Response): Promise<{ status: number; bodyB
 export function createNationalProductionRelayTransport(config: ProductionRelayConfig, credential: Credential,
   options: RelayOptions = {}) {
   assertProductionRelayConfig(config, options.approvedUrls);
+  const schemaVersion = productionLayout(options.schemaVersion);
   const keyBytes = Uint8Array.from(config.key.match(/../g)!, (pair) => parseInt(pair, 16));
   const signingKey = crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   keyBytes.fill(0);
@@ -95,13 +105,14 @@ export function createNationalProductionRelayTransport(config: ProductionRelayCo
   return {
     close() { closed = true; for (const controller of controllers) controller.abort(); controllers.clear(); },
     async request(method: 'GET' | 'POST', path: string, fiscalBody?: string): Promise<NationalHttpResponse> {
-      assertRoute(method, path, fiscalBody);
+      assertRoute(schemaVersion, method, path, fiscalBody);
       if (closed) throw new Error('RELAY_TRANSPORT_CLOSED');
       if (method === 'POST') {
         if (!options.assertPostAllowed) throw new Error('RELAY_POST_NOT_AUTHORIZED');
         options.assertPostAllowed();
       }
       const rawBody = textEncoder.encode(JSON.stringify(canonical({ method, path, credential,
+        ...(schemaVersion === '1.02' ? { schemaVersion } : {}),
         ...(fiscalBody === undefined ? {} : { fiscalBody }) })));
       if (rawBody.length > maxRequestBytes) { rawBody.fill(0); throw new Error('RELAY_REQUEST_TOO_LARGE'); }
       const timestamp = String(Math.floor((options.now || Date.now)() / 1000));

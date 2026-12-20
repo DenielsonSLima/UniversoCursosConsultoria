@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { isNfseAccessKey } from '../services/nfse-access-key';
 import type { NfseDocument } from '../types/nfse.types';
 import { formatNfseMoney } from '../components/nfse.presentation';
 import { operationLabel } from '../emissao/nfse-operation.contract';
@@ -12,7 +13,7 @@ export default function NfseIssuedRows({ rows, available, disabled, selected, on
   return <div className="nfse-issued-list">{rows.map(item => <article key={item.id} className="nfse-issued-note" aria-label={`NFS-e ${item.number || 'sem número'}`}>
     <div className="nfse-issued-identity">
       <div className="nfse-issued-note-title">{onToggle && <input type="checkbox" aria-label={`Selecionar nota ${item.number ?? ''} de ${item.studentName}`}
-        checked={Boolean(selected?.has(item.id))} disabled={!available || disabled || !/^\d{50}$/.test(item.accessKey || '')}
+        checked={Boolean(selected?.has(item.id))} disabled={!available || disabled || !isNfseAccessKey(item.accessKey)}
         onChange={event => onToggle(item, event.target.checked)} />}
         <strong>NFS-e nº {item.number}</strong><span>{date(item.emittedAt)}</span></div>
       <strong className="nfse-issued-recipient-name" title={item.studentName}>{item.studentName}</strong>

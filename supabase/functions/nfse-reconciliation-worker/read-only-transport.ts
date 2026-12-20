@@ -3,10 +3,15 @@ import { parseFiscalJson } from '../_shared/nfse-national/pilot-codec.ts';
 import { assertNationalEnvelope, readAccessKey } from '../_shared/nfse-national/pilot-response.ts';
 import { NfseContractError } from '../_shared/nfse-national/xml.ts';
 import { productionDpsJsonIdentityMatches } from '../_shared/nfse-national/production-json-identity.ts';
+import { isNationalAccessKey, type ProductionLayout } from '../_shared/nfse-national/layout.ts';
+import { validProductionDpsId } from '../_shared/nfse-national/production-relay.ts';
 interface Transport { request(method: 'GET' | 'POST', path: string, body?: string): Promise<NationalHttpResponse> }
 /** Independent hard gate: the background worker cannot mutate fiscal state remotely. */
-export function fiscalReadOnlyTransport(transport: Transport, dpsId: string, accessKey?: string) {
-  if (!/^DPS\d{42}$/.test(dpsId) || accessKey !== undefined && !/^\d{50}$/.test(accessKey)) throw new NfseContractError('WORKER_IDENTITY_INVALID');
+export function fiscalReadOnlyTransport(transport: Transport, dpsId: string, accessKey?: string,
+  schemaVersion: ProductionLayout = '1.01') {
+  if (!validProductionDpsId(dpsId, schemaVersion) || accessKey !== undefined && !isNationalAccessKey(accessKey, schemaVersion)) {
+    throw new NfseContractError('WORKER_IDENTITY_INVALID');
+  }
   let resolvedKey = accessKey;
   return {
     async request(method: 'GET' | 'POST', path: string, body?: string): Promise<NationalHttpResponse> {
@@ -20,8 +25,8 @@ export function fiscalReadOnlyTransport(transport: Transport, dpsId: string, acc
       if (ownDps && response.status === 200) {
         const envelope = parseFiscalJson(response.body);
         assertNationalEnvelope(envelope, 'PRODUCAO');
-        if (!productionDpsJsonIdentityMatches(envelope,dpsId)) throw new NfseContractError('WORKER_DPS_MISMATCH');
-        const key = readAccessKey(envelope);
+        if (!productionDpsJsonIdentityMatches(envelope,dpsId,schemaVersion)) throw new NfseContractError('WORKER_DPS_MISMATCH');
+        const key = readAccessKey(envelope, schemaVersion);
         if (resolvedKey !== undefined && resolvedKey !== key) throw new NfseContractError('WORKER_KEY_MISMATCH');
         resolvedKey = key;
       }

@@ -9,13 +9,14 @@ interface Props {
   value: string;
   onChange: (value: string) => void;
   options?: readonly NfseFiscalCodeOption[];
+  retiredOptions?: readonly NfseFiscalCodeOption[];
   required?: boolean;
   loading: boolean;
   error: boolean;
 }
 
 export default function NfseFiscalCodeField({
-  id, label, value, onChange, options, required = false, loading, error,
+  id, label, value, onChange, options, retiredOptions, required = false, loading, error,
 }: Props) {
   const missing = Boolean(value && options && !loading && !error
     && !options.some((option) => option.code === value));
@@ -23,8 +24,11 @@ export default function NfseFiscalCodeField({
     const available = (options || []).map((option) => ({
       value: option.code, label: `${option.code} · ${option.description}`, keywords: option.code,
     }));
-    return missing ? [{ value, label: `${value} · Código não encontrado no catálogo`, keywords: value, disabled: true }, ...available] : available;
-  }, [options, missing, value]);
+    if (!missing) return available;
+    const previous = retiredOptions?.find(option => option.code === value);
+    const description = previous ? `Código anterior · ${previous.description}` : 'Código não encontrado no catálogo';
+    return [{ value, label: `${value} · ${description}`, keywords: value, disabled: true }, ...available];
+  }, [options, retiredOptions, missing, value]);
 
   return (
     <div className="nfse-field nfse-wide">

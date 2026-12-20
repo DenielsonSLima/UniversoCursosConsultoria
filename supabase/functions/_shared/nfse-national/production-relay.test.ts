@@ -32,3 +32,27 @@ Deno.test('production relay permits numeric GET event sequence1 without widening
     assert.equal(requests.length,2);
   }finally{transport.close();}
 });
+
+Deno.test('NT009 signs the selected layout in the request and rejects malformed keys or mixed routes before fetch', async () => {
+  const url = APPROVED_PRODUCTION_RELAY_URLS[0], key = '1'.repeat(45) + 'Z1BC0';
+  const calls: string[] = [];
+  const client = (schemaVersion?: '1.01' | '1.02') => createNationalProductionRelayTransport({ url, key: '11'.repeat(32) },
+    { certificatePem: 'SYNTHETIC', chainPem: '', privateKeyPem: 'SYNTHETIC' },
+    { schemaVersion, fetch: (async (_target, init) => {
+      const command = JSON.parse(new TextDecoder().decode(init?.body as Uint8Array));
+      assert.equal(command.schemaVersion, '1.02');
+      calls.push(command.path);
+      return Response.json({ status: 200, bodyBase64: btoa('{}') });
+    }) as typeof fetch });
+  const legacy = client(), current = client('1.02');
+  try {
+    await current.request('GET', `/nfse/${key}`);
+    await current.request('GET', `/nfse/${key}/eventos/101101/1`);
+    await assert.rejects(legacy.request('GET', `/nfse/${key}`), /UNSUPPORTED_RELAY_ROUTE/);
+    for (const path of ['/v2/nfse', '/swagger/v1/swaggerXjson', '/nfse/' + key.toLowerCase(), '/nfse/' + 'X'.repeat(50)]) {
+      await assert.rejects(current.request('GET', path), /UNSUPPORTED_RELAY_ROUTE/);
+    }
+    await assert.rejects(current.request('POST', `/nfse/${key}/eventos`, '{}'), /RELAY_POST_NOT_AUTHORIZED/);
+    assert.equal(calls.length, 2);
+  } finally { legacy.close(); current.close(); }
+});
