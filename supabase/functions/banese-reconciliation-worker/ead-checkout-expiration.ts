@@ -18,6 +18,7 @@ type Claim = {
   environment: Environment;
   mode: "CANCEL" | "VERIFY" | "OBSERVE";
   firstExpirationDay: string;
+  expirationPolicy?: "EAD_DUE_PLUS_7";
   verifiedLocalHolidays: string[] | null;
   lastErrorCode?: string | null;
   officialLastPaymentDate?: string | null;
@@ -55,7 +56,15 @@ const addDay = (day: string) =>
 export const firstEadCheckoutExpirationDay = (
   dueDate: string,
   verifiedLocalHolidays: string[] | null,
+  policy?: Claim["expirationPolicy"],
 ): string | null => {
+  if (policy === "EAD_DUE_PLUS_7") {
+    const due = new Date(`${dueDate}T00:00:00Z`);
+    if (!Number.isFinite(due.getTime()) || due.toISOString().slice(0, 10) !== dueDate) return null;
+    due.setUTCDate(due.getUTCDate() + 8);
+    return due.toISOString().slice(0, 10);
+  }
+  // Compatibility for claims already issued by the earlier scheduler.
   if (!verifiedLocalHolidays || verifiedLocalHolidays.some((d) => !/^2026-\d{2}-\d{2}$/.test(d))) return null;
   let day = dueDate;
   let effectiveDay: string | null = null;
@@ -125,7 +134,8 @@ const validateClaim = (value: unknown): Claim => {
     || !/^\d{1,20}$/.test(claim.snapshot.convenio)
     || !Number.isFinite(Number(claim.snapshot.amount)) || Number(claim.snapshot.amount) <= 0
     || !/^0479\d{43}$/.test(claim.snapshot.line) || !/^0479\d{40}$/.test(claim.snapshot.barcode)
-    || claim.mode === "CANCEL" && !Array.isArray(claim.verifiedLocalHolidays)) {
+    || claim.expirationPolicy !== undefined && claim.expirationPolicy !== "EAD_DUE_PLUS_7"
+    || claim.mode === "CANCEL" && !claim.expirationPolicy && !Array.isArray(claim.verifiedLocalHolidays)) {
     throw new Error("EAD_EXPIRATION_CLAIM_INVALID");
   }
   return claim;
@@ -190,12 +200,14 @@ export const processOneBaneseEadCheckoutExpiration = async (
   try {
     if (claim.mode === "CANCEL" && claim.lastErrorCode !== "WAITING_COMPENSATION" &&
       claim.cancelReason !== "DUPLICATE_PENDING") {
-      const expirationDay = firstEadCheckoutExpirationDay(claim.snapshot.dueDate, claim.verifiedLocalHolidays);
+      const expirationDay = firstEadCheckoutExpirationDay(
+        claim.snapshot.dueDate, claim.verifiedLocalHolidays, claim.expirationPolicy,
+      );
       if (!expirationDay || expirationDay !== claim.firstExpirationDay) {
         throw new Error("EAD_EXPIRATION_CALENDAR_UNVERIFIED");
       }
       const today = (dependencies.today ?? maceioToday)();
-      if (!today.startsWith("2026-") || today < expirationDay) {
+      if ((!claim.expirationPolicy && !today.startsWith("2026-")) || today < expirationDay) {
         throw new Error("EAD_EXPIRATION_CALENDAR_OR_COMPENSATION_WINDOW_OPEN");
       }
     }

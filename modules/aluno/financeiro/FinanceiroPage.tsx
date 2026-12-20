@@ -11,6 +11,7 @@ import { AlertTriangle, CreditCard, Loader2, RefreshCw } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import EadPaymentModal from '../../ead/components/EadPaymentModal';
+import { BaneseDocumentRestrictionError } from '../../shared/banese-document-error';
 import { invalidateAlunoCourseAccessQueries } from '../shared/aluno-course-access.queries';
 import OperationalCardCheckout from '../shared/OperationalCardCheckout';
 import AlunoEadPaymentChoiceModal from './AlunoEadPaymentChoiceModal';
@@ -222,6 +223,9 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ alunoId }) => {
     }
     if (restriction) {
       return <BanesePaymentStatePage state="restricted" restriction={restriction} onBack={closeBanese} />;
+    }
+    if (baneseDetailsQuery.error instanceof BaneseDocumentRestrictionError) {
+      return <BanesePaymentStatePage state="restricted" restriction={baneseDetailsQuery.error.message} onBack={closeBanese} />;
     }
     if (focusedPaymentQuery.isPending
         || (registeredBaneseSummary && baneseDetailsQuery.isPending)) {

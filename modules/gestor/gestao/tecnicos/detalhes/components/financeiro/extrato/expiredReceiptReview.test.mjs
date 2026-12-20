@@ -11,7 +11,14 @@ const { JSDOM } = await import(process.env.JSDOM_MODULE_PATH
   ? pathToFileURL(resolve(process.env.JSDOM_MODULE_PATH)).href : 'jsdom');
 const directory = dirname(fileURLToPath(import.meta.url));
 const stubs = {
-  rpc: silentSupabaseStub.replace("if (name !== 'get_aluno_extrato_financeiro')", `
+  rpc: silentSupabaseStub.replace('if (window.fixture.documentError)', `
+    if (window.expiredOnOpen) {
+      window.fixture = window.expiredOnOpen;
+      return { data: null, error: { context: { status: 409, json: async () => ({
+        code: 'TECHNICAL_60_DAYS_PASSED', error: 'Já passaram 60 dias do vencimento. Procure o Financeiro.',
+      }) } } };
+    }
+    if (window.fixture.documentError)`).replace("if (name !== 'get_aluno_extrato_financeiro')", `
     if (name === 'review_expired_technical_receipt_secure') {
       if (args.p_settlement_id) {
         if (window.casConflict) return { data: null, error: 'changed' };
@@ -27,7 +34,8 @@ const stubs = {
   finance: financeStub,
 };
 const bundle = await build({
-  stdin: { contents: entry, loader: 'tsx', resolveDir: directory },
+  stdin: { contents: entry.replace('<Statement matriculaId=', '<Statement canAccessRenegotiations={window.financeAccess} matriculaId='),
+    loader: 'tsx', resolveDir: directory },
   bundle: true, write: false, format: 'iife', jsx: 'automatic', define: { 'import.meta.env': '{}' },
   plugins: [{ name: 'controlled-receipt-review', setup(plugin) {
     for (const [filter, path] of [
@@ -105,3 +113,59 @@ async function scenario(status, casConflict = false) {
 test('encerramento exige motivo, fecha sem baixar e consulta o histórico na reabertura', () => scenario('REVIEWABLE'));
 test('conflito de versão mantém a revisão aberta e não registra recebimento', () => scenario('REVIEWABLE', true));
 test('tentativa incerta não oferece encerramento nem recebimento automático', () => scenario('BLOCKED'));
+
+for (const mode of ['permitted', 'no-finance', 'imported', 'agreement', 'history', 'stale-link']) {
+  test(`prazo técnico no extrato, sem lançamento ou reemissão — ${mode}`, async () => {
+    const dom = new JSDOM('<div id="root"></div>', {
+      runScripts: 'outside-only', url: 'https://portal.test/gestor', pretendToBeVisual: true,
+    });
+    const w = dom.window;
+    const expired = createFixture([issuedReceivable({
+      operation_capabilities: {
+        ...issuedReceivable().operation_capabilities, bankDocumentRestriction: 'TECHNICAL_60_DAYS_PASSED',
+        bankDocumentReviewOnly: mode === 'imported', canRenegotiate: mode !== 'agreement',
+        provenanceKind: mode === 'imported' ? 'BANESE_LEGACY_IMPORTED'
+          : mode === 'history' ? 'MANUAL_PAYMENT_LEDGER' : 'NATIVE_ISSUED',
+        canOpenExisting: false, pastDue: true,
+      },
+    })]);
+    const stale = mode === 'stale-link';
+    const tab = w.document.implementation.createHTMLDocument();
+    Object.assign(w, { structuredClone, TextEncoder, TextDecoder, accounts, canSettle: mode !== 'no-finance',
+      financeAccess: mode !== 'no-finance', fixture: stale ? createFixture() : expired,
+      expiredOnOpen: stale ? expired : null, open: () => ({ document: tab }) });
+    const { body } = w.document;
+    const button = label => [...body.querySelectorAll('button')].find(b => b.textContent.trim() === label);
+    const waitFor = async fn => {
+      for (let i = 0; i < 80; i++) {
+        if (fn()) return;
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      assert.fail(body.textContent);
+    };
+    try {
+      w.eval(bundle.outputFiles[0].text);
+      w.mount();
+      if (stale) {
+        await waitFor(() => button('Abrir boleto'));
+        button('Abrir boleto').click();
+      }
+      await waitFor(() => body.querySelector('tbody')?.textContent.includes('60 dias do vencimento'));
+      const canReceive = !['imported', 'no-finance', 'history'].includes(mode);
+      assert.equal(Boolean(button('Receber')), canReceive);
+      assert.equal(Boolean(button('Abrir boleto')), false);
+      assert.equal(Boolean(body.querySelector('a[href="?financeiroSecao=renegociacoes"]')), canReceive && mode !== 'agreement');
+      assert.equal(body.textContent.includes('baixa manual'), canReceive);
+      assert.match(body.textContent, /saldo continua em aberto/);
+      if (stale) {
+        assert.match(tab.body.textContent, /60 dias do vencimento/);
+        assert.equal(w.otherQueryInvalidated(), false);
+      }
+      assert.equal(w.calls.filter(c => c.kind === 'function').length, stale ? 1 : 0);
+      assert.equal(w.settlementCalls.length, 0);
+    } finally {
+      w.queryClient?.clear();
+      w.close();
+    }
+  });
+}

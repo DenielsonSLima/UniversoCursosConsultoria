@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { verifyPortalCutoff } from './technical_portal_cutoff.checks.mjs';
 
 if (!process.env.PGLITE_MODULE_PATH) throw new Error('Defina PGLITE_MODULE_PATH para executar o banco isolado.');
 const { PGlite } = await import(pathToFileURL(process.env.PGLITE_MODULE_PATH).href);
@@ -14,6 +15,7 @@ try {
     alter table public.contas_receber
       add constraint contas_receber_tipo_lancamento_check check(true),
       add column gateway_provider text, add column asaas_payment_id text, add column asaas_payment_link_id text,
+      add column gateway_cnab_file_id uuid, add column ead_checkout_attempt_id uuid,
       add column manual_settlement_id uuid, add column gateway_settlement_recorded_at timestamptz,
       add column gateway_environment text, add column gateway_payment_method text, add column gateway_payment_id text,
       add column gateway_submission_channel text, add column gateway_issuer_polo_id uuid,
@@ -35,7 +37,7 @@ try {
       id uuid primary key default gen_random_uuid(), receivable_id uuid, remote_status text,
       remote_payment_id text, bank_slip_our_number text, bank_slip_digitable_line text, bank_slip_barcode text,
       provider_code text, environment text, payment_method text, origin_polo_id uuid, issuer_polo_id uuid,
-      updated_at timestamptz, synced_at timestamptz, last_error text);
+      updated_at timestamptz, synced_at timestamptz, last_error text, raw_payload jsonb);
     create table payment_gateway_routes(id uuid primary key, modalidade text, payment_method text, environment text,
       provider_code text, enabled boolean, credential_id uuid);
     create table payment_gateway_credentials(id uuid primary key, provider_code text, environment text, metadata jsonb);
@@ -48,7 +50,10 @@ try {
     create or replace function internal_academic.receivable_operation_capabilities(p_receivable public.contas_receber)
     returns jsonb language sql stable as $sql$
       select jsonb_build_object('sourceSystem',case when p_receivable.gateway_provider is null then 'LOCAL' else 'BANESE' end,
-        'canCancel',p_receivable.gateway_status='PENDING','canSettle',true,'provenanceKind','NATIVE_ISSUED');
+        'canCancel',p_receivable.gateway_status='PENDING','canSettle',true,'canOpenExisting',true,
+        'provenanceKind',case when exists (select 1 from public.payment_gateway_transactions t
+          where t.receivable_id=p_receivable.id and t.raw_payload->>'importSource'='BANESE_API_LEGACY_DISCOVERY')
+          then 'BANESE_LEGACY_IMPORTED' else 'NATIVE_ISSUED' end);
     $sql$;
   `);
   const migrations = readdirSync(new URL('../migrations/', import.meta.url));
@@ -104,7 +109,9 @@ try {
           'totalUntilDue',r.valor,'highlightValue',r.valor,'paidValue',0,'canLateCharge',true,'interestPercent',1)
       ))) from public.contas_receber r where r.cliente_id=p_aluno_id and p_aluno_id=public.current_aluno_id();
     $fn$;
-    alter table payment_gateway_transactions add column raw_payload jsonb;
+    update payment_gateway_transactions t set raw_payload=jsonb_build_object(
+      'manualCycleIssuance', jsonb_build_object('cycleRequestId',r.request_id,'cycleNumber',r.cycle_number))
+      from internal_academic.technical_manual_cycle_runs r where t.receivable_id=any(r.receivable_ids);
   `);
   for (const name of [
     '20261008113200_student_banese_confirmed_discount',
@@ -155,6 +162,8 @@ try {
   await db.exec("update public.cursos set modalidade='EAD'");
   assert.equal((await student(ids[0])).gateway_boleto_linha_digitavel,'1'.repeat(47));
   await db.exec('rollback');
+  stage='portal cutoff and action eligibility';
+  await verifyPortalCutoff({db,one,ids,read,student,restricted});
   stage = 'concurrency';
   const eligibility = async () => (await one(`select internal_finance.receivable_renegotiation_eligibility(
     r,current_date) result from public.contas_receber r where r.id=$1`,[ids[1]])).result.code;

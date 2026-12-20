@@ -14,6 +14,7 @@ import FinanceiroCycleObservationRecovery from './financeiro/FinanceiroCycleObse
 interface TurmaFinanceiroProps {
   turma: Turma;
   canSettleEnrollment?: boolean;
+  canAccessRenegotiations?: boolean;
   initialMatriculaId?: string;
 }
 
@@ -27,7 +28,9 @@ const formatCurrency = (value?: string) => {
 
 const HIDDEN_CURRENCY = 'R$ •••••';
 
-const TurmaFinanceiro: React.FC<TurmaFinanceiroProps> = ({ turma, canSettleEnrollment = false, initialMatriculaId }) => {
+const TurmaFinanceiro: React.FC<TurmaFinanceiroProps> = ({
+  turma, canSettleEnrollment = false, canAccessRenegotiations = false, initialMatriculaId,
+}) => {
   const workspaceQuery = useMatriculaTecnicaFinanceiroWorkspace(turma.id);
   useMatriculaTecnicaFinanceiroRealtime(turma.id);
   const [valuesVisible, setValuesVisible] = useState(false);
@@ -158,6 +161,7 @@ const TurmaFinanceiro: React.FC<TurmaFinanceiroProps> = ({ turma, canSettleEnrol
           turma={turma}
           initialMatriculaId={initialMatriculaId}
           canSettleEnrollment={canSettleEnrollment}
+          canAccessRenegotiations={canAccessRenegotiations}
           regra={workspace.regra}
           alunos={workspace.matriculas}
           diagnosticosMatriculas={workspace.diagnosticosMatriculas}

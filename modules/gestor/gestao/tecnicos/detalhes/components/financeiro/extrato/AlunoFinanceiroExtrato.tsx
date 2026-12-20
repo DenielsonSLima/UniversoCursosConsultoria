@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -14,7 +14,8 @@ import { alunoExtratoService, AlunoExtratoRecebivel } from './alunoExtrato.servi
 import ToastNotification, { useToast } from '../../../../../../parceiros/components/shared/ToastNotification';
 import { ReceivableAmountSummary } from '../../../../../../financeiro/receber/components/modalidade-receber/ReceivableAmountSummary';
 import { gestorBanesePaymentService } from '../../../../../../financeiro/receber/banese/gestor-banese-payment.service';
-import { receivableDisplayStatus } from '../../../../../../financeiro/financeiro.receivable-issuance';
+import { BaneseDocumentRestrictionError } from '../../../../../../../shared/banese-document-error';
+import { receivableDisplayStatus, restrictedTitleNegotiationLink } from '../../../../../../financeiro/financeiro.receivable-issuance';
 import { extratoChargeAction, extratoChargePresentation, extratoPaymentMethod, extratoPaymentOrigin } from './alunoExtrato.presentation';
 import { alunoExtratoQueryKey, useAlunoExtratoRealtime } from './useAlunoExtratoRealtime';
 import { canSettleExtratoReceivable } from './alunoExtrato.settlement-policy';
@@ -25,6 +26,7 @@ interface AlunoFinanceiroExtratoProps {
   matriculaId: string;
   turmaId?: string;
   canSettle?: boolean;
+  canAccessRenegotiations?: boolean;
   onBack: () => void;
 }
 
@@ -49,8 +51,11 @@ const StatusBadge = ({ status }: { status: string }) => (
   </span>
 );
 
-const AlunoFinanceiroExtrato: React.FC<AlunoFinanceiroExtratoProps> = ({ matriculaId, turmaId, canSettle = false, onBack }) => {
+const AlunoFinanceiroExtrato: React.FC<AlunoFinanceiroExtratoProps> = ({
+  matriculaId, turmaId, canSettle = false, canAccessRenegotiations = false, onBack,
+}) => {
   const { toasts, removeToast, toast } = useToast();
+  const queryClient = useQueryClient();
   const [openingId, setOpeningId] = useState<string | null>(null);
   useAlunoExtratoRealtime(matriculaId);
   const { data, isLoading, isError } = useQuery({
@@ -87,6 +92,9 @@ const AlunoFinanceiroExtrato: React.FC<AlunoFinanceiroExtratoProps> = ({ matricu
     try {
       await gestorBanesePaymentService.openBoletoPdfInNewTab(item.id, preparedTab);
     } catch (error) {
+      if (error instanceof BaneseDocumentRestrictionError) {
+        void queryClient.invalidateQueries({ queryKey: alunoExtratoQueryKey(matriculaId), exact: true });
+      }
       toast.error('Boleto Banese indisponível', error instanceof Error ? error.message : 'Não foi possível abrir o boleto.');
     } finally {
       setOpeningId(null);
@@ -184,9 +192,10 @@ const AlunoFinanceiroExtrato: React.FC<AlunoFinanceiroExtratoProps> = ({ matricu
             </thead>
             <tbody className="divide-y divide-slate-100">
               {data.recebiveis.map((item, index) => {
-                const charge = extratoChargePresentation(item);
-                const action = extratoChargeAction(item);
                 const canReceive = canSettleExtratoReceivable(item, canSettle);
+                const charge = extratoChargePresentation(item, canReceive);
+                const action = extratoChargeAction(item);
+                const negotiate = restrictedTitleNegotiationLink(item, canAccessRenegotiations);
                 return (
                 <tr key={item.id} className={index % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>
                   <td className="px-5 py-4">
@@ -216,7 +225,7 @@ const AlunoFinanceiroExtrato: React.FC<AlunoFinanceiroExtratoProps> = ({ matricu
                     }`}>
                       {charge.label}
                     </span>
-                    {charge.detail && <p className="mt-2 max-w-[220px] text-[10px] font-bold text-slate-500">{charge.detail}</p>}
+                    {charge.detail && <p role="status" className="mt-2 max-w-[240px] text-xs font-medium text-slate-600">{charge.detail}</p>}
                   </td>
                   <td className="px-5 py-4">
                     <div className="flex flex-col gap-2">
@@ -233,7 +242,10 @@ const AlunoFinanceiroExtrato: React.FC<AlunoFinanceiroExtratoProps> = ({ matricu
                         {openingId === item.id ? <Loader2 size={14} className="animate-spin" /> : <ExternalLink size={14} />}
                         {action === 'banese' ? 'Abrir boleto' : 'Abrir cobrança'}
                       </button>}
-                      {!action && !canReceive && <span className="text-[10px] font-bold text-slate-400">—</span>}
+                      {negotiate && <a href={negotiate} className="rounded-lg border border-blue-200 px-3 py-2 text-center text-xs font-medium text-blue-800 hover:bg-blue-50">
+                        Renegociar no Financeiro
+                      </a>}
+                      {!action && !canReceive && !negotiate && <span className="text-[10px] font-bold text-slate-400">—</span>}
                     </div>
                   </td>
                 </tr>

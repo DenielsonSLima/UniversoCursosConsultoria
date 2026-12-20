@@ -85,13 +85,20 @@ for (const viewMode of ['cards','table'] as const) {
       return renderToStaticMarkup(<AlunoFinanceiroList items={items} pagination={payload.pagination} viewMode={viewMode}
         onPageChange={noop} onCopyLink={noop} onOpenReceipt={noop} onPayEad={noop} onOpenBanese={noop} />);
     };
-    for (const reason of ['EXPIRED','LIMIT_PASSED','CANCELED','AGREEMENT_INACTIVE','REVIEW']) {
+    for (const reason of ['EXPIRED','LIMIT_PASSED','CANCELED','AGREEMENT_INACTIVE','REVIEW','TECHNICAL_60_DAYS_PASSED']) {
       const html = render(reason);
       assert.match(html,/secretaria|financeiro/i);
+      if (reason === 'TECHNICAL_60_DAYS_PASSED') assert.match(html, /60 dias do vencimento/);
+      else assert.doesNotMatch(html, /60 dias/);
       assert.doesNotMatch(html,/Pagar agora|Copiar link|Abrir boleto|Pagando até o vencimento/i);
       assert.match(html,/279,90/);
     }
     assert.match(render(null),/boleto|Pix/i);
     assert.match(render(null,'EAD'),/boleto|Pix/i);
+    for (const reason of ['LIMIT_PASSED','EXPIRED','REVIEW','CANCELED','CLOSED']) {
+      const html = render(reason, 'EAD');
+      assert.match(html, /Aguarde a confirmação/);
+      assert.doesNotMatch(html, /Pagar agora|Copiar link|Abrir boleto|60 dias/);
+    }
   });
 }

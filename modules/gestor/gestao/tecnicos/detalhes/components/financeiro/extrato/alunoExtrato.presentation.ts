@@ -34,7 +34,7 @@ export const extratoPaymentMethod = (item: AlunoExtratoRecebivel) => {
   return paymentMethodLabel(item);
 };
 
-export const extratoChargePresentation = (item: AlunoExtratoRecebivel) => {
+export const extratoChargePresentation = (item: AlunoExtratoRecebivel, canReceive = false) => {
   const cancellation = baneseCancellationLabel(item);
   if (cancellation) return { label: cancellation, detail: '', tone: 'neutral' };
   if (item.status === 'CANCELADO') return { label: 'Cancelada', detail: '', tone: 'neutral' };
@@ -55,8 +55,9 @@ export const extratoChargePresentation = (item: AlunoExtratoRecebivel) => {
   if (isBaneseIdentityQuarantined(item)) {
     return { label: 'Boleto em revisão', detail: 'Dados bancários em conferência.', tone: 'warning' };
   }
-  const notice = receivableIssuanceNotice(item);
-  if (notice) return { label: notice.title, detail: notice.message, tone: 'neutral' };
+  const notice = receivableIssuanceNotice(item, canReceive);
+  if (notice) return { label: notice.title, detail: notice.message,
+    tone: item.operationCapabilities?.bankDocumentRestriction ? 'warning' : 'neutral' };
   const gateway = paymentGatewayCode(item);
   if (gateway && (item.emissaoCicloStatus === 'EMITIDO' || item.asaasPaymentId
     || item.boletoNossoNumero || item.asaasInvoiceUrl || item.asaasBankSlipUrl)) {

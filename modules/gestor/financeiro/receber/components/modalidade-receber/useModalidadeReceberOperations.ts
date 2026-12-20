@@ -9,6 +9,7 @@ import type { ContasReceber } from '../../../financeiro.service';
 import { financeiroService } from '../../../financeiro.service';
 import { receivableIssuanceNotice, submitReceivableFromFinanceiro } from '../../../financeiro.receivable-issuance';
 import { gestorBanesePaymentService } from '../../banese/gestor-banese-payment.service';
+import { BaneseDocumentRestrictionError } from '../../../../../shared/banese-document-error';
 import { confirmFinancialPayment, type FinancialPaymentConfirmation } from '../../../settlements/financial-payment.service';
 import { paymentMoneyLabel } from '../../../settlements/financial-payment.form';
 import {
@@ -126,10 +127,12 @@ export const useModalidadeReceberOperations = (toast: OperationToast) => {
       receivableId: string;
       preparedTab: Window;
     }) => gestorBanesePaymentService.openBoletoPdfInNewTab(receivableId, preparedTab),
-    onError: (error: any) => toast.error(
-      'Boleto Banese indisponível',
-      error?.message || 'Não foi possível montar o boleto para impressão.',
-    ),
+    onError: (error: Error) => {
+      if (error instanceof BaneseDocumentRestrictionError) {
+        void queryClient.invalidateQueries({ queryKey: financeiroQueryKeys.receivablesRoot, type: 'active' });
+      }
+      toast.error('Boleto Banese indisponível', error?.message || 'Não foi possível montar o boleto para impressão.');
+    },
   });
 
   const reversalMutation = useMutation({

@@ -50,7 +50,7 @@ const dependencies = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 }) as Parameters<typeof processOneBaneseEadCheckoutExpiration>[1];
 
-Deno.test("janela usa três dias úteis completos após vencimento útil efetivo", () => {
+Deno.test("contrato anterior mantém três dias úteis para o worker durante a transição", () => {
   assert.equal(firstEadCheckoutExpirationDay("2026-10-03", []), "2026-10-09");
   assert.equal(firstEadCheckoutExpirationDay("2026-10-09", []), "2026-10-16");
   assert.equal(firstEadCheckoutExpirationDay("2026-09-06", []), "2026-09-12");
@@ -59,6 +59,35 @@ Deno.test("janela usa três dias úteis completos após vencimento útil efetivo
   assert.equal(firstEadCheckoutExpirationDay("2027-01-01", []), null);
   assert.equal(firstEadCheckoutExpirationDay("2026-12-29", []), null);
   assert.equal(firstEadCheckoutExpirationDay("2026-12-28", []), null);
+});
+
+Deno.test("D+7 inclusivo, D+8 independe de feriados e atravessa a virada de ano", async () => {
+  const policy = "EAD_DUE_PLUS_7";
+  assert.equal(firstEadCheckoutExpirationDay("2026-12-28", null, policy), "2027-01-05");
+  assert.equal(firstEadCheckoutExpirationDay("2028-02-22", [], policy), "2028-03-01");
+  assert.equal(firstEadCheckoutExpirationDay("2026-02-29", [], policy), null);
+  for (const [today, firstDay, allowed] of [
+    ["2027-01-04", "2027-01-05", false],
+    ["2027-01-05", "2027-01-04", false],
+    ["2027-01-05", "2027-01-05", true],
+  ] as const) {
+    const terms = { ...TERMS, dueDate: "2026-12-28" };
+    const rt = runtime(claim({ expirationPolicy: policy, verifiedLocalHolidays: null,
+      firstExpirationDay: firstDay, snapshot: { ...claim().snapshot, dueDate: terms.dueDate, financialTerms: terms } }));
+    let queries = 0;
+    const result = await processOneBaneseEadCheckoutExpiration(rt.admin, dependencies({
+      today: () => today,
+      queryBoleto: () => {
+        queries++;
+        return Promise.resolve(snapshot({ financialTerms: terms, situationCode: 4, remoteStatus: "EXPIRED",
+          raw: { DataLimitePagamento: "2027-01-04" } }));
+      },
+      cancelBoleto: () => { throw new Error("Título já encerrado"); },
+    }));
+    assert.equal(queries, allowed ? 1 : 0);
+    assert.equal(result.result, allowed ? "CANCELED" : "REVIEW_REQUIRED");
+    assert.ok(!rt.calls.some(c => c.name === "start_banese_ead_checkout_expiration_mutation"));
+  }
 });
 
 Deno.test("título pendente conserva snapshot e só cancela após intenção durável e status5", async () => {

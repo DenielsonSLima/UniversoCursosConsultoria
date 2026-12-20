@@ -98,6 +98,24 @@ try {
   await seed();
   assert.equal(await whats(),1);
   await db.exec(migration('20261212180742_banese_payment_reminder_verification.sql'));
+  // As janelas reais são exercitadas nas suítes de cobrança. Aqui isolamos
+  // a composição do texto, os filtros e a reserva sob trava do WhatsApp.
+  await db.exec(`
+    create schema internal_academic;
+    create schema internal_contas;
+    create function internal_academic.technical_banese_window(r public.contas_receber)
+      returns jsonb language sql stable as $$
+        select case when r.descricao='tech' then '{"reason":"TECHNICAL_60_DAYS_PASSED"}'
+          else '{}' end::jsonb;
+      $$;
+    create function internal_contas.ead_banese_window(r public.contas_receber)
+      returns jsonb language sql stable as $$
+        select case when r.descricao='ead' then '{"policy":"EAD","reason":"LIMIT_PASSED"}'
+          else '{}' end::jsonb;
+      $$;
+    create or replace function whatsapp_apply_template(text,jsonb)
+      returns text language sql immutable as $$select $1||' '||($2->>'link_pagamento')$$;`);
+  await db.exec(migration('20261220154330_whatsapp_banese_payment_windows.sql'));
   const awaiting='BANESE_REMINDER_AWAITING_CHECK', review='BANESE_REMINDER_UNDER_REVIEW';
   assert.equal(await due(),awaiting,'Missing production queue cannot authorize a reminder');
   assert.equal(await day(),0);
@@ -119,6 +137,22 @@ try {
     assert.equal(await status(),expected,change);
   }
   assert.equal(await whats(),1);
+  await db.exec('begin');
+  await db.exec(`update contas_receber set gateway_invoice_url='https://example.invalid/boleto',
+    gateway_bank_slip_url='https://example.invalid/pdf',asaas_invoice_url='https://example.invalid/legado'`);
+  const candidate = () => scalar(`select message_content v from whatsapp_financial_automation_candidates(
+    timezone('America/Maceio',now())::date,null,500) where receivable_id=$1`,[rid]);
+  assert.match(await candidate(), /example\.invalid\/boleto/);
+  await db.exec("update contas_receber set descricao='ead'");
+  assert.equal(await whats(),0);
+  assert.equal(await whatsClaim(),0);
+  await db.exec("update contas_receber set descricao='tech'");
+  const message = await candidate();
+  assert.match(message,/Financeiro/);
+  assert.doesNotMatch(message,/example\.invalid/);
+  assert.equal(await whatsClaim(),1);
+  assert.equal(await scalar('select content v from whatsapp_automation_deliveries'),message);
+  await db.exec('rollback');
   assert.equal(await whatsClaim(),1);
   assert.equal(await whatsClaim(),0,'WhatsApp dedupe survives bank refresh');
   assert.equal(await retry(),1,'Deferred original reminder appears after positive verification');

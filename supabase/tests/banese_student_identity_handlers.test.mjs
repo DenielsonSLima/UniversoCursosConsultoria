@@ -21,13 +21,28 @@ for (const endpoint of endpoints) {
     }
   });
 
-  for (const windowReason of ['EXPIRED', 'LIMIT_PASSED']) {
+  for (const windowReason of ['EXPIRED', 'LIMIT_PASSED', 'TECHNICAL_60_DAYS_PASSED']) {
     test(`${endpoint}: restringe documento ${windowReason} depois de provar a titularidade`, async () => {
       const fixture = await identityHandlerFixture(endpoint, { windowReason });
       const response = await fixture.request();
       assert.equal(response.status, 409, await response.clone().text());
+      const result = await response.json();
+      assert.equal(result.reason, windowReason);
+      assert.match(response.headers.get('cache-control'), /private.*no-store/);
+      if (windowReason === 'TECHNICAL_60_DAYS_PASSED') assert.match(result.error, /60 dias do vencimento/);
       assert.equal(fixture.trace.pdf, 0);
       assert.ok(fixture.trace.rpcs.some(call => call.name === 'technical_banese_document_windows'));
+    });
+  }
+
+  if (endpoint !== 'banese-carnet-document') {
+    test(`${endpoint}: a compra EAD fora da janela não expõe QR nem PDF`, async () => {
+      const fixture = await identityHandlerFixture(endpoint, { ead: true, windowReason: 'LIMIT_PASSED' });
+      const response = await fixture.request();
+      assert.equal(response.status, 409);
+      assert.match((await response.json()).error, /compra EAD/);
+      assert.equal(fixture.trace.pdf, 0);
+      assert.equal(fixture.trace.recovery, 0);
     });
   }
 
