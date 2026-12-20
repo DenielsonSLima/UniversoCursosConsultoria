@@ -1,20 +1,30 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../../../lib/supabase';
-import { listEadExamsInWait, releaseEadExamEarly } from './provas-ead.service';
+import { listEadExamHistory, listEadExamsInWait, releaseEadExamEarly } from './provas-ead.service';
 
 const scopeKey = (contextId: string, poloId: string) =>
   ['secretaria', 'provas-ead', contextId, poloId] as const;
 
 const sources = new Set(['matriculas', 'cursos', 'turmas']);
 
-export function useProvasEad(contextId: string, poloId: string, search: string, page: number) {
+export function useProvasEad(contextId: string, poloId: string, search: string, page: number, showHistory: boolean) {
   const client = useQueryClient();
   const scope = scopeKey(contextId, poloId);
   const list = useQuery({
-    queryKey: [...scope, search, page],
+    enabled: !showHistory,
+    queryKey: [...scope, 'waiting', search, page],
     queryFn: ({ signal }) => listEadExamsInWait(poloId, search, page, signal),
     staleTime: 15_000,
+    refetchInterval: 30_000,
+    retry: 1,
+  });
+  const history = useQuery({
+    enabled: showHistory,
+    queryKey: [...scope, 'history', search, page],
+    queryFn: ({ signal }) => listEadExamHistory(poloId, search, page, signal),
+    staleTime: 0,
+    gcTime: 0,
     refetchInterval: 30_000,
     retry: 1,
   });
@@ -51,5 +61,5 @@ export function useProvasEad(contextId: string, poloId: string, search: string, 
     };
   }, [client, contextId, poloId]);
 
-  return { list, release };
+  return { list, history, release };
 }

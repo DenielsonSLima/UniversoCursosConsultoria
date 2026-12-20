@@ -116,3 +116,50 @@ test('Secretaria não apresenta matrícula concluída ou prazo que já terminou'
     await db.close();
   }
 });
+
+const history = (db, polo = unit, search = null, page = 1) => scalar(db,
+  'SELECT public.secretaria_historico_liberacoes_provas_ead($1,$2,$3) AS value', [polo, search, page]);
+
+test('Histórico mantém antecipações antigas e concluídas com autoria, horário e justificativa por polo', async () => {
+  const db = await database();
+  try {
+    await start(db, 1);
+    const released = await release(db);
+    await db.exec(`
+      CREATE TABLE public.usuarios_sistema(auth_user_id uuid UNIQUE, nome text);
+      INSERT INTO public.usuarios_sistema VALUES ('${other}', 'Pessoa responsável');
+      UPDATE public.matriculas SET status = 'CONCLUIDO' WHERE id = '${enrollment}';
+    `);
+    await db.exec(await source('20261220160420_secretaria_historico_liberacoes_provas_ead.sql'));
+    const data = await history(db, unit, ' RESPONSÁVEL ');
+    assert.equal(data.total, 1);
+    assert.equal(data.pageSize, 20);
+    assert.equal(data.items[0].matriculaId, enrollment);
+    assert.equal(data.items[0].liberadoPor, 'Pessoa responsável');
+    assert.equal(data.items[0].liberadoEm, released.liberadoEm);
+    assert.equal(data.items[0].justificativa, 'Solicitação acadêmica conferida.');
+    assert.equal(JSON.stringify(data).includes(other), false);
+    assert.equal((await history(db, unit, 'matemática')).total, 1);
+    assert.equal((await history(db, unit, 'outra turma')).total, 0);
+    assert.deepEqual((await history(db, unit, null, 2)).items, []);
+    await assert.rejects(history(db, unit, null, 0), error => error.code === '22023');
+    await assert.rejects(history(db, unit, 'a'.repeat(101)), error => error.code === '22023');
+    await db.exec('DELETE FROM public.usuarios_sistema');
+    assert.equal((await history(db)).items[0].liberadoPor, null);
+    await assert.rejects(history(db, id(202)), error => error.code === '42501');
+    await db.query('UPDATE public.turmas SET polo_id=$1 WHERE id=$2', [id(202), turma]);
+    assert.equal((await history(db)).total, 0);
+    await permission(db, { tabs: { secretaria: ['historico'] } });
+    await assert.rejects(history(db), error => error.code === '42501');
+    await permission(db, { tabs: { secretaria: ['provas-ead'] } });
+    await db.exec("SET test.actor = ''");
+    await assert.rejects(history(db), error => error.code === '42501');
+    for (const role of ['anon', 'service_role', 'authenticated']) {
+      assert.equal(await scalar(db,
+        "SELECT has_function_privilege($1,'public.secretaria_historico_liberacoes_provas_ead(uuid,text,integer)','EXECUTE') AS value",
+        [role]), role === 'authenticated');
+    }
+  } finally {
+    await db.close();
+  }
+});

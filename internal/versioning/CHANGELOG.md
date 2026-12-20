@@ -1,3 +1,9 @@
+## [4.8.406] - 2026-12-20
+
+- Em Secretaria → Provas EAD, o histórico de liberações antecipadas mostra aluno, curso, turma, responsável, data, hora e justificativa. A consulta respeita o polo selecionado e permite buscar pelo responsável.
+
+Histórico [4.8.333](./changelog/2026-12-20-versao-4-8-333.md).
+
 ## [4.8.405] - 2026-12-20
 
 - A compra opcional EAD pelo Banese aceita pagamento até sete dias após o vencimento. No Técnico, o portal limita o boleto e o Pix a 60 dias após o vencimento da parcela. O limite bancário anterior prevalece.
@@ -489,11 +495,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 
 - EAD: confiança por 24 horas inclui aulas, prova e certificado; confirmação canônica do pagamento ativa a matrícula e consolida o certificado automaticamente. Sem confirmação no prazo, acesso bloqueado e código revogado.
 - Baixa manual confirma somente o recebível da própria matrícula; conflitos SQL podem ser retomados sem repetir cancelamento bancário.
-
-## [4.8.333] - 2026-11-13
-
-### Melhorias
-- Portal do aluno no padrão compacto, com Início e navegação simplificados no celular.
-- Documentos abaixo de Financeiro e carteirinha entre os primeiros documentos rápidos.
-- Meus cursos, catálogo, inscrição, sala EAD, prova e certificado com interface mais leve.
-- Cobranças com ação em destaque, Pix e boleto priorizados e detalhes recolhíveis.
