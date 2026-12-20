@@ -45,6 +45,20 @@ const title = {
   operation_capabilities: capabilities,
 };
 
+test('decurso mantém o saldo e a baixa manual, sem PDF ou sugestão de nova emissão', () => {
+  for (const [bank, reason] of [['EXPIRED', 'EXPIRED'], ['PENDING', 'LIMIT_PASSED']]) {
+    const item = map({ ...title, gateway_status: bank, emissao_ciclo_status: 'REVISAO',
+      operation_capabilities: { ...capabilities, bankDocumentRestriction: reason, pastDue: true, canOpenExisting: false },
+    }, context);
+    assert.equal(charge(item).label, 'Prazo do boleto encerrado');
+    assert.equal(item.status, 'PENDENTE');
+    assert.equal(item.operationCapabilities.pastDue, true);
+    assert.equal(action(item), null);
+    assert.equal(canSettle(item, true), true);
+    assert.equal(canSettle(item, false), false);
+  }
+});
+
 test('issued Banese title remains unpaid, with bank link and stored discount', () => {
   const item = map(title, context);
   assert.equal(item.status, 'PENDENTE');

@@ -61,6 +61,8 @@ export const isBaneseIdentityQuarantined = (
 export const canOpenBaneseDocument = (item: ContasReceber) => (
   ['banese_card', 'banese'].includes(paymentGatewayCode(item) || '')
   && Boolean(item.id)
+  && !item.operationCapabilities?.bankDocumentRestriction
+  && !['EXPIRED', '4', 'CANCELED', 'CANCELLED', '5'].includes(String(item.asaasStatus || '').toUpperCase())
   && !isBaneseIdentityQuarantined(item)
 );
 
@@ -96,6 +98,7 @@ export const paymentGatewayStatusLabel = (item: ContasReceber) => {
     OVERDUE: `Vencido no ${providerReference}`,
     DELETED: `Cancelado no ${providerReference}`,
     CANCELED: `Cancelado no ${providerReference}`,
+    EXPIRED: `Prazo encerrado no ${providerReference}`,
     REFUNDED: `Estornado no ${providerReference}`,
     REFUND_REQUESTED: 'Estorno solicitado',
     AWAITING_RISK_ANALYSIS: `Em análise no ${providerReference}`,
@@ -220,6 +223,7 @@ export const receivableLaunchLabel = (
   }
   const launchType = String(item.tipoLancamento || '').trim().toUpperCase();
   const fixedLabels: Record<string, string> = {
+    RENEGOCIACAO: 'Renegociação',
     MATRICULA: 'Matrícula',
     REMATRICULA: 'Rematrícula',
     DEPENDENCIA: 'Dependência',

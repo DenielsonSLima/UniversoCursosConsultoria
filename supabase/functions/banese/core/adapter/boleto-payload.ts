@@ -1,3 +1,4 @@
+import { assertTechnicalIssuanceOrigin, isNativeTechnicalBilling, TECHNICAL_RECEIPT_DAYS } from "../../internal/technical-receipt-deadline.ts";
 import {
   mapBaneseFinancialTermsToPayload,
   normalizeBaneseFinancialTerms,
@@ -38,6 +39,7 @@ export const canonicalBanesePayerDocument = (
 export const validateBaneseBoletoPayloadInput = (
   input: AdapterCreateChargeInput,
 ) => {
+  assertTechnicalIssuanceOrigin(input.receivable);
   assertAmount(input.amount);
   const dueDate = assertIsoDate(
     input.dueDate,
@@ -145,6 +147,8 @@ export const validateBaneseBoletoPayloadInput = (
   }
   const quantidadeDiasBaixaDevolucao = dependencySnapshot
     ? DEPENDENCY_BILLING_DAYS_TO_WRITE_OFF
+    : isNativeTechnicalBilling(input.receivable)
+    ? TECHNICAL_RECEIPT_DAYS
     : boundedInteger(
       metadata.quantidadeDiasBaixaDevolucao,
       30,

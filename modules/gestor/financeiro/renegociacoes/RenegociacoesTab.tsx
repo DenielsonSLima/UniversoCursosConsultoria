@@ -43,7 +43,7 @@ const RenegociacoesTab: React.FC<RenegociacoesTabProps> = ({ poloId, isMatriz, o
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<RenegociacaoCandidateFilters>({ courseType: '', turmaId: '' });
   const [ongoingStatus, setOngoingStatus] =
-    useState<Extract<RenegociacaoLifecycleStatus, 'DRAFT' | 'PROPOSED'>>('PROPOSED');
+    useState<Exclude<RenegociacaoLifecycleStatus, 'CANCELED'>>('PROPOSED');
   const [wizard, setWizard] = useState<{ group: RenegociacaoCandidateGroup; selectedIds: string[] } | null>(null);
   const [proposalId, setProposalId] = useState<string | null>(null);
   const workspaceHeadingRef = useRef<globalThis.HTMLHeadingElement>(null);
@@ -112,7 +112,7 @@ const RenegociacoesTab: React.FC<RenegociacoesTabProps> = ({ poloId, isMatriz, o
     setProposalId(proposal.id);
     toast.success(
       replayed ? 'Proposta já salva' : 'Proposta salva',
-      'Nenhum título original foi alterado. A ativação permanece indisponível nesta etapa.',
+      'A proposta foi salva. Os títulos originais permanecem como estão até a confirmação do acordo.',
     );
   };
 
@@ -159,7 +159,7 @@ const RenegociacoesTab: React.FC<RenegociacoesTabProps> = ({ poloId, isMatriz, o
     workspace = (
       <EmptyPanel
         title="Acompanhamento ainda indisponível"
-        description="O acompanhamento de acordos em atraso começa após a ativação dos acordos. Nesta etapa, nenhuma proposta é tratada como acordo ativo."
+        description="Consulte as parcelas no extrato do aluno e os acordos ativos em Em andamento."
       />
     );
   } else {
@@ -242,8 +242,8 @@ const RenegociacoesTab: React.FC<RenegociacoesTabProps> = ({ poloId, isMatriz, o
       <div className="flex gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-medium leading-relaxed text-slate-600">
         <Info size={16} className="mt-0.5 shrink-0" />
         <p>
-          <strong>Escopo inicial:</strong> mensalidades técnicas e de plano único (livres e especialização) com origem
-          local/Banese. Proesc, EAD e parcelas com pagamento parcial não entram nesta etapa.
+          A ativação é exclusiva de mensalidades, matrículas e rematrículas técnicas próprias. Planos únicos
+          admitem simulação e proposta. Proesc, EAD e parcelas com pagamento parcial ficam fora da seleção.
         </p>
       </div>
       <section id={`renegociacoes-${view}-panel`} role="tabpanel" aria-labelledby={`renegociacoes-${view}-tab`}>
@@ -282,8 +282,7 @@ const ClosedScopeNotice = () => (
   <div className="flex gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-medium text-slate-600">
     <Info size={16} className="shrink-0" />
     <p>
-      Nesta etapa, Encerrados reúne propostas descartadas. Acordos honrados serão exibidos quando a ativação estiver
-      disponível.
+      Esta lista reúne propostas descartadas. Consulte os acordos ativos na aba Em andamento.
     </p>
   </div>
 );

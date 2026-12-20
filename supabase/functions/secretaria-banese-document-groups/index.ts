@@ -1,4 +1,5 @@
 // v3 – aceita poloId="todos" para gestor global e filtra por polos autorizados.
+import { applyDocumentWindows } from "../banese/internal/document-windows.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
   authorizationErrorHttpStatus,
@@ -245,7 +246,7 @@ const loadCatalog = async (
       ),
     } : {}
   );
-  const receivables = queriedRows.filter(isCatalogBankCandidate);
+  const receivables = await applyDocumentWindows(admin, queriedRows.filter(isCatalogBankCandidate));
   if (!receivables.length) return { ...emptyCatalog, ...diagnosticsFor([]) };
 
   const enrollmentIds = unique(receivables.map((row) => row.matricula_id));
@@ -365,4 +366,3 @@ Deno.serve(async (req: Request) => {
     return jsonError(req, 500, "Não foi possível consultar os documentos.");
   }
 });
-

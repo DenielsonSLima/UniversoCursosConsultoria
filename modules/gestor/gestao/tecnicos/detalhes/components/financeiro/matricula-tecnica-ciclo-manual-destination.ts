@@ -55,7 +55,9 @@ export const isIssuedCycleReceivable = (item: RecordValue, cycleNumber: number) 
   return (item.destinoCobranca === undefined || item.destinoCobranca === 'BANESE')
     && item.localSemBoletoComprovado !== true && item.localFeeWaiverProven !== true && item.emissaoBanese === 'EMITIDO'
     && (['PENDENTE', 'VENCIDO'].includes(String(item.status))
-      || (item.status === 'PAGO' && item.emissaoHistoricaComprovada === true));
+      || (item.status === 'PAGO' && item.emissaoHistoricaComprovada === true)
+      || (item.status === 'CANCELADO' && item.destinoCobranca === 'BANESE'
+        && item.emissaoHistoricaComprovada === true && item.renegotiatedSourceProven === true));
 };
 
 

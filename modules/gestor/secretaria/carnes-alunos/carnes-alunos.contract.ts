@@ -2,7 +2,7 @@ import type {
   BaneseDocumentGroup,
   BaneseDocumentGroupsResponse,
 } from './carnes-alunos.types';
-import { parseDocumentDiagnostics } from './carnes-alunos.diagnostics';
+import { parseDocumentDiagnostics } from './carnes-alunos.diagnostics.ts';
 
 const DATABASE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -90,6 +90,7 @@ const parseGroup = (value: unknown): BaneseDocumentGroup => {
   }
   return {
     id: groupId,
+    ...(row.cycleNumber === 1 || row.cycleNumber === 2 ? { cycleNumber: row.cycleNumber } : {}),
     representativeReceivableId,
     receivableIds,
     studentName: nonEmptyText(row.studentName, 'o nome do aluno'),
@@ -168,4 +169,3 @@ export const parseDocumentGroupsResponse = (value: unknown): BaneseDocumentGroup
     ...(payload.diagnostics === undefined ? {} : { diagnostics: parseDocumentDiagnostics(payload.diagnostics) }),
   };
 };
-

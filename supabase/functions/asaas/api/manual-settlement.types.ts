@@ -65,6 +65,7 @@ export interface ManualSettlementAttempt {
   remote_payment_link_id: string | null;
   requires_remote_cancellation: boolean;
   remote_canceled_at: string | null;
+  banese_intent_at?: string | null;
   receivable_snapshot: Record<string, unknown>;
   state: ManualSettlementState;
   lease_token: string | null;
@@ -86,6 +87,7 @@ export interface ManualSettlementResult {
   asaasPaymentLinkCanceled?: boolean;
   asaasPaymentId?: string | null;
   baneseCanceled?: boolean;
+  baneseExpired?: boolean;
   gatewayCanceled?: boolean;
   gatewayProvider?: string | null;
   gatewayPaymentId?: string | null;

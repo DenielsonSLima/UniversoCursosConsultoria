@@ -72,6 +72,7 @@ export interface AlunoFinancialItem {
   gateway_payment_method: string | null;
   gateway_payment_id: string | null;
   gateway_status: string | null;
+  bankDocumentRestriction?: string | null;
   gateway_bank_slip_url: string | null;
   gateway_invoice_url: string | null;
   gateway_boleto_linha_digitavel: string | null;

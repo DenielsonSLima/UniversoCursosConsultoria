@@ -1,3 +1,4 @@
+import { applyDocumentWindows, documentLastPaymentDate, unavailableInstrumentMessage } from "../banese/internal/document-windows.ts";
 import { hasScopedEadBoletoReadAccess, isIssuedPayableEadBoleto } from "./ead-read-access.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
@@ -176,7 +177,7 @@ Deno.serve(async (req: Request) => {
         tipo_lancamento, regra_financeira_dependencia_snapshot,
         gateway_boleto_issued_at,
         gateway_environment, gateway_payment_id, gateway_pix_payload, gateway_provider,
-        gateway_payment_method, gateway_last_error, data_pagamento,
+        gateway_payment_method, gateway_status, gateway_last_error, data_pagamento,
         gateway_pix_encoded_image, gateway_boleto_linha_digitavel,
         gateway_boleto_codigo_barras, gateway_boleto_nosso_numero,
         gateway_boleto_convenio, gateway_boleto_agencia,
@@ -243,6 +244,9 @@ Deno.serve(async (req: Request) => {
     }
 
     if (isOwner && isBankPaymentUnderReview(row)) throw new HttpError(409, bankPaymentReviewMessage);
+    if (!serviceContext && !(await applyDocumentWindows(admin, [row])).length) {
+      throw new HttpError(409, unavailableInstrumentMessage);
+    }
     const environment = row.gateway_environment === "production"
       ? "production"
       : "sandbox";
@@ -344,6 +348,7 @@ Deno.serve(async (req: Request) => {
           environment,
           documentKind: "boleto",
           description: row.descricao,
+          lastPaymentDate: documentLastPaymentDate(row),
           academicContext,
         }),
       financialTerms: {

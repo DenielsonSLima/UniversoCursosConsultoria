@@ -109,7 +109,7 @@ export interface ContasReceber {
   composicaoStatus?: string;
   composicaoProveniencia?: string;
   createdAt?: string;
-  tipoLancamento?: 'MATRICULA' | 'PARCELA' | 'REMATRICULA' | 'DEPENDENCIA' | 'OUTRO_CREDITO';
+  tipoLancamento?: 'MATRICULA' | 'PARCELA' | 'REMATRICULA' | 'DEPENDENCIA' | 'OUTRO_CREDITO' | 'RENEGOCIACAO';
   outrosCreditosPlanoId?: string;
   outrosCreditosPapel?: 'PARCELA' | 'MATRICULA' | 'REMATRICULA';
   parcelaNumero?: number;

@@ -8,6 +8,7 @@ import {
 } from "../../internal/financial-terms-response.ts";
 import { normalizeBaneseFinancialTerms } from "../../internal/financial-terms.ts";
 import { assertBaneseBankNumbers } from "../../internal/types.ts";
+import { assertTechnicalReceiptDeadline, requiresTechnicalDeadline } from "../../internal/technical-receipt-deadline.ts";
 import {
   type BaneseBoletoPayload,
   canonicalBanesePayerDocument,
@@ -53,6 +54,9 @@ export const boletoResultFromResponse = (
   };
   const { rawRecord, codigoBarras, linhaDigitavel } =
     validateBaneseBoletoResponse(raw, expected);
+  if (input.environment === "production" && requiresTechnicalDeadline(input.receivable)) {
+    assertTechnicalReceiptDeadline(rawRecord, payload.DataVencimento);
+  }
   const financialTerms = input.financialTerms
     ? assertBaneseFinancialTermsEqual(
       normalizeBaneseFinancialTerms({

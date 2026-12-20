@@ -5,9 +5,10 @@ export type Claim = {
   mode: 'CANCEL_ALLOWED' | 'CONFIRM_ONLY' | 'LOCAL' | 'COMPLETE' | 'BUSY' | 'FAILED_SAFE';
   leaseToken?: string; receivable?: Record<string, any>; payerDocument?: string;
   transactionId?: string; result?: any;
+  technicalTitle?: boolean; sourceFingerprint?: string; previousIntent?: boolean;
 };
 export type PaymentEvidence = {
-  remoteStatus: 'LOCAL' | 'CANCELED'; situationCode: 5 | null; confirmedAt: string;
+  remoteStatus: 'LOCAL' | 'CANCELED' | 'EXPIRED'; situationCode: 4 | 5 | null; confirmedAt: string;
   evidenceFingerprint: string; strictEffectivePayments: true; identityValidated: true;
   termsValidated: true; paymentsCount: 0; mutationAttempted: boolean; alreadyCanceled: boolean;
   convenio: string | null; nossoNumero: string | null;

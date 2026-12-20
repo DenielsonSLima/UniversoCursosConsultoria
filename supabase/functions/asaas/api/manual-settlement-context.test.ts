@@ -305,11 +305,15 @@ Deno.test("contexto fica auditável no snapshot e no evento inicial", () => {
       settleServiceSource.indexOf("resolveAttempt("),
     "a allowlist do contexto deve rodar antes de criar ou resolver tentativa",
   );
-  assert.ok(
-    settleServiceSource.indexOf("resolveAttempt(") <
-      settleServiceSource.indexOf("cancelRemoteTitleBeforeManualSettlement("),
-    "a tentativa validada deve anteceder qualquer cancelamento remoto",
-  );
+  for (const path of ["prepareStandardSettlement", "confirmTechnicalReceiptBank"]) {
+    const operation = settleServiceSource.indexOf(`await ${path}(`);
+    assert.ok(
+      settleServiceSource.indexOf("await resolveAttempt(") >= 0 &&
+        settleServiceSource.indexOf("await resolveAttempt(") < operation &&
+        operation < settleServiceSource.indexOf("await repository.finalize("),
+      `a tentativa validada deve anteceder ${path} e a baixa deve sucedê-la`,
+    );
+  }
   assert.match(
     serviceSource,
     /"STARTED",[\s\S]*?settlementContext: request\.settlementContext/,

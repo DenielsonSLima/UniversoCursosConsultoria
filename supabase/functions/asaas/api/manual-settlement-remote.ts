@@ -1,3 +1,4 @@
+import { manualSettlementAuditedReceivableSnapshot } from "./manual-settlement.repository.ts";
 import { cancelBaneseReceivableBeforeManualSettlement } from "../../gateways/api/banese-cancellation.ts";
 import {
   assertMercadoPagoManualSettlementAllowed,
@@ -7,6 +8,9 @@ import {
 import type {
   AsaasRuntime,
   ManualSettlementServiceDependencies,
+  ManualSettlementRepository,
+  ManualSettlementAttempt,
+  NormalizedManualSettlementRequest,
 } from "./manual-settlement.types.ts";
 
 const normalized = (value: unknown) => String(value || "").trim().toUpperCase();
@@ -297,3 +301,44 @@ export const assertNoKnownRemotePayment = (receivable: any) => {
     assertNotPaid(status, "provedor bancário");
   }
 };
+
+
+export async function prepareStandardSettlement(
+  dependencies: ManualSettlementServiceDependencies,
+  repository: ManualSettlementRepository,
+  request: NormalizedManualSettlementRequest,
+  attempt: ManualSettlementAttempt,
+  leaseToken: string,
+  receivable: any,
+) {
+  const remote = await cancelRemoteTitleBeforeManualSettlement(
+    dependencies,
+    receivable,
+  );
+  attempt = await repository.markRemoteReady(attempt.id, leaseToken, {
+    provider_code: remote.providerCode,
+    environment: remote.environment,
+    remote_payment_id: remote.remotePaymentId,
+    remote_payment_link_id: remote.remotePaymentLinkId,
+    requires_remote_cancellation: remote.required,
+    remote_canceled_at: remote.required ? new Date().toISOString() : null,
+    receivable_snapshot: manualSettlementAuditedReceivableSnapshot(
+      remote.receivable,
+      request.settlementContext,
+    ),
+  });
+  if (remote.required) {
+    await repository.appendEvent(
+      attempt.id,
+      dependencies.actor.id,
+      "REMOTE_CANCELED",
+      {
+        providerCode: remote.providerCode,
+        environment: remote.environment,
+        remotePaymentId: remote.remotePaymentId,
+        remotePaymentLinkId: remote.remotePaymentLinkId,
+      },
+    );
+  }
+  return attempt;
+}

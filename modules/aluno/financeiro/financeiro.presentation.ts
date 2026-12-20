@@ -99,6 +99,22 @@ export const normalizeAlunoEadPaymentMethod = (
   return 'PIX';
 };
 
+export function studentBankRestriction(item: AlunoFinancialItem | null) {
+  if (!item || item.modalidade !== 'TECNICO' || item.statusCode === 'EM_REVISAO') return null;
+  const reason = item.bankDocumentRestriction || (
+    item.gateway_provider === 'banese_card' && item.gateway_payment_method === 'BOLETO' &&
+    ['EXPIRED', '4'].includes(item.gateway_status || '') ? 'EXPIRED' : null
+  );
+  if (!reason) return null;
+  if (item.statusCode === 'PAGO') return 'Esta cobrança já foi paga. Consulte o recibo no Financeiro.';
+  if (reason === 'AGREEMENT_INACTIVE') return 'Acordo em conferência. Aguarde a liberação das parcelas pelo financeiro.';
+  if (reason === 'EXPIRED' || reason === 'LIMIT_PASSED')
+    return 'O prazo deste boleto acabou. Fale com a secretaria para regularizar o saldo.';
+  if (reason === 'CANCELED' || reason === 'CLOSED')
+    return 'Boleto encerrado. Consulte a secretaria antes de pagar.';
+  return 'Boleto em conferência. Aguarde a orientação do financeiro antes de pagar.';
+}
+
 export const isAlunoPaidThroughAsaas = (item: AlunoFinancialItem) => (
   item.statusCode === 'PAGO' && (
     String(item.origem_pagamento || '').toUpperCase() === 'ASAAS'

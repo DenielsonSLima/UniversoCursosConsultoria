@@ -63,6 +63,9 @@ export const cancelBaneseReceivableBeforeManualSettlement = async (
     if (receivable?.gateway_provider !== "banese_card") {
       throw new Error("A cobranca informada nao pertence ao Banese.");
     }
+    if (receivable.gateway_status === "EXPIRED") {
+      throw new Error("Boleto expirado sem comprovação do ciclo técnico. Confira a origem antes da baixa.");
+    }
     if (
       String(receivable.gateway_payment_method || "").toUpperCase() !== "BOLETO"
     ) {
@@ -119,6 +122,8 @@ export const cancelBaneseReceivableBeforeManualSettlement = async (
       {
         convenio,
         nossoNumero,
+        strictEffectivePayments: true,
+        confirmOnly: receivable.gateway_status === "CANCELED",
         onMutationStart: () => {
           remoteCancellationStarted = true;
         },

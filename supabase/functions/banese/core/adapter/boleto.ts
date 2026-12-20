@@ -16,6 +16,7 @@ import {
 } from "./boleto-response.ts";
 import { assertBanesePixRecoveryEligible } from "./boleto-pix-recovery-eligibility.ts";
 import { confirmBaneseBoletoFinancialTerms } from "./boleto-financial-terms.ts";
+import { assertTechnicalCreationIdentity, requiresTechnicalDeadline } from "../../internal/technical-receipt-deadline.ts";
 import {
   type AdapterCreateChargeInput,
   type AdapterCreateChargeResult,
@@ -35,6 +36,7 @@ import {
   sanitizedBoletoSnapshot,
 } from "./utils.ts";
 import {
+  assertPrintedBanesePix,
   normalizeBanesePixFromResponses,
   withRequiredBaneseProductionPix,
 } from "./boleto-pix-response.ts";
@@ -357,7 +359,8 @@ export const createBaneseBoletoCharge = async (
       await input.onCreationEvidence?.(globalThis.structuredClone(creationEvidence));
       let postLookupRaw: unknown | undefined;
       if (
-        creationPix && (!creationPix.pixPayload || !creationPix.pixEncodedImage)
+        creationPix && (!creationPix.pixPayload || !creationPix.pixEncodedImage ||
+          requiresTechnicalDeadline(input.receivable))
       ) {
         const lookup = await fetch(`${endpoint}/${nossoNumero}`, {
           headers: {
@@ -367,7 +370,7 @@ export const createBaneseBoletoCharge = async (
         postLookupRaw = await readResponseBody(lookup);
         if (!lookup.ok) {
           throw new BaneseAdapterError(
-            `O boleto foi criado, mas a consulta unica do QrCode falhou (${lookup.status}).`,
+            `O boleto foi criado, mas a consulta de confirmação falhou (${lookup.status}).`,
           );
         }
         validateBaneseBoletoResponse(postLookupRaw, {
@@ -402,6 +405,12 @@ export const createBaneseBoletoCharge = async (
         creationResponse: sanitizedBoletoSnapshot(raw),
       };
       if (!isProduction(input.environment)) return result;
+      if (requiresTechnicalDeadline(input.receivable)) {
+        assertTechnicalCreationIdentity(creationEvidence.request, creationEvidence.creationResponse, sanitizedBoletoSnapshot(confirmedRaw));
+        if (creationPix?.pixPayload) {
+          assertPrintedBanesePix([raw, confirmedRaw], input.amount, creationPix.pixPayload, true);
+        }
+      }
       const pix = creationPix?.pixPayload && creationPix.pixEncodedImage
         ? creationPix
         : await normalizeBanesePixFromResponses([

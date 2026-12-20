@@ -52,6 +52,7 @@ export type ManualCycleReceivableSummary = {
   status: string;
   emissaoBanese: string;
   emissaoHistoricaComprovada?: boolean;
+  renegotiatedSourceProven?: boolean;
   destinoCobranca?: "BANESE" | "LOCAL";
   localSemBoletoComprovado?: boolean;
   localFeeWaiverProven?: boolean;
@@ -272,7 +273,12 @@ const parseReceivableSummary = (
   }
   const waiverProven = item.localFeeWaiverProven === true;
   const canceled = stringValue(item.status).toUpperCase() === 'CANCELADO';
-  if ((waiverProven || canceled) && !(waiverProven && canceled && type === 'MATRICULA'
+  const transferred = item.renegotiatedSourceProven === true;
+  if (transferred && !(canceled && destination === "BANESE" && item.emissaoBanese === "EMITIDO"
+    && item.emissaoHistoricaComprovada === true && item.localSemBoletoComprovado !== true && !waiverProven)) {
+    throw new Error("A origem da renegociação não foi confirmada.");
+  }
+  if ((waiverProven || (canceled && !transferred)) && !(waiverProven && canceled && type === 'MATRICULA'
     && number === 0 && destination === 'LOCAL' && item.localSemBoletoComprovado === true
     && item.emissaoHistoricaComprovada !== true && item.emissaoBanese === 'NAO_APLICAVEL')) {
     throw new Error('Cancelamento local exige prova canônica de dispensa sem pagamento.');
@@ -288,6 +294,7 @@ const parseReceivableSummary = (
     status: stringValue(item.status).toUpperCase(),
     emissaoBanese: stringValue(item.emissaoBanese).toUpperCase(),
     emissaoHistoricaComprovada: item.emissaoHistoricaComprovada === true,
+    ...(transferred ? { renegotiatedSourceProven: true } : {}),
     destinoCobranca: destination as "BANESE" | "LOCAL",
     localSemBoletoComprovado: item.localSemBoletoComprovado === true,
     localFeeWaiverProven: waiverProven,

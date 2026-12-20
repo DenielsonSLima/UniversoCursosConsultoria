@@ -1,10 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Clock3, Info, Trash2 } from 'lucide-react';
+import { ArrowLeft, Clock3, Trash2 } from 'lucide-react';
 import { createRenegociacaoRequestId, formatCents, formatRenegociacaoDate } from '../renegociacoes.model';
 import { useRenegociacaoDialogFocus } from '../hooks/useRenegociacaoDialogFocus';
 import { useRenegociacaoMutations, useRenegociacaoProposal } from '../hooks/useRenegociacoesQueries';
 import type { DiscardRenegociacaoProposalInput } from '../renegociacoes.types';
+import ActivationPanel from './ActivationPanel';
+import { statusPresentation } from './ProposalCards';
 import CanonicalSummary from './CanonicalSummary';
 import DiscardProposalDialog from './DiscardProposalDialog';
 import { ErrorPanel, LoadingPanel } from './RenegociacaoPanels';
@@ -18,26 +20,20 @@ interface ProposalDetailProps {
 
 const ProposalDetail: React.FC<ProposalDetailProps> = ({ agreementId, poloId, onBack, onDiscarded }) => {
   const query = useRenegociacaoProposal(agreementId);
-  const { discard } = useRenegociacaoMutations(poloId);
+  const { discard, activate } = useRenegociacaoMutations(poloId);
   const [showDiscard, setShowDiscard] = useState(false);
   const [discardPayload, setDiscardPayload] = useState<DiscardRenegociacaoProposalInput | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const busyRef = useRef(false);
   const closeActionRef = useRef(onBack);
-  busyRef.current = discard.isPending;
+  const busy = discard.isPending || activate.isPending;
+  busyRef.current = busy;
   closeActionRef.current = onBack;
   useRenegociacaoDialogFocus({ isOpen: true, dialogRef, submittingRef: busyRef, closeRef: closeActionRef });
 
   const detail = query.data;
   const proposal = detail?.proposal;
-  const statusLabel =
-    proposal?.lifecycleStatus === 'CANCELED'
-      ? 'Proposta descartada'
-      : proposal?.lifecycleStatus === 'DRAFT'
-        ? 'Rascunho'
-        : proposal
-          ? 'Proposta salva'
-          : 'Detalhes da proposta';
+  const statusLabel = proposal ? statusPresentation[proposal.lifecycleStatus].label : 'Detalhes da proposta';
 
   const confirmDiscard = async (reason: string) => {
     if (!proposal) return;
@@ -65,7 +61,7 @@ const ProposalDetail: React.FC<ProposalDetailProps> = ({ agreementId, poloId, on
       role="dialog"
       aria-modal="true"
       aria-labelledby="renegociacao-detail-title"
-      aria-busy={query.isFetching || discard.isPending}
+      aria-busy={query.isFetching || busy}
       aria-hidden={showDiscard ? true : undefined}
       className="financial-dialog financial-dialog--fullscreen fixed inset-0 z-[2147482500] flex h-[100dvh] w-screen flex-col overflow-hidden bg-slate-50 text-slate-900 outline-none"
     >
@@ -74,7 +70,7 @@ const ProposalDetail: React.FC<ProposalDetailProps> = ({ agreementId, poloId, on
           <button
             type="button"
             onClick={onBack}
-            disabled={discard.isPending}
+            disabled={busy}
             aria-label="Fechar detalhes da proposta"
             className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-black uppercase tracking-wide text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-40"
           >
@@ -115,6 +111,7 @@ const ProposalDetail: React.FC<ProposalDetailProps> = ({ agreementId, poloId, on
                   {proposal.capabilities.canDiscard ? (
                     <button
                       type="button"
+                      disabled={busy || query.isFetching}
                       onClick={() => {
                         setDiscardPayload(null);
                         discard.reset();
@@ -132,13 +129,6 @@ const ProposalDetail: React.FC<ProposalDetailProps> = ({ agreementId, poloId, on
                   <HeaderValue label="Títulos" value={String(proposal.sourceCount)} />
                   <HeaderValue label="Primeiro vencimento" value={formatRenegociacaoDate(proposal.firstDueDate)} />
                 </dl>
-                <div className="mt-4 flex gap-2 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs font-medium text-blue-900">
-                  <Info size={16} className="shrink-0" />
-                  <p>
-                    A ativação e a emissão dos novos títulos ficarão disponíveis após a integração bancária. Nenhum
-                    título original foi alterado.
-                  </p>
-                </div>
               </section>
 
               <CanonicalSummary
@@ -148,6 +138,14 @@ const ProposalDetail: React.FC<ProposalDetailProps> = ({ agreementId, poloId, on
                 sourceItems={detail.sourceItems}
                 requiresApproval={detail.canonicalSnapshot.requiresApproval}
                 approvalReasons={detail.canonicalSnapshot.approvalReasons}
+              />
+
+              <ActivationPanel
+                key={proposal.id + proposal.version + proposal.proposalFingerprint}
+                proposal={proposal}
+                requiresApproval={detail.canonicalSnapshot.requiresApproval}
+                disabled={busy || query.isFetching}
+                activation={activate}
               />
 
               <section className="financial-data-surface rounded-2xl border border-slate-200 bg-white p-5">

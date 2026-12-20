@@ -93,6 +93,10 @@ test('matrícula LOCAL paga só representa baixa local; boleto pago exige prova 
   const bank = { ...item(1), status: 'PAGO', emissaoBanese: 'EMITIDO' };
   assert.equal(isIssuedCycleReceivable(bank, 1), false);
   assert.equal(isIssuedCycleReceivable({ ...bank, emissaoHistoricaComprovada: true }, 1), true);
+  const moved = { ...bank, destinoCobranca: 'BANESE', status: 'CANCELADO', emissaoHistoricaComprovada: true };
+  assert.equal(isIssuedCycleReceivable(moved, 1), false);
+  assert.equal(isIssuedCycleReceivable({ ...moved, renegotiatedSourceProven: true }, 1), true);
+  assert.equal(isIssuedCycleReceivable({ ...moved, renegotiatedSourceProven: 'true' }, 1), false);
   for (const patch of [{ valor: '0.00' }, { tipo: 'PARCELA' }, { numero: 1 },
     { emissaoBanese: 'EMITIDO' }, { emissaoHistoricaComprovada: true }]) {
     assert.equal(isProvenLocalEnrollment({ ...local(), ...patch }), false);

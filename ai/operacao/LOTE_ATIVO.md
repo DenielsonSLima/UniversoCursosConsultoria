@@ -1,7 +1,7 @@
 # Lote ativo
 
-## Lote: 2026-12-13-banese-quitacao-integral
+## Lote: 2026-12-20-banese-tecnico-prazo-e-acordos
 
-Objetivo: reconhecer automaticamente a quitação integral de mensalidades técnicas com diferença de até R$ 0,30 em relação ao valor contratual calculado para a data do pagamento.
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-13-banese-quitacao-integral.md`.
-Aceite: vincular as duas consultas ao título, validar as condições de recebimento, registrar uma única entrada pelo valor oficial e manter a revisão quando houver conflito. Conferir a decisão em produção por consulta de leitura.
+Objetivo: aplicar a regra de 60 dias do Técnico, preservar os carnês existentes e tratar recebimento e renegociação sem duplicidade.
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-20-banese-tecnico-prazo-e-acordos.md`.
+Aceite: publicar a versão 4.8.404 após validar prazo, histórico, recebimento e acordo. Conferir banco, funções e portal em produção. Preservar os títulos impressos e os saldos existentes.

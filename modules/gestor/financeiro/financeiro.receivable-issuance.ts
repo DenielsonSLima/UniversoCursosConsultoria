@@ -13,9 +13,28 @@ export const mapReceivableIssuance = (row: Record<string, any>): Pick<ContasRece
   };
 };
 
+export const receivableDisplayStatus = (item: ContasReceber) =>
+  item.status === 'PENDENTE' && item.operationCapabilities?.pastDue ? 'VENCIDO' : item.status;
+
 export const receivableIssuanceNotice = (item: ContasReceber) => {
   if (item.destinoCobranca === 'LOCAL') {
     return { title: 'Sem boleto', message: 'Matrícula registrada para recebimento sem emissão bancária.' };
+  }
+  const reason = item.operationCapabilities?.bankDocumentRestriction;
+  if (['PENDENTE', 'VENCIDO'].includes(item.status)) {
+    if (reason === 'AGREEMENT_INACTIVE') {
+      return { title: 'Acordo em ativação', message: 'Aguarde a confirmação das parcelas no banco.' };
+    }
+    if (reason === 'REVIEW') {
+      return { title: 'Boleto em conferência', message: 'O banco ainda não confirmou as condições para pagamento.' };
+    }
+    if (reason === 'LIMIT_PASSED' || reason === 'EXPIRED'
+      || (item.emissaoGerenciadaTurma && ['4', 'EXPIRED'].includes(String(item.asaasStatus).toUpperCase()))) {
+      return { title: 'Prazo do boleto encerrado', message: 'Saldo em aberto. Confirme o recebimento por outro meio antes de dar baixa.' };
+    }
+    if (reason === 'CANCELED') {
+      return { title: 'Boleto cancelado', message: 'O saldo restante continua em aberto.' };
+    }
   }
   if (item.emissaoGerenciadaTurma && item.emissaoCicloStatus !== 'EMITIDO') {
     return item.emissaoCicloStatus === 'REVISAO_MANUAL'
@@ -33,6 +52,10 @@ export const submitReceivableFromFinanceiro = async <T>(
 ): Promise<T> => {
   if (item.destinoCobranca === 'LOCAL') {
     throw new Error('Esta matrícula foi registrada sem boleto. Use Receber para registrar o pagamento.');
+  }
+  if (item.operationCapabilities?.bankDocumentRestriction ||
+    (item.emissaoGerenciadaTurma && ['4', 'EXPIRED'].includes(String(item.asaasStatus).toUpperCase()))) {
+    throw new Error('Este boleto já foi registrado. Confira o recebimento ou a renegociação.');
   }
   if (item.emissaoGerenciadaTurma) {
     throw new Error('A emissão desta cobrança é feita em Gestão → Turma → Financeiro. Use Retomar emissão para concluir o ciclo existente.');

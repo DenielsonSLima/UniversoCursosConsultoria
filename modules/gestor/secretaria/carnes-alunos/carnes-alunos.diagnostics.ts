@@ -49,6 +49,19 @@ export const parseDocumentDiagnostics = (value: unknown): BaneseDocumentDiagnost
 
 export class EnrollmentDocumentUnavailableError extends Error {}
 
+// Keep blocking duplicated scopes. Only two distinct, proven academic cycles
+// belonging to the same enrollment may be offered as alternatives.
+export const enrollmentDocumentChoices = (catalog: BaneseDocumentGroupsResponse, enrollmentId: string) => {
+  const groups = catalog.groups;
+  if (catalog.total !== 2 || groups.length !== 2 || catalog.diagnostics?.complete === false) return [];
+  const [a, b] = groups;
+  if (!a.cycleNumber || !b.cycleNumber || a.cycleNumber === b.cycleNumber ||
+    a.enrollmentId !== enrollmentId || b.enrollmentId !== enrollmentId ||
+    a.classId !== b.classId || a.courseId !== b.courseId ||
+    a.receivableIds.some(id => b.receivableIds.includes(id))) return [];
+  return [...groups].sort((left, right) => Number(left.cycleNumber) - Number(right.cycleNumber));
+};
+
 export const selectEnrollmentDocumentGroup = (
   catalog: BaneseDocumentGroupsResponse,
   enrollmentId: string,

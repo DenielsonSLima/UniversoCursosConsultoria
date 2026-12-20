@@ -81,6 +81,11 @@ export const useAlunoExtratoSettlement = ({ matriculaId, turmaId, canSettle, rec
       mutation.reset();
       setSelected({ ...item, turmaId, clienteNome: alunoNome });
     },
+    reviewClosed: () => {
+      setSelected(null);
+      toast.success('Tentativa encerrada', 'O débito continua aberto. Confira o comprovante antes de registrar um novo recebimento.');
+      void invalidate();
+    },
     close: () => { if (!inFlight.current) { mutation.reset(); setSelected(null); } },
     confirm: (payload: ManualSettlementPayload) => {
       if (!selected || !eligible || inFlight.current || accountsQuery.isFetching || accountsQuery.isError

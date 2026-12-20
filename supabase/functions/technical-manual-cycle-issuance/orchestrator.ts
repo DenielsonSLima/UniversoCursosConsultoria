@@ -43,9 +43,11 @@ const progressFrom = (context: ManualCycleContext): ManualCycleProgress => ({
   emRevisao: context.ciclo.emRevisao,
 });
 
-const isHistoricallyIssuedPaidItem = (
+const isProvenHistoricalItem = (
   item: ManualCycleContext['ciclo']['recebiveis'][number],
-) => item.status === 'PAGO' && item.emissaoBanese === 'EMITIDO'
+) => (item.status === 'PAGO' || (item.status === 'CANCELADO' && item.renegotiatedSourceProven === true
+    && item.destinoCobranca === 'BANESE' && !item.localFeeWaiverProven && !item.localSemBoletoComprovado))
+  && item.emissaoBanese === 'EMITIDO'
   && item.emissaoHistoricaComprovada === true;
 
 const isProvenLocalEnrollment = (
@@ -96,7 +98,7 @@ const assertRequestedContext = (
     (reviewedInstallments !== undefined
       && reviewedInstallments.some((item) => !installments.some((persisted) => persisted.chave === item.chave))) ||
     context.ciclo.recebiveis.some((item) => !['PENDENTE', 'VENCIDO'].includes(item.status)
-      && !isHistoricallyIssuedPaidItem(item) && !isProvenLocalEnrollment(item, context.ciclo.numero)) ||
+      && !isProvenHistoricalItem(item) && !isProvenLocalEnrollment(item, context.ciclo.numero)) ||
     (request.action === 'generate' && localCount !== (localRequested ? 1 : 0)) ||
     (expectedLeadCount !== null && leadItems.length !== expectedLeadCount)
   ) {
@@ -123,7 +125,7 @@ const assertFullyIssued = (context: ManualCycleContext) => {
   const expectedBankCount = context.ciclo.quantidadeBancaria ?? context.ciclo.quantidadeItens;
   const emitted = context.ciclo.recebiveis.filter((item) =>
     item.emissaoBanese === "EMITIDO" &&
-    (["PENDENTE", "VENCIDO"].includes(item.status) || isHistoricallyIssuedPaidItem(item))
+    (["PENDENTE", "VENCIDO"].includes(item.status) || isProvenHistoricalItem(item))
   );
   if (
     context.ciclo.emitidosBanese !== expectedBankCount ||
@@ -207,4 +209,3 @@ export const runManualCycleIssuance = async (
     throw await partialError(request, dependencies, error);
   }
 };
-

@@ -36,6 +36,19 @@ test('partial bank receipt persists intent before PUT and ledger only after GET 
   assert.deepEqual(await processReceipt(ATTEMPT, ID, h.dependencies), result);
   assert.deepEqual(h.calls, ['claim', 'get', 'start', 'put', 'confirm', 'complete']);
 });
+test('only a safe failure confirmed by the server allows editing without another PUT', async () => {
+  const replay = harness('FAILED_SAFE');
+  const safe = (e: unknown) => (e as { safeToEdit?: boolean }).safeToEdit === true;
+  await assert.rejects(processReceipt(ATTEMPT, ID, replay.dependencies), safe);
+  assert.deepEqual(replay.calls, ['claim']);
+  const h = harness();
+  h.dependencies.store.review = async () => ({ safeToEdit: true });
+  h.dependencies.bank = async () => { throw new Error('preflight'); };
+  await assert.rejects(processReceipt(ATTEMPT, ID, h.dependencies), safe);
+  h.dependencies.bank = async (_, start) => { await start(); throw new Error('timeout'); };
+  await assert.rejects(processReceipt(ATTEMPT, ID, h.dependencies), (error: unknown) => !safe(error));
+  assert.equal(h.calls.includes('complete'), false);
+});
 test('local receipt never touches bank', async () => {
   const h = harness('LOCAL'); await processReceipt(ATTEMPT, ID, h.dependencies);
   assert.deepEqual(h.calls, ['claim', 'complete']);

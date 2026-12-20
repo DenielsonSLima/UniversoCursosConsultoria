@@ -2,7 +2,7 @@ import React from 'react';
 import { mayOpenStudentPaymentOptions, usesRegisteredStudentPaymentChoices } from './alunoEadPaymentOptions';
 import { AlertTriangle, ChevronDown, CircleDollarSign, Clock, Copy, ExternalLink, GraduationCap, Percent, ReceiptText } from 'lucide-react';
 import { getBanesePaymentActionLabel, hasRegisteredBaneseBoleto } from './banese/banese-payment.utils';
-import { isAlunoPaidThroughAsaas } from './financeiro.presentation';
+import { isAlunoPaidThroughAsaas, studentBankRestriction } from './financeiro.presentation';
 import type { AlunoFinancialItem } from './financeiro.types';
 
 interface FinanceiroCardItemProps {
@@ -52,6 +52,7 @@ const FinanceiroCardItem: React.FC<FinanceiroCardItemProps> = ({
     return normalized || 'Forma não informada';
   };
 
+  const restriction = studentBankRestriction(installment);
   const renderActions = () => {
     const statusCode = installment.statusCode;
     if (statusCode === 'EM_REVISAO') return null;
@@ -61,8 +62,9 @@ const FinanceiroCardItem: React.FC<FinanceiroCardItemProps> = ({
       || installment.asaas_invoice_url;
 
     if (statusCode === 'ABERTO' || statusCode === 'ATRASADO') {
+      if (restriction) return <p className="max-w-72 text-xs font-medium text-amber-900">{restriction}</p>;
       if (isBaneseBoleto && onOpenBanesePayment) {
-        const usesChoices = Boolean(onPayNow && usesRegisteredStudentPaymentChoices(installment.modalidade));
+        const usesChoices = Boolean(onPayNow && installment.tipo_lancamento !== 'RENEGOCIACAO' && usesRegisteredStudentPaymentChoices(installment.modalidade));
         return (
           <button
             onClick={() => usesChoices ? onPayNow?.(installment) : onOpenBanesePayment(installment)}
@@ -213,7 +215,7 @@ const FinanceiroCardItem: React.FC<FinanceiroCardItemProps> = ({
                   {summary.hasDiscount ? `- ${formatCurrency(summary.punctualDiscount)}` : formatCurrency(0)}
                 </p>
               </div>
-              {installment.statusCode !== 'EM_REVISAO' && (
+              {installment.statusCode !== 'EM_REVISAO' && !restriction && (
                 <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 min-[390px]:col-span-2">
                   <span className="text-xs font-medium text-emerald-700">Pagando até o vencimento</span>
                   <p className="mt-1 text-lg font-medium text-emerald-700">{formatCurrency(summary.totalUntilDue)}</p>

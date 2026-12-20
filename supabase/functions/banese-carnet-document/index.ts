@@ -1,3 +1,4 @@
+import { applyDocumentWindows, technicalDocumentCycle, unavailableInstrumentMessage } from "../banese/internal/document-windows.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
   bearerTokenFromRequest,
@@ -203,14 +204,16 @@ const readRegisteredCarnetCandidates = async (
       : query.is("polo_id", null);
     const { data, error } = await query;
     if (error) throw error;
-    const pageRows = (data ?? []) as BaneseCarnetReceivableRow[];
+    const scoped = (data ?? []) as BaneseCarnetReceivableRow[];
+    const pageRows = (await applyDocumentWindows(admin, scoped)).filter(row =>
+      technicalDocumentCycle(row) === technicalDocumentCycle(selected));
     registeredRows = takeRegisteredBaneseCarnetCandidateRows([
       ...registeredRows,
       ...pageRows,
     ]);
     if (
       registeredRows.length > BANESE_CARNET_MAX_ITEMS ||
-      pageRows.length < CANDIDATE_QUERY_PAGE_SIZE
+      scoped.length < CANDIDATE_QUERY_PAGE_SIZE
     ) return registeredRows;
   }
   throw new HttpError(
@@ -296,6 +299,9 @@ Deno.serve(async (req: Request) => {
     const payer = payerData as Record<string, unknown>;
     await authorize(req, admin, payer, authenticatedUserId, text(selected.polo_id) || null,
       serviceContext ? serviceReadAllowed : null);
+    if (!serviceContext && !(await applyDocumentWindows(admin, [selected])).length) {
+      throw new HttpError(409, unavailableInstrumentMessage);
+    }
     // A service remains isolated from academic enrollment groups.
     const scope = serviceContext ? {
       issuerId: text(selected.gateway_issuer_polo_id),

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   IssuanceHttpError,
+  parseCycleContext,
   type ManualCycleContext,
   type ManualCycleIssuanceRequest,
 } from "./contract.ts";
@@ -406,3 +407,20 @@ Deno.test("registro local sem prova ou fora da matrícula C1 bloqueia antes de q
   }
 });
 
+Deno.test("ciclo parcialmente emitido preserva a origem renegociada e só registra o item faltante", async () => {
+  const cycle = (count: number, verified: unknown) => {
+    const source = contextAt(count);
+    Object.assign(source.ciclo.recebiveis[0], { status: "CANCELADO", emissaoHistoricaComprovada: true,
+      destinoCobranca: "BANESE", renegotiatedSourceProven: verified });
+    return parseCycleContext(source);
+  };
+  for (const bad of [false, null, undefined, "true"]) assert.throws(() => cycle(12, bad));
+  const initial = cycle(12, true);
+  let calls = 0;
+  const result = await runManualCycleIssuance({ ...request, action: "resume" }, {
+    preflight: async () => {}, prepare: async () => initial, resume: async () => initial,
+    issueReceivable: async () => { calls++; }, reload: async () => cycle(13, true),
+  });
+  assert.equal(result.ciclo.emitidosBanese, 13);
+  assert.equal(calls, 1);
+});

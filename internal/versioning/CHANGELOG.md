@@ -1,3 +1,7 @@
+## [4.8.404] - 2026-12-20
+
+- As novas emissões próprias do Técnico pedem ao Banese 60 dias após o vencimento. O saldo continua aberto quando o boleto perde a validade. O carnê separa os ciclos e mostra os documentos disponíveis. A baixa manual e a renegociação conferem o título e os pagamentos antes de prosseguir.
+
 ## [4.8.403] - 2026-12-15
 
 - O seletor Modelo de emissão em Adicionar serviço mostra e filtra por UF, sem exibir cidade. Quando o local depende do estabelecimento emissor, a UF vem da configuração fiscal desse estabelecimento. As regras de emissão não mudaram.

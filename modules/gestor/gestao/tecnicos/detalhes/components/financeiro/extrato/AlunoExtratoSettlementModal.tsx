@@ -1,10 +1,14 @@
 import React from 'react';
 import ManualSettlementModal from '../../../../../../financeiro/receber/components/manual-settlement/ManualSettlementModal';
+import { ExpiredReceiptReview } from './ExpiredReceiptReview';
 import type { AlunoExtratoSettlement } from './useAlunoExtratoSettlement';
 
 const AlunoExtratoSettlementModal: React.FC<{ controller: AlunoExtratoSettlement }> = ({ controller }) => {
   if (!controller.selected) return null;
-  return (
+  const expired = controller.selected.gatewayProvider === 'banese_card' &&
+    controller.selected.asaasStatus === 'EXPIRED' &&
+    controller.selected.operationCapabilities?.provenanceKind === 'NATIVE_ISSUED';
+  const form = (
     <ManualSettlementModal
       key={controller.selected.id}
       receivable={controller.selected}
@@ -16,6 +20,13 @@ const AlunoExtratoSettlementModal: React.FC<{ controller: AlunoExtratoSettlement
       onClose={controller.close}
       onConfirm={controller.confirm}
     />
+  );
+  if (!expired) return form;
+  return (
+    <ExpiredReceiptReview key={controller.selected.id} receivableId={controller.selected.id}
+      onClose={controller.close} onReviewed={controller.reviewClosed}>
+      {form}
+    </ExpiredReceiptReview>
   );
 };
 
