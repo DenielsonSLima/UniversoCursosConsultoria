@@ -26,6 +26,8 @@ import {
 } from './components/atividades-extra/atividadesExtraClasse.service';
 import { academicLifecycleKeys } from './academic-lifecycle.keys';
 import {
+  canAccessFinanceiroTab,
+  canAccessGestorModule,
   canAccessGestaoTurmaTab,
   getEffectiveGestaoTurmaTabs,
   type GestorPermissions,
@@ -133,6 +135,7 @@ const TurmaTecnicoDetalhes: React.FC<TurmaTecnicoDetalhesProps> = ({
       case 'atividades': return <AtividadesExtraClasse turmaId={turma.id} cursoId={turma.cursoId} modo="GESTOR" />;
       case 'diarios': return <TurmaDiarios turma={turma} gestorContextId={gestorContextId} />;
       case 'financeiro': return <TurmaFinanceiro key={turma.id} turma={turma} canSettleEnrollment={canSettleEnrollment}
+        canAccessRenegotiations={canAccessGestorModule(permissions, 'financeiro') && canAccessFinanceiroTab(permissions, 'receber')}
         initialMatriculaId={financialTarget?.turmaId === turma.id ? financialTarget.matriculaId : undefined} />;
       case 'vacinas': return <TurmaVacinas turma={turma} />;
       case 'estagio': return (

@@ -1,5 +1,6 @@
 import type { ContasReceber } from './financeiro.types';
 import { hasProescEvidence } from './financeiro.proesc-evidence';
+import { financialSectionSearch } from './financeiro-sections';
 
 const issuanceStates = new Set(['EMITIDO', 'PENDENTE', 'REVISAO', 'REVISAO_MANUAL', 'NAO_APLICAVEL']);
 
@@ -16,7 +17,19 @@ export const mapReceivableIssuance = (row: Record<string, any>): Pick<ContasRece
 export const receivableDisplayStatus = (item: ContasReceber) =>
   item.status === 'PENDENTE' && item.operationCapabilities?.pastDue ? 'VENCIDO' : item.status;
 
-export const receivableIssuanceNotice = (item: ContasReceber) => {
+const documentDeadlinePassed = (reason?: string) =>
+  reason === 'TECHNICAL_60_DAYS_PASSED' || reason === 'LIMIT_PASSED' || reason === 'EXPIRED';
+
+export const restrictedTitleNegotiationLink = (item: ContasReceber, hasFinanceAccess: boolean) => {
+  const caps = item.operationCapabilities;
+  if (!hasFinanceAccess || !item.matriculaId || !item.poloId || !['PENDENTE', 'VENCIDO'].includes(item.status)
+    || caps?.sourceSystem !== 'BANESE' || caps.provenanceKind !== 'NATIVE_ISSUED'
+    || caps.canRenegotiate !== true || caps.bankDocumentReviewOnly || item.tipoLancamento === 'RENEGOCIACAO'
+    || !documentDeadlinePassed(caps.bankDocumentRestriction) || hasProescEvidence(item)) return null;
+  return financialSectionSearch('', 'renegociacoes');
+};
+
+export const receivableIssuanceNotice = (item: ContasReceber, hasReceiptAccess = true) => {
   if (item.destinoCobranca === 'LOCAL') {
     return { title: 'Sem boleto', message: 'Matrícula registrada para recebimento sem emissão bancária.' };
   }
@@ -28,9 +41,19 @@ export const receivableIssuanceNotice = (item: ContasReceber) => {
     if (reason === 'REVIEW') {
       return { title: 'Boleto em conferência', message: 'O banco ainda não confirmou as condições para pagamento.' };
     }
-    if (reason === 'LIMIT_PASSED' || reason === 'EXPIRED'
+    if (documentDeadlinePassed(reason)
       || (item.emissaoGerenciadaTurma && ['4', 'EXPIRED'].includes(String(item.asaasStatus).toUpperCase()))) {
-      return { title: 'Prazo do boleto encerrado', message: 'Saldo em aberto. Confirme o recebimento por outro meio antes de dar baixa.' };
+      if (item.cursoModalidade === 'EAD' || item.optionalEadCheckoutStatus) {
+        return { title: 'Prazo do boleto encerrado', message: 'Aguarde a confirmação do banco antes de iniciar outra compra.' };
+      }
+      const title = reason === 'TECHNICAL_60_DAYS_PASSED'
+        ? 'Já passaram 60 dias do vencimento' : 'Prazo do boleto encerrado';
+      const canReceive = hasReceiptAccess && item.operationCapabilities?.canSettle === true
+        && !item.operationCapabilities.bankDocumentReviewOnly;
+      const guidance = canReceive
+        ? 'Só dê baixa manual se já confirmou o pagamento por outro meio.'
+        : 'Solicite a conferência do título ao Financeiro.';
+      return { title, message: `Boleto e Pix indisponíveis. O saldo continua em aberto. ${guidance}` };
     }
     if (reason === 'CANCELED') {
       return { title: 'Boleto cancelado', message: 'O saldo restante continua em aberto.' };

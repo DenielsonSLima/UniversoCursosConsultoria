@@ -8,6 +8,17 @@ export const buildGatewayChargeInput = (
   financialTerms: GatewayChargeInput["financialTerms"] = null,
 ): GatewayChargeInput => {
   const baseUrl = publicBaseUrl();
+  // Only the canonical optional purchase owns this deadline. Never change
+  // gateway-wide defaults, an existing registration or another modality.
+  const attempt = context.checkoutAttempt;
+  const baneseBoleto = context.route.providerCode === "banese_card" &&
+    context.charge.method === "BOLETO";
+  const optionalPurchase = baneseBoleto && attempt?.action === "CREATE";
+  if (optionalPurchase && (!attempt.attemptId || !attempt.receivableId ||
+    attempt.attemptId !== receivable?.ead_checkout_attempt_id ||
+    attempt.receivableId !== receivable?.id || attempt.matriculaId !== receivable?.matricula_id)) {
+    throw new Error("O boleto não corresponde à reserva da compra EAD.");
+  }
   return {
     admin: context.admin,
     supabaseUrl: context.supabaseUrl,
@@ -15,7 +26,9 @@ export const buildGatewayChargeInput = (
     credentialId: context.route.credentialId,
     environment: context.environment,
     paymentMethod: context.charge.method,
-    receivable,
+    receivable: optionalPurchase
+      ? { ...receivable, quantidadeDiasBaixaDevolucao: 7 }
+      : receivable,
     payer: {
       id: context.aluno.id,
       name: context.aluno.nome,
@@ -40,7 +53,6 @@ export const buildGatewayChargeInput = (
     financialTerms,
     // Este builder pertence exclusivamente ao checkout EAD. O opt-in ainda e
     // restrito ao BolePix Banese para nao relaxar nenhum outro adaptador.
-    allowPendingBolePix: context.route.providerCode === "banese_card" &&
-      context.charge.method === "BOLETO",
+    allowPendingBolePix: baneseBoleto,
   };
 };

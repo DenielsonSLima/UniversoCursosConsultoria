@@ -1,4 +1,4 @@
-import { applyDocumentWindows, technicalDocumentCycle, unavailableInstrumentMessage } from "../banese/internal/document-windows.ts";
+import { applyDocumentWindows, technicalDocumentCycle, documentRestriction } from "../banese/internal/document-windows.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
   bearerTokenFromRequest,
@@ -300,7 +300,7 @@ Deno.serve(async (req: Request) => {
     await authorize(req, admin, payer, authenticatedUserId, text(selected.polo_id) || null,
       serviceContext ? serviceReadAllowed : null);
     if (!serviceContext && !(await applyDocumentWindows(admin, [selected])).length) {
-      throw new HttpError(409, unavailableInstrumentMessage);
+      return Response.json(documentRestriction(selected), { status: 409, headers: secureHeaders(req) });
     }
     // A service remains isolated from academic enrollment groups.
     const scope = serviceContext ? {

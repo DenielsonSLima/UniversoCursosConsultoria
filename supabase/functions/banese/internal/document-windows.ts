@@ -1,4 +1,4 @@
-type Window = { reason?: string; cycle?: string; lastPaymentDate?: string };
+type Window = { reason?: string; cycle?: string; lastPaymentDate?: string; policy?: string };
 type Title = {
   id: string;
   matricula_id: string | null;
@@ -42,3 +42,22 @@ export const canPresentPaymentInstrument = (row: Title) =>
 
 export const unavailableInstrumentMessage =
   "Este boleto não está disponível para pagamento. Consulte o Financeiro para conferir o saldo.";
+
+// Only expose the window after checking identity and ownership. This response
+// may be read by a student, so it must not grant or imply manager permissions.
+export function documentRestriction(row: Title) {
+  const win = row.paymentWindow;
+  const reason = win?.reason ?? "UNAVAILABLE";
+  const pastDeadline = ["LIMIT_PASSED", "EXPIRED", "TECHNICAL_60_DAYS_PASSED"].includes(reason);
+  let error = unavailableInstrumentMessage;
+  if (pastDeadline && win?.policy === "EAD") {
+    error = "O prazo desta compra EAD terminou. Aguarde a confirmação do banco antes de tentar uma nova compra.";
+  } else if (reason === "TECHNICAL_60_DAYS_PASSED") {
+    error = "Já passaram 60 dias do vencimento. O boleto e o Pix estão indisponíveis no portal. Procure o Financeiro para regularizar o saldo.";
+  } else if (pastDeadline) {
+    error = "O prazo deste boleto e do Pix terminou. Procure o Financeiro para regularizar o saldo.";
+  } else if (reason === "REVIEW") {
+    error = "Cobrança em conferência. Aguarde a verificação do Financeiro antes de pagar.";
+  }
+  return { error, code: reason, reason, lastPaymentDate: win?.lastPaymentDate ?? null };
+}

@@ -1,8 +1,8 @@
 {
-  "version": "4.8.404",
+  "version": "4.8.405",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 413,
+  "revision": 414,
   "releasedAt": "2026-12-20",
-  "summary": "Separa o saldo técnico do prazo do boleto e protege a baixa manual e a renegociação no Banese"
+  "summary": "Conta o prazo de boleto e Pix pelo vencimento e orienta o gestor na baixa ou renegociação"
 }

@@ -1,4 +1,4 @@
-import { applyDocumentWindows, documentLastPaymentDate, unavailableInstrumentMessage } from "../banese/internal/document-windows.ts";
+import { applyDocumentWindows, documentLastPaymentDate, documentRestriction } from "../banese/internal/document-windows.ts";
 import { hasScopedEadBoletoReadAccess, isIssuedPayableEadBoleto } from "./ead-read-access.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
@@ -245,7 +245,7 @@ Deno.serve(async (req: Request) => {
 
     if (isOwner && isBankPaymentUnderReview(row)) throw new HttpError(409, bankPaymentReviewMessage);
     if (!serviceContext && !(await applyDocumentWindows(admin, [row])).length) {
-      throw new HttpError(409, unavailableInstrumentMessage);
+      return Response.json(documentRestriction(row), { status: 409, headers: secureHeaders(req) });
     }
     const environment = row.gateway_environment === "production"
       ? "production"

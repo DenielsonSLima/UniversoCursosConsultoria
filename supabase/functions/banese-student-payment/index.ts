@@ -1,4 +1,4 @@
-import { applyDocumentWindows, technicalDocumentCycle, unavailableInstrumentMessage } from "../banese/internal/document-windows.ts";
+import { applyDocumentWindows, technicalDocumentCycle, documentRestriction } from "../banese/internal/document-windows.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
   buildCorsHeaders,
@@ -211,6 +211,10 @@ Deno.serve(async (req: Request) => {
       const admin = createClient(supabaseUrl, serviceRoleKey, {
         auth: { persistSession: false, autoRefreshToken: false },
       });
+      if (paymentCourseModality(selected) === "EAD" &&
+        !(await applyDocumentWindows(admin, [selected])).length) {
+        return secureJson(documentRestriction(selected), 409, req);
+      }
       const recovery = await recoverMissingEadBanesePix(admin, {
         courseModality: paymentCourseModality(selected),
         receivable: selected,
@@ -222,7 +226,7 @@ Deno.serve(async (req: Request) => {
     const candidates = await readGroupCandidates(client, selected);
     let installments = candidates;
     const modality = paymentCourseModality(selected);
-    if (modality === "TECNICO" || selected.tipo_lancamento === "RENEGOCIACAO" ||
+    if (modality === "EAD" || modality === "TECNICO" || selected.tipo_lancamento === "RENEGOCIACAO" ||
       (!modality && selected.matricula_id && ["PARCELA", "MATRICULA", "REMATRICULA"].includes(selected.tipo_lancamento ?? ""))) {
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
       if (!serviceKey) throw new HttpError(503, "Conferência do boleto indisponível.");
@@ -230,7 +234,7 @@ Deno.serve(async (req: Request) => {
         auth: { persistSession: false, autoRefreshToken: false },
       });
       const eligible = await applyDocumentWindows(reader, [selected, ...candidates.filter(c => c.id !== selected.id)]);
-      if (!eligible.some(row => row.id === selected.id)) throw new HttpError(409, unavailableInstrumentMessage);
+      if (!eligible.some(row => row.id === selected.id)) return secureJson(documentRestriction(selected), 409, req);
       installments = selectSafeInstallmentRows(selected,
         eligible.filter(row => technicalDocumentCycle(row) === technicalDocumentCycle(selected)));
     }

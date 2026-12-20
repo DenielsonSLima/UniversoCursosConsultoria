@@ -11,7 +11,7 @@ import {
 import type { ContasReceber } from '../../../financeiro.service';
 import { baneseCancellationLabel } from '../../../financeiro.operation-capabilities';
 import { hasProescEvidence, isProescPaymentUnderReview } from '../../../financeiro.proesc-evidence';
-import { receivableDisplayStatus, receivableIssuanceNotice } from '../../../financeiro.receivable-issuance';
+import { receivableDisplayStatus, receivableIssuanceNotice, restrictedTitleNegotiationLink } from '../../../financeiro.receivable-issuance';
 import { formatEnrollment } from './modalidade-receber.enrollment';
 import { ManualSettlementAudit } from './ManualSettlementAudit';
 import { FinancialPaymentBalance, hasPartialPayment } from '../../../settlements/financial-payment.presentation';
@@ -170,6 +170,8 @@ export const ReceivableActionButtons: React.FC<ItemProps> = ({ item, actions }) 
   const externalHistoryWithoutGateway = !gatewayCode
     && (item.origemPagamento === 'SISTEMA_ANTERIOR' || hasProescEvidence(item));
   const issuanceNotice = receivableIssuanceNotice(item);
+  // A Receber and Renegociações share the same financial section permission.
+  const negotiate = restrictedTitleNegotiationLink(item, !isBaneseIdentityQuarantine);
 
   return (
     <div className="grid w-full max-w-[180px] grid-cols-2 gap-2">
@@ -185,9 +187,12 @@ export const ReceivableActionButtons: React.FC<ItemProps> = ({ item, actions }) 
         {item.operationCapabilities?.readOnlyReason || 'Recebimento indisponível para este título.'}
       </span>}
       {issuanceNotice ? (
-        <div className="col-span-2 rounded-xl bg-slate-50 px-3 py-2 text-center" role="status">
-          <p className="text-[10px] font-black text-slate-700">{issuanceNotice.title}</p>
-          <p className="mt-1 text-[10px] font-medium leading-relaxed text-slate-500">{issuanceNotice.message}</p>
+        <div className="col-span-2 rounded-lg bg-slate-50 px-3 py-2 text-center" role="status">
+          <p className="text-xs font-semibold text-slate-800">{issuanceNotice.title}</p>
+          <p className="mt-1 text-xs font-medium leading-relaxed text-slate-600">{issuanceNotice.message}</p>
+          {negotiate && <a className="mt-2 inline-block text-xs font-semibold text-blue-800 underline" href={negotiate}>
+            Renegociar no Financeiro
+          </a>}
         </div>
       ) : isBaneseIdentityQuarantine ? null : hasExternalChargeUrl || canOpenBanese ? (
         <>

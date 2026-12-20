@@ -34,6 +34,7 @@ export async function identityHandlerFixture(endpoint, options = {}) {
     gateway_financial_terms_confirmed_at: '2026-10-01T12:00:00Z',
     gateway_financial_terms: { nominalAmount: 279.90, dueDate: '2026-10-15' },
     valor: 279.90, data_vencimento: '2026-10-15',
+    ...(options.ead ? { tipo_lancamento: 'MATRICULA', turmas: { cursos: { modalidade: 'EAD' } } } : {}),
   };
   const rows = {
     parceiros: [student],
@@ -72,7 +73,8 @@ export async function identityHandlerFixture(endpoint, options = {}) {
       assert.deepEqual(Object.keys(args), ['p_ids']);
       assert.deepEqual(Array.from(args.p_ids), [PAYMENT_ID]);
       trace.rpcs.push({ name, args });
-      return { data: { [PAYMENT_ID]: { cycle: '1', reason: options.windowReason } }, error: null };
+      const window = options.ead ? { policy: 'EAD' } : { cycle: '1' };
+      return { data: { [PAYMENT_ID]: { ...window, reason: options.windowReason } }, error: null };
     }
     assert.equal(name,'get_nfse_service_boleto_context_internal');
     assert.deepEqual(Object.keys(args),['p_receivable_id']);

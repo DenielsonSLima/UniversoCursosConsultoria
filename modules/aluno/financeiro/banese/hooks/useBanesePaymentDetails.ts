@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../../../../lib/supabase';
+import { BaneseDocumentRestrictionError, readBaneseDocumentError } from '../../../../shared/banese-document-error';
 import type { BaneseFinancialTerms, BanesePaymentRecord } from '../banese-payment.types';
 
 interface UseBanesePaymentDetailsOptions {
@@ -39,12 +40,6 @@ type StudentPaymentDto = {
   installments: StudentChargeDto[];
   group: { marker: string; kind: 'single' | 'carnet'; installmentCount: number };
   payer: { name: string; documentMasked: string };
-};
-
-const functionErrorMessage = async (error: unknown) => {
-  const context = (error as { context?: { json?: () => Promise<{ error?: string }> } })?.context;
-  const body = context?.json ? await context.json().catch(() => null) : null;
-  return body?.error || (error instanceof Error ? error.message : 'Não foi possível carregar a cobrança Banese.');
 };
 
 const assertPaymentDto = (value: unknown): StudentPaymentDto => {
@@ -107,13 +102,14 @@ const useBanesePaymentDetails = ({
       body: { action: 'get', receivableId: paymentId },
       signal,
     });
-    if (error) throw new Error(await functionErrorMessage(error));
+    if (error) throw await readBaneseDocumentError(error, 'Não foi possível carregar a cobrança Banese.');
     if (data?.error) throw new Error(String(data.error));
     const dto = assertPaymentDto(data?.data);
     return dto.installments.map((charge) => mapCharge(charge, dto));
   },
   staleTime: 15_000,
-  refetchInterval: 30_000,
+  retry: (count, error) => !(error instanceof BaneseDocumentRestrictionError) && count < 1,
+  refetchInterval: query => query.state.error instanceof BaneseDocumentRestrictionError ? false : 30_000,
   refetchIntervalInBackground: false,
   refetchOnWindowFocus: true,
 });

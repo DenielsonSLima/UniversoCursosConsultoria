@@ -1,13 +1,5 @@
 import { supabase } from '../../../../../lib/supabase';
-
-const readFunctionError = async (error: unknown) => {
-  const context = (error as {
-    context?: { json?: () => Promise<{ error?: string }> };
-  })?.context;
-  const body = context?.json ? await context.json().catch(() => null) : null;
-  return body?.error
-    || (error instanceof Error ? error.message : 'Não foi possível gerar o boleto Banese.');
-};
+import { BaneseDocumentRestrictionError, readBaneseDocumentError } from '../../../../shared/banese-document-error';
 
 export const gestorBanesePaymentService = {
   async openBoletoPdfInNewTab(receivableId: string, preparedTab?: Window | null): Promise<void> {
@@ -32,7 +24,7 @@ export const gestorBanesePaymentService = {
         'banese-boleto-document',
         { body: { receivableId } },
       );
-      if (error) throw new Error(await readFunctionError(error));
+      if (error) throw await readBaneseDocumentError(error, 'Não foi possível gerar o boleto Banese.');
       if (!(data instanceof Blob) || !data.type.toLowerCase().includes('application/pdf')) {
         throw new Error('O servidor não retornou um PDF Banese válido.');
       }
@@ -45,7 +37,10 @@ export const gestorBanesePaymentService = {
       printTab.document.body.textContent = '';
       const message = printTab.document.createElement('main');
       message.style.cssText = 'min-height:100vh;display:grid;place-items:center;padding:32px;background:#eef2f6;color:#001a33;font-family:Arial,sans-serif;text-align:center';
-      message.textContent = 'Não foi possível montar este boleto com segurança. Volte ao Portal de Gestão e confira a mensagem apresentada.';
+      message.setAttribute('role', 'status');
+      message.textContent = error instanceof BaneseDocumentRestrictionError
+        ? error.message
+        : 'Não foi possível montar este boleto com segurança. Volte ao Portal de Gestão e confira a mensagem apresentada.';
       printTab.document.body.appendChild(message);
       throw error;
     }

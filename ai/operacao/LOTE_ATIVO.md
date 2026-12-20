@@ -1,7 +1,7 @@
 # Lote ativo
 
-## Lote: 2026-12-20-banese-tecnico-prazo-e-acordos
+## Lote: 2026-12-20-prazos-ead-e-tecnico
 
-Objetivo: aplicar a regra de 60 dias do Técnico, preservar os carnês existentes e tratar recebimento e renegociação sem duplicidade.
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-20-banese-tecnico-prazo-e-acordos.md`.
-Aceite: publicar a versão 4.8.404 após validar prazo, histórico, recebimento e acordo. Conferir banco, funções e portal em produção. Preservar os títulos impressos e os saldos existentes.
+Objetivo: unificar a janela de pagamento por vencimento do EAD e do Técnico.
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-20-prazos-ead-e-tecnico.md`.
+Aceite: publicar a versão 4.8.405 com os limites de 7 e 60 dias inclusivos, bloqueio de links antigos e orientação para o gestor. Conferir banco, funções e portal. Preservar carnês, saldos e conciliação.
