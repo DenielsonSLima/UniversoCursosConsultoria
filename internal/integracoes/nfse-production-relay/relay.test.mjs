@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
+import { EventEmitter } from 'node:events';
+import { createProductionRelayTransport } from './transport.js';
 import { createProductionRelayHandler } from './handler.js';
 import { parseProductionRelayCommand, SEFIN_PRODUCTION_BASE } from './contract.js';
 import { relaySigningText } from '../nfse-relay/auth.js';
@@ -46,4 +48,48 @@ test('private production channel uses its own key, authenticates bytes, denies b
   const homoOnly = createProductionRelayHandler({ env: { VERCEL_ENV: 'preview', NFSE_HOMOLOGATION_RELAY_KEY: key }, now: () => now });
   assert.equal((await homoOnly(signed(command('GET', '/swagger/docs/v1')))).status, 503);
   assert.equal(called, 1);
+});
+
+test('NT009 selects only the signed layout and its fixed upstream, including numeric 1.02 keys', async () => {
+  const urls = [];
+  const transport = createProductionRelayTransport((url, options, callback) => {
+    urls.push([options.method, url]);
+    const req = new EventEmitter();
+    req.write = () => {};
+    req.end = () => {
+      const res = Object.assign(new EventEmitter(), { statusCode: 200 });
+      callback(res);
+      res.emit('data', Buffer.from('{}'));
+      res.emit('end');
+    };
+    return req;
+  });
+  const handler = createProductionRelayHandler({ env: { VERCEL_ENV: 'preview', NFSE_PRODUCTION_RELAY_KEY: key },
+    now: () => now, transport });
+  const key102 = '1'.repeat(45) + 'AB9D0';
+  const requests = [
+    command('GET', '/swagger/docs/v1'),
+    command('GET', `/dps/${dps}`),
+    command('GET', `/nfse/${note}`),
+    command('GET', `/nfse/${key102}/eventos/101101/1`),
+    command('POST', `/nfse/${key102}/eventos`, '{}'),
+    command('POST', '/nfse', '{}'),
+  ];
+  for (const [index, item] of requests.entries()) {
+    const request = signed({ ...item, schemaVersion: '1.02' }, `00000000-0000-0000-0000-00000000000${index + 1}`);
+    assert.equal((await handler(request)).status, 200);
+  }
+  await transport(command('GET', `/nfse/${note}`));
+  assert.deepEqual(urls, [
+    ...requests.map(item => [item.method, 'https://sefin.nfse.gov.br/v2' + item.path]),
+    ['GET', 'https://sefin.nfse.gov.br/SefinNacional/nfse/' + note],
+  ]);
+  for (const schemaVersion of [null, false, '1.03', '/', 'https://other.example']) {
+    assert.throws(() => parseProductionRelayCommand({ ...requests[0], schemaVersion }));
+  }
+  assert.throws(() => parseProductionRelayCommand(requests[3]));
+  for (const path of ['/v2/nfse', '/swagger/v1/swaggerXjson', '/nfse/' + 'A'.repeat(50),
+    '/nfse/' + key102.toLowerCase(), '/nfse/' + key102 + '?v=1.01', '/nfse/' + key102.slice(0, 49) + 'Z']) {
+    assert.throws(() => parseProductionRelayCommand({ ...command('GET', path), schemaVersion: '1.02' }));
+  }
 });
