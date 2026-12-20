@@ -3,6 +3,8 @@
 - A compra opcional EAD pelo Banese aceita pagamento até sete dias após o vencimento. No Técnico, o portal limita o boleto e o Pix a 60 dias após o vencimento da parcela. O limite bancário anterior prevalece.
 - Links antigos mostram o motivo do bloqueio. O gestor vê as opções de recebimento e renegociação disponíveis para cada título, com conferência de importados. Os carnês existentes são preservados.
 
+Histórico [4.8.332](./changelog/2026-12-20-versao-4-8-332.md).
+
 ## [4.8.404] - 2026-12-20
 
 - As novas emissões próprias do Técnico pedem ao Banese 60 dias após o vencimento. O saldo continua aberto quando o boleto perde a validade. O carnê separa os ciclos e mostra os documentos disponíveis. A baixa manual e a renegociação conferem o título e os pagamentos antes de prosseguir.
@@ -495,5 +497,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - Documentos abaixo de Financeiro e carteirinha entre os primeiros documentos rápidos.
 - Meus cursos, catálogo, inscrição, sala EAD, prova e certificado com interface mais leve.
 - Cobranças com ação em destaque, Pix e boleto priorizados e detalhes recolhíveis.
-
-Histórico [4.8.332](./changelog/2026-12-20-versao-4-8-332.md).
