@@ -13,6 +13,7 @@ Publicar a compatibilidade com 1.01 e 1.02 descrita na [etapa local](./2026-12-1
 - A prévia transacional foi revertida antes da aplicação. Banco conferido nas versões 20261220221319, 20261220221328 e 20261220221334. Catálogo com 28 indicadores da nova versão, funções internas protegidas e cinco modelos ativos preservados. As 62 autorizações nativas existentes passaram na conferência de identidade da operação e do XML. A leitura da nota importada preservou a chave. A validação estrutural não atesta a cadeia de confiança do certificado.
 - Canal privado na branch dedicada `fiscal-relay-stable`, revisão `e5ce86ce53a9`, pronto no alias já autorizado. Apenas os três arquivos de transporte e teste do manifesto foram atualizados nessa branch. O portal e a fonte canônica do canal seguem juntos na principal.
 - Conferidas por leitura as funções de conciliação v4, saúde v3 e emissão individual v36, com autenticação preservada. Nenhuma transmissão, emissão ou anulação de nota real. Não foi usado navegador para esta entrega.
+- A regressão do catálogo compara os 26 indicadores anteriores com a referência da versão de novembro. Em banco isolado, a atualização confere os 28 indicadores atuais e a retenção de cinco históricos. Os oito testes das duas etapas passaram.
 
 ## Limites e ativação
 
@@ -20,7 +21,7 @@ A seleção geral de 1.02 continua pendente de confirmação do contrato v2 por 
 
 ## Manifesto explícito
 
-Total: 89 arquivos
+Total: 90 arquivos
 
 - `ai/operacao/LOTE_ATIVO.md`
 - `ai/operacao/qualidade/limite-linhas-manifestos.json`
@@ -110,4 +111,5 @@ Total: 89 arquivos
 - `supabase/migrations/20261220221319_nfse_nt009_keys.sql`
 - `supabase/migrations/20261220221328_nfse_nt009_operation_proof.sql`
 - `supabase/migrations/20261220221334_nfse_nt009_operation_catalog.sql`
+- `supabase/tests/nfse_model_complete_catalog.isolated.test.mjs`
 - `supabase/tests/nfse_nt009.isolated.test.mjs`
