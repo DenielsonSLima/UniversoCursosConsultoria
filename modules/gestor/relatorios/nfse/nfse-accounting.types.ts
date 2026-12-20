@@ -1,6 +1,7 @@
 import { parseIndicators, parsePoloStatuses, type NfseTaxIndicator, type NfsePoloStatus } from './nfse-accounting.indicators';
 import type { NfseScope } from '../../emissor-nfse/types/nfse.types';
 import { NfseContractError } from '../../emissor-nfse/services/nfse.errors';
+import { isNfseAccessKey } from '../../emissor-nfse/services/nfse-access-key';
 import { integer, money, record, string, nullableString, oneOf, boolean } from '../../emissor-nfse/services/nfse.validation';
 
 export type NfseAccountingMode = 'POLO' | 'GERAL';
@@ -49,7 +50,7 @@ export function parseNfseAccountingReport(value: unknown, scope: NfseScope): Nfs
       const row = record(value);
       const number = nullableString(row.number), accessKey = nullableString(row.accessKey), state = string(row.state);
       const validForTotals = boolean(row.validForTotals), dateSource = oneOf(row.dateSource, ['EMISSION', 'CREATED'] as const);
-      if ((number !== null && !/^\d{1,15}$/.test(number)) || (accessKey !== null && !/^\d{50}$/.test(accessKey))
+      if ((number !== null && !/^\d{1,15}$/.test(number)) || (accessKey !== null && !isNfseAccessKey(accessKey))
         || (validForTotals && (state === 'CANCELLED' || dateSource !== 'EMISSION' || !number || !accessKey))) throw new NfseContractError();
       return { id: string(row.id), number, accessKey, state, validForTotals, dateSource, emittedAt: timestamp(row.emittedAt),
         poloId: string(row.poloId), poloName: string(row.poloName),

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { DOMParser as TestDomParser } from '@xmldom/xmldom';
 import { parseDanfseXml } from './danfse.xml';
 import { DANFSE_XML_MAX_BYTES, danfseConsultationUrl, dpsValue } from './danfse.types';
 import { danfseDate, danfseMoney } from './danfse.presentation';
+import { danfseComponents } from './danfse.projection';
+import { createNfseIssuedArtifactService } from './services/nfse-issued-xml.service-core';
 
 const KEY = '1'.repeat(50);
 const xml = `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe Id="NFS${KEY}">
@@ -15,6 +18,33 @@ const parser = { parseFromString: (source: string) => new TestDomParser({
   onError: (level, message) => { if (level === 'error' || level === 'fatalError') throw new Error(message); },
 }).parseFromString(source, 'application/xml') as unknown as Document };
 const parse = (source: string) => parseDanfseXml(source, parser);
+
+test('NT009 XML and QR preserve the exact authenticated key and the new DPS paths through download', async () => {
+  const accessKey = '280340122' + 'AB123456000100' + '0000000000025' + '2612' + '00900' + 'A7Z1' + '0';
+  const scope = { contextKey: 'local', poloId: '00000000-0000-4000-8000-000000000001',
+    environment: 'PRODUCAO' as const, month: '2026-12' };
+  const selected = { id: 'synthetic-document', status: 'EMITIDA' as const, number: '25', accessKey };
+  const source = `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02"><infNFSe Id="NFS${accessKey}">
+    <nNFSe>25</nNFSe><verCalcIBSCBS>1.2.3</verCalcIBSCBS>
+    <IBSCBS><valores><vCalcAjusteBCIBSCBS>2.50</vCalcAjusteBCIBSCBS></valores></IBSCBS>
+    <DPS versao="1.02"><infDPS><tpAmb>1</tpAmb><serie>900</serie><nDPS>10</nDPS>
+      <dCompet>2026-12-17</dCompet><finNFSe>0</finNFSe><indDest>0</indDest>
+      <serv><cServ><xDescServ>Teste sintético</xDescServ></cServ></serv>
+      <IBSCBS><valores><trib><CST>000</CST><cClassTrib>000001</cClassTrib><gIBSCBS/></trib></valores></IBSCBS>
+    </infDPS></DPS></infNFSe></NFSe>`;
+  const data = { documentId: selected.id, status: selected.status, accessKey, number: '25', xml: source,
+    sha256: createHash('sha256').update(source).digest('hex') };
+  const read = createNfseIssuedArtifactService(async () => ({ version: 1, scope, data }), true, parse);
+  const artifact = await read(scope, selected);
+  assert.equal(artifact.xml, source);
+  assert.equal(artifact.document.accessKey, accessKey);
+  assert.equal(danfseConsultationUrl(artifact.document.accessKey), `https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=${accessKey}`);
+  assert.equal(dpsValue(artifact.document, 'indDest'), '0');
+  assert.equal(dpsValue(artifact.document, 'IBSCBS/valores/trib/cClassTrib'), '000001');
+  assert.equal(danfseComponents(artifact.document).vCalcReeRepRes, '2.50');
+  await assert.rejects(read(scope, { ...selected, accessKey: accessKey.replace('A7Z1', 'A7Z2') }));
+  assert.throws(() => parse(source.replace('Id="NFS', 'Id="DPS')), /50 caracteres/);
+});
 
 test('national XML accepts namespace prefixes and preserves canonical decimal strings', () => {
   const plain = parse(xml);
@@ -42,7 +72,7 @@ test('DTD, entities, external stylesheets and foreign namespaces are rejected be
 
 test('malformed, oversized, deeply nested and invalid key/value inputs fail closed', () => {
   assert.throws(() => parse(xml.replace('</infNFSe>', '')), /NFS-e Nacional válido/);
-  assert.throws(() => parse(xml.replace(`NFS${KEY}`, 'NFS123')), /50 dígitos/);
+  assert.throws(() => parse(xml.replace(`NFS${KEY}`, 'NFS123')), /50 caracteres/);
   assert.throws(() => parse(' '.repeat(DANFSE_XML_MAX_BYTES + 1)), /2 MB/);
   assert.throws(() => parse(xml.replace('1234567890123456.78', 'NaN')), /monetário inválido/);
   assert.throws(() => parse(xml.replace('<nNFSe>', '<a>'.repeat(36) + '</a>'.repeat(36) + '<nNFSe>')), /limites/);

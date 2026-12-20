@@ -1,6 +1,6 @@
 import { request, Agent } from 'node:https';
 import { Buffer } from 'node:buffer';
-import { RELAY_LIMITS, SEFIN_PRODUCTION_BASE, RelayError, parseProductionRelayCommand } from './contract.js';
+import { RELAY_LIMITS, SEFIN_PRODUCTION_BASE, SEFIN_PRODUCTION_V2_BASE, RelayError, parseProductionRelayCommand } from './contract.js';
 
 /** Only secure TLS 1.2 is pinned for the IIS post-request client-certificate renegotiation. */
 export function createProductionRelayTransport(httpsRequest = request) {
@@ -18,7 +18,8 @@ export function createProductionRelayTransport(httpsRequest = request) {
           clearTimeout(timer);
           if (error) reject(error); else resolve(result);
         };
-        const req = httpsRequest(`${SEFIN_PRODUCTION_BASE}${command.path}`, {
+        const base = command.schemaVersion === '1.02' ? SEFIN_PRODUCTION_V2_BASE : SEFIN_PRODUCTION_BASE;
+        const req = httpsRequest(`${base}${command.path}`, {
           method: command.method, agent, headers: { accept: 'application/json', connection: 'close',
             ...(command.fiscalBody === undefined ? {} : { 'content-type': 'application/json',
               'content-length': Buffer.byteLength(command.fiscalBody) }) },

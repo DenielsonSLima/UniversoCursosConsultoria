@@ -153,6 +153,15 @@ test('four pre-model steps preserve configured rules and save without issuing', 
     assert.equal(document.getElementById('nfse-model-operation-code'), null);
     assert.equal(document.getElementById('nfse-model-operation-type'), null);
     assert.equal(button('Salvar pré-modelo').disabled, false, 'Central cleanup must work even when the People step unmounts in the same update');
+    await click(step('Configuração'));
+    const confirmation = document.querySelector('input[name="nfse-confirm-destination"]');
+    assert.equal(confirmation.checked, false, 'Historical and distinct recipients are never silently confirmed');
+    await click(confirmation);
+    assert.equal(confirmation.checked, true);
+    await click(confirmation);
+    assert.equal(confirmation.checked, false);
+    await click(confirmation);
+    await click(step('Serviço'));
     const textareas = document.querySelectorAll('textarea');
     assert.equal(textareas.length, 2);
     assert.equal(textareas[1].value, model.complementaryInfo);
@@ -196,7 +205,7 @@ test('four pre-model steps preserve configured rules and save without issuing', 
     assert.equal(calls[0].input.peopleOptions.version, 2);
     assert.equal(calls[0].input.peopleOptions.recipientSource, 'AT_ISSUANCE');
     assert.equal(calls[0].input.peopleOptions.intermediarySource, 'AT_ISSUANCE');
-    assert.equal(calls[0].input.peopleOptions.recipientIsDestination, null);
+    assert.equal(calls[0].input.peopleOptions.recipientIsDestination, true);
     assert.equal(calls[0].input.peopleOptions.destinationSource, null);
     for (const key of ['recipientLocation', 'recipientIncludeAddress', 'destinationPartnerId', 'intermediaryLocation', 'intermediaryPartnerId']) {
       assert.equal(key in calls[0].input.peopleOptions, false, 'People v2 persists no concrete participant reference');

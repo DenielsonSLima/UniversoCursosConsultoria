@@ -61,7 +61,7 @@ export function exactKeys(value: object, allowed: readonly string[]): void {
 export interface UnsignedFiscalXml {
   kind: 'DPS' | 'CANCELLATION' | 'CANCELLATION_REQUEST';
   environment: 'HOMOLOGACAO' | 'PRODUCAO';
-  schemaVersion: '1.01';
+  schemaVersion: '1.01' | '1.02';
   referenceId: string;
   xml: string;
 }

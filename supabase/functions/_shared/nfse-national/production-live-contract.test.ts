@@ -36,7 +36,7 @@ Deno.test('production gate requires verified fresh Swagger and records the valid
   assert(assessment.transportAvailable && assessment.cancellationAvailable);
   assert(assessment.issueAvailable && assessment.issueReason === null);
   assert(assessment.source.schemaProfile === 'PRODUCTION_NUMERIC_SERIES_COMPATIBILITY_20260209' &&
-    assessment.source.authorizedReference.derivedFullXsdValid === true);
+    assessment.source.authorizedReference?.derivedFullXsdValid === true);
   assert(assessment.eventContract?.requestProperty === 'pedidoRegistroEventoXmlGZipB64' &&
     assessment.eventContract.listProperty === 'eventos' && assessment.eventContract.xmlProperty === 'eventoXmlGZipB64');
   assertNationalProductionContract(evidence(), 'CANCEL', now);
@@ -71,6 +71,17 @@ Deno.test('production cancellation uses the authenticated detail GET and single-
   const assessed=assessNationalProductionContract(live,now);
   assert(assessed.cancellationAvailable&&assessed.eventContract?.responseMode==='ARCHIVE_DOUBLE_BASE64_GZIP'&&assessed.eventContract.lookupSequence==='001');
   assert(assessed.eventContract.listProperty==='eventos'&&assessed.eventContract.xmlProperty==='arquivoXml');
+  const v2 = { ...live, schemaVersion: '1.02' as const, url: live.url.replace('/SefinNacional/', '/v2/') };
+  const updated = assessNationalProductionContract(v2, now);
+  assert(updated.issueAvailable && updated.cancellationAvailable && updated.eventContract?.responseMode === 'SINGLE_EVENT');
+  assert(updated.source.schemaVersion === '1.02' && updated.source.authorizedReference === null);
+  for (const mismatched of [
+    { ...live, url: v2.url }, { ...v2, url: live.url },
+    { ...v2, specification: { ...spec, basePath: '/SefinNacional' } },
+    { ...v2, url: v2.url.replace('/v2/', '/v3/') },
+  ]) {
+    assert(!assessNationalProductionContract(mismatched, now).issueAvailable);
+  }
   spec.definitions.EventSuccess=object({tipoAmbiente:'integer',eventoXmlGZipB64:'integer'});
   assert(!assessNationalProductionContract(live,now).cancellationAvailable);
 });

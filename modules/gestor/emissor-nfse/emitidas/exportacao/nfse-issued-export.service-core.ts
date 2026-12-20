@@ -1,6 +1,7 @@
 import type { NfseDocument, NfseDocumentFilters, NfseScope } from '../../types/nfse.types';
 import type { NfseRpcTransport } from '../../services/nfse.service-core';
 import { NfseContractError, NfseUnavailableError } from '../../services/nfse.errors';
+import { isNfseAccessKey } from '../../services/nfse-access-key';
 import { mapNfseDocument } from '../../services/nfse.mappers';
 import { assertScope, assertUniqueIds, integer, money, record, string, unwrapNfseEnvelope } from '../../services/nfse.validation';
 import { nfseDocumentFilterArgs } from '../../services/nfse-document-filters';
@@ -35,7 +36,7 @@ export function createNfseIssuedExportService(transport: NfseRpcTransport, enabl
     assertUniqueIds(rows);
     if (new Set(rows.map(row => row.accessKey)).size !== rows.length
       || rows.some(row => row.status !== 'EMITIDA' || row.state === 'CANCELLED'
-        || !/^\d{1,15}$/.test(row.number ?? '') || !/^\d{50}$/.test(row.accessKey ?? '')))
+        || !/^\d{1,15}$/.test(row.number ?? '') || !isNfseAccessKey(row.accessKey)))
       throw new NfseContractError();
     const generatedAt = string(data.generatedAt);
     if (!Number.isFinite(Date.parse(generatedAt))) throw new NfseContractError();

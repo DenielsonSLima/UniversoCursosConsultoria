@@ -9,6 +9,7 @@ export function createProductionSchemaValidator(): ProductionSchemaValidator {
     async validate(xml, name, environment) {
       requireContract(environment === 'PRODUCAO', 'SCHEMA_PRODUCTION_ONLY');
       assertSafeFiscalXml(xml);
+      if (name.endsWith('_v1.02.xsd')) return validateOfficialNationalSchema(xml, name, 'production-102');
       try { await validateOfficialNationalSchema(xml, name, 'production'); }
       catch (error) {
         // TSSerieDPS has literal ^/$ anchors under XSD regex semantics.
@@ -28,6 +29,8 @@ export function createProductionSchemaValidator(): ProductionSchemaValidator {
 export function createProductionNumericSeriesCompatibilityValidator(): ProductionSchemaValidator {
   return { async validate(xml, name, environment) {
     requireContract(environment === 'PRODUCAO', 'SCHEMA_PRODUCTION_ONLY');
-    await validateOfficialNationalSchema(xml, name, 'production-numeric-series-compatibility');
+    // Only 1.01 needs the derived series profile. NT009 already accepts ordinary numeric series.
+    await validateOfficialNationalSchema(xml, name,
+      name.endsWith('_v1.02.xsd') ? 'production-102' : 'production-numeric-series-compatibility');
   } };
 }

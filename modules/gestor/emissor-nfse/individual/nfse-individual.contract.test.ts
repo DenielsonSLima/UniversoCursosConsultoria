@@ -19,6 +19,16 @@ const cancelPayload = { number: '1', accessKey: '1'.repeat(50), reasonCode: '1',
 const cancelPreview = { previewId: id(5), cancelPreviewId: id(6), expiresAt: '2026-11-11T18:00:00Z', state: 'PREVIEWED', payload: cancelPayload, capability: { available: true, reason: null } };
 const cancellation = { previewId: id(5), cancelPreviewId: id(6), state: 'CANCELLED', message: 'Cancelamento sintético confirmado', payload: cancelPayload };
 
+test('NT009 preserves the exact alphanumeric key through authorization and cancellation', () => {
+  const accessKey = '1'.repeat(45) + 'B8XZ0';
+  assert.equal(parseIndividualIssueResult({ ...issue, accessKey }).accessKey, accessKey);
+  assert.equal(parseIndividualCancelResult({ ...cancellation, payload: { ...cancelPayload, accessKey } }).payload.accessKey, accessKey);
+  for (const invalid of [accessKey.toLowerCase(), 'X' + accessKey.slice(1), accessKey.slice(0, -1) + 'A']) {
+    assert.throws(() => parseIndividualIssueResult({ ...issue, accessKey: invalid }), NfseContractError);
+    assert.throws(() => parseIndividualCancelResult({ ...cancellation, payload: { ...cancelPayload, accessKey: invalid } }), NfseContractError);
+  }
+});
+
 test('unsupported official model branches remain explicit executor limitations in the review', () => {
   assert.match(individualReason('INDIVIDUAL_ADDITIONAL_SERVICE_UNSUPPORTED'), /comércio exterior.*adaptação/);
   assert.match(individualReason('INDIVIDUAL_GOVERNMENT_OPERATION_UNSUPPORTED'), /ainda não é atendida/);

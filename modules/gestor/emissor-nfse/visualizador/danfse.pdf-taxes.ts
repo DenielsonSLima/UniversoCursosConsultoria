@@ -28,10 +28,12 @@ export function drawDanfseTaxes(layout: DanfseLayout, document: DanfseDocument, 
       { label: 'Número Processo Suspensão', value: dps('valores/trib/tribMun/exigSusp/nProcesso') },
     ]);
   }
-  if (value('valores/tpBM') || value('valores/vCalcDR') || dps('valores/vDedRed/vDR')) layout.row([
+  const deduction = value('valores/vCalcAjusteBCISSQN') || value('valores/vCalcDR')
+    || dps('valores/vAjusteBC/vAjusteBCISSQN') || dps('valores/vDedRed/vDR');
+  if (value('valores/tpBM') || deduction) layout.row([
     { label: 'Benefício Municipal', value: value('valores/tpBM') },
     { label: 'Cálculo do BM', value: danfseMoney(value('valores/vCalcBM') || dps('valores/trib/tribMun/BM/vRedBCBM')) },
-    { label: 'Total Deduções/Reduções', value: danfseMoney(value('valores/vCalcDR') || dps('valores/vDedRed/vDR')) },
+    { label: 'Total Deduções/Reduções', value: danfseMoney(deduction) },
     { label: 'Desconto Incondicionado', value: danfseMoney(dps('valores/vDescCondIncond/vDescIncond')) },
   ]);
   layout.row([
@@ -56,7 +58,8 @@ export function drawDanfseTaxes(layout: DanfseLayout, document: DanfseDocument, 
   layout.line();
   layout.row([
     { label: 'TRIBUTAÇÃO IBS/CBS', title: true },
-    { label: 'CST / cClassTrib', value: joined([dps('IBSCBS/valores/trib/gIBSCBS/CST'), dps('IBSCBS/valores/trib/gIBSCBS/cClassTrib')]) },
+    { label: 'CST / cClassTrib', value: joined(['CST', 'cClassTrib'].map(name =>
+      dps(`IBSCBS/valores/trib/${name}`) || dps(`IBSCBS/valores/trib/gIBSCBS/${name}`))) },
     { label: 'Indicador de Operação / Código IBGE Incidência / Município Incidência / Sigla UF', span: 2,
       value: joined([dps('IBSCBS/cIndOp'), value(`${ibs}cLocalidadeIncid`), value(`${ibs}xLocalidadeIncid`), stateFromMunicipality(value(`${ibs}cLocalidadeIncid`))]) },
   ]);

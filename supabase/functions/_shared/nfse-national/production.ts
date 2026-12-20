@@ -7,6 +7,7 @@ import { assertNationalEnvelope, readAccessKey, readAuthorizedXml, parseNational
 import { NfseContractError, requireContract } from './xml.ts';
 import type { PreparedProductionDps, ProductionDependencies, ProductionIssueResult, ProductionDpsIdentityDiagnostics } from './production.types.ts';
 import { productionDpsJsonIdentityMatches } from './production-json-identity.ts';
+import { productionLayout, type ProductionLayout } from './layout.ts';
 
 export const productionErrorCode = (error: unknown) =>
   error instanceof NfseContractError ? error.code : 'PRODUCTION_UNAVAILABLE';
@@ -38,9 +39,9 @@ export function productionDpsIdentityDiagnostics(envelope: Record<string, unknow
 }
 
 /** Optional JSON IDs must identify this DPS or the exact returned note key; XML proof is mandatory. */
-function assertProductionDpsEnvelope(envelope: Record<string, unknown>, expectedDpsId: string): void {
+function assertProductionDpsEnvelope(envelope: Record<string, unknown>, expectedDpsId: string, layout: ProductionLayout): void {
   assertNationalEnvelope(envelope, 'PRODUCAO');
-  requireContract(productionDpsJsonIdentityMatches(envelope, expectedDpsId), 'RESPONSE_DPS_MISMATCH');
+  requireContract(productionDpsJsonIdentityMatches(envelope, expectedDpsId, layout), 'RESPONSE_DPS_MISMATCH');
 }
 
 function documentFor(input: NationalDpsInput) {
@@ -60,14 +61,17 @@ function documentFor(input: NationalDpsInput) {
 
 /** Caller owns authorization, immutable server snapshot, identity allocation and one dispatch lease. */
 export function createNationalProductionIssuer(deps: ProductionDependencies) {
+  const layout = productionLayout(deps.schemaVersion);
+  const dpsSchema = `DPS_v${layout}.xsd` as const;
   async function assertPrepared(prepared: PreparedProductionDps, dispatch: boolean) {
     const document = documentFor(prepared.input);
+    requireContract(document.schemaVersion === layout, 'PREPARED_DPS_LAYOUT_MISMATCH');
     requireContract(document.referenceId === prepared.dpsId, 'PRODUCTION_DPS_IDENTITY_MISMATCH');
     const sent = nationalFiscalChild(parseNationalFiscalXml(prepared.signedDpsXml).documentElement, 'infDPS');
     const expected = nationalFiscalChild(parseNationalFiscalXml(document.xml).documentElement, 'infDPS');
     requireContract(nationalFiscalSemantic(sent) === nationalFiscalSemantic(expected),
       'PREPARED_DPS_PAYLOAD_MISMATCH');
-    await deps.schema.validate(prepared.signedDpsXml, 'DPS_v1.01.xsd', 'PRODUCAO');
+    await deps.schema.validate(prepared.signedDpsXml, dpsSchema, 'PRODUCAO');
     // A certificate rotation may still reconcile a prior request with GET. POST must use its verified signer.
     if (dispatch) requireContract(verifyNationalXml(document, prepared.signedDpsXml,
       deps.credential.certificatePem, deps.signatureProfile), 'PREPARED_DPS_SIGNATURE_MISMATCH');
@@ -79,18 +83,17 @@ export function createNationalProductionIssuer(deps: ProductionDependencies) {
     requireContract(response.status === 200, 'DPS_CONSULTATION_UNCONFIRMED');
     const envelope = parseFiscalJson(response.body);
     assertNationalEnvelope(envelope, 'PRODUCAO');
-    if (!productionDpsJsonIdentityMatches(envelope, prepared.dpsId)) {
+    if (!productionDpsJsonIdentityMatches(envelope, prepared.dpsId, layout)) {
       return { state: 'AWAITING_CONFIRMATION', dpsId: prepared.dpsId, signedDpsXml: prepared.signedDpsXml,
         code: 'RESPONSE_DPS_MISMATCH', diagnostics: productionDpsIdentityDiagnostics(envelope, prepared.dpsId) };
     }
-    assertProductionDpsEnvelope(envelope, prepared.dpsId);
-    const accessKey = readAccessKey(envelope);
+    const accessKey = readAccessKey(envelope, layout);
     const note = await deps.transport.request('GET', `/nfse/${accessKey}`);
     requireContract(note.status === 200, 'NFSE_CONSULTATION_UNCONFIRMED');
     const noteEnvelope = parseFiscalJson(note.body);
     if (noteEnvelope.chaveAcesso !== undefined) requireContract(noteEnvelope.chaveAcesso === accessKey,
       'RESPONSE_ACCESS_KEY_MISMATCH');
-    const authorized = await readAuthorizedXml(noteEnvelope, { ...prepared, accessKey }, deps.schema, 'PRODUCAO');
+    const authorized = await readAuthorizedXml(noteEnvelope, { ...prepared, accessKey }, deps.schema, 'PRODUCAO', layout);
     return { state: 'AUTHORIZED', dpsId: prepared.dpsId, signedDpsXml: prepared.signedDpsXml, accessKey, ...authorized };
   }
 
@@ -98,9 +101,10 @@ export function createNationalProductionIssuer(deps: ProductionDependencies) {
     async prepare(input: NationalDpsInput, expectedDpsId: string): Promise<PreparedProductionDps> {
       const document = documentFor(input);
       requireContract(document.referenceId === expectedDpsId, 'PRODUCTION_DPS_IDENTITY_MISMATCH');
-      await deps.schema.validate(document.xml, 'DPS_v1.01.xsd', 'PRODUCAO');
+      requireContract(document.schemaVersion === layout, 'PREPARED_DPS_LAYOUT_MISMATCH');
+      await deps.schema.validate(document.xml, dpsSchema, 'PRODUCAO');
       const signedDpsXml = signNationalXml(document, deps.credential, deps.signatureProfile);
-      await deps.schema.validate(signedDpsXml, 'DPS_v1.01.xsd', 'PRODUCAO');
+      await deps.schema.validate(signedDpsXml, dpsSchema, 'PRODUCAO');
       return { input: globalThis.structuredClone(input), dpsId: document.referenceId, signedDpsXml };
     },
     async issue(prepared: PreparedProductionDps): Promise<ProductionIssueResult> {
@@ -118,14 +122,19 @@ export function createNationalProductionIssuer(deps: ProductionDependencies) {
         // Never retain raw response bodies, fiscal XML or credential material.
         postIdentityDiagnostics = productionDpsIdentityDiagnostics(envelope, prepared.dpsId);
         if (response.status === 201) {
-          assertProductionDpsEnvelope(envelope, prepared.dpsId);
-          const accessKey = readAccessKey(envelope);
-          const authorized = await readAuthorizedXml(envelope, { ...prepared, accessKey }, deps.schema, 'PRODUCAO');
+          assertProductionDpsEnvelope(envelope, prepared.dpsId, layout);
+          const accessKey = readAccessKey(envelope, layout);
+          const authorized = await readAuthorizedXml(envelope, { ...prepared, accessKey }, deps.schema, 'PRODUCAO', layout);
           return { state: 'AUTHORIZED', ...identity, accessKey, ...authorized };
         }
         if (response.status === 400) {
           assertNationalEnvelope(envelope, 'PRODUCAO', prepared.dpsId);
-          return { state: 'REJECTED', ...identity, codes: readProductionRejection(envelope) };
+          const codes = readProductionRejection(envelope);
+          // Anexo I, E0014: the same DPS already originated a note. Recover proof via GET only.
+          if (codes.includes('E0014')) {
+            return await consult(prepared) || { state: 'AWAITING_CONFIRMATION', ...identity, code: 'E0014' };
+          }
+          return { state: 'REJECTED', ...identity, codes };
         }
         return { state: 'AWAITING_CONFIRMATION', ...identity, code: 'TRANSMISSION_RESULT_UNCONFIRMED' };
       } catch (error) {

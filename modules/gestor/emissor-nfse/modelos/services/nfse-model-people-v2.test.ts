@@ -28,10 +28,14 @@ test('historical read remains v1; only explicit edit upgrades identities into st
   assert.deepEqual(serializeNfseModelPeopleOptions(upgraded, true), upgraded);
 });
 
-test('v2 conditional destination requires no fixed ID and disappears when IBS is removed', () => {
+test('v2 clears a separate destination when IBS is removed and preserves explicit confirmation of the same recipient', () => {
   const value = createDefaultNfseModelPeopleOptionsV2();
   assert.throws(() => parseNfseModelPeopleOptions(value, true));
   const same = { ...value, recipientIsDestination: true }; assert.deepEqual(parseNfseModelPeopleOptions(same, true), same);
+  assert.deepEqual(serializeNfseModelPeopleOptions(same, false), same);
+  assert.deepEqual(upgradeNfseModelPeopleOptions(same, false), same);
+  assert.throws(() => parseNfseModelPeopleOptions(same, null));
+  assert.throws(() => parseNfseModelPeopleOptions({ ...same, destinationSource: 'AT_ISSUANCE' }, false));
   assert.throws(() => parseNfseModelPeopleOptions({ ...same, destinationSource: 'AT_ISSUANCE' }, true));
   const different = { ...value, recipientIsDestination: false, destinationSource: 'AT_ISSUANCE' as const };
   assert.deepEqual(parseNfseModelPeopleOptions(different, true), different);

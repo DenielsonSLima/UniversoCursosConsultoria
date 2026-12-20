@@ -1,5 +1,33 @@
 import assert from 'node:assert/strict';
 import { fiscalReadOnlyTransport } from './read-only-transport.ts';
+import { reconcileSubmittedOperation, type WorkerMaterial } from './executor.ts';
+
+Deno.test('NT009 reconciliation binds the alphanumeric key and never grants a POST or another note', async () => {
+  const dps = 'DPS' + '1'.repeat(42), key = '2'.repeat(45) + 'A9XG7';
+  const calls: string[] = [];
+  const raw = { request: async (method: string, path: string) => {
+    calls.push(method + ' ' + path);
+    return { status: 200, body: new TextEncoder().encode(JSON.stringify({
+      tipoAmbiente: 1, idDps: 'NFS' + key, chaveAcesso: key,
+    })) };
+  } };
+  const client = fiscalReadOnlyTransport(raw, dps, undefined, '1.02');
+  await assert.rejects(client.request('GET', '/nfse/' + key));
+  await client.request('GET', '/dps/' + dps);
+  await client.request('GET', '/nfse/' + key);
+  await assert.rejects(client.request('GET', '/nfse/' + '1'.repeat(50)));
+  await assert.rejects(client.request('POST', '/nfse', '{}'));
+  await assert.rejects(client.request('POST', '/nfse/' + key + '/eventos', '{}'));
+  assert.throws(() => fiscalReadOnlyTransport(raw, dps, key, '1.01'));
+  assert.deepEqual(calls, ['GET /dps/' + dps, 'GET /nfse/' + key]);
+});
+
+Deno.test('worker refuses an event whose version contradicts the stored DPS before any lookup', async () => {
+  const material = { targetKind: 'CANCEL', operation: { input: { schemaVersion: '1.02' } },
+    cancellation: { input: {} } } as WorkerMaterial;
+  await assert.rejects(reconcileSubmittedOperation(material), error =>
+    (error as { code: string }).code === 'WORKER_EVENT_LAYOUT_MISMATCH');
+});
 Deno.test('worker transport denies all fiscal mutations and unrelated identities', async () => {
   const calls: string[] = [], dps = `DPS${'1'.repeat(42)}`, key = '2'.repeat(50);
   const transport = fiscalReadOnlyTransport({ request: async (method,path) => { calls.push(`${method} ${path}`); return {status:404,body:new Uint8Array()}; } }, dps,key);

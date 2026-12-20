@@ -1,14 +1,10 @@
-import type { NfseFiscalCodeOption } from '../NfseFiscalCodeField';
+import type { NfseFiscalCatalogs } from '../catalogos/nfse-fiscal-catalogs.types';
 import { nfsePisCofinsCsts } from '../services/nfse-model-values-tax-groups';
 import type { NfseValuesCatalogs, NfseValuesContext } from '../services/nfse-model-values.types';
 import { nfseCurrencyOptions, nfseProviderSupportOptions, nfseRecipientSupportOptions,
   nfseProvisionModeOptions, nfseRelationshipOptions } from '../services/nfse-model-additional.domains';
 
-export interface NfsePresetReviewCatalogs {
-  nationalServices: readonly NfseFiscalCodeOption[];
-  nbs: readonly NfseFiscalCodeOption[];
-  operationIndicators: readonly NfseFiscalCodeOption[];
-}
+export type NfsePresetReviewCatalogs = NfseFiscalCatalogs;
 const cstNames = ['Nenhum', 'Tributável com alíquota básica', 'Tributável com alíquota diferenciada', 'Tributável por unidade de medida',
   'Monofásica · revenda a alíquota zero', 'Substituição tributária', 'Alíquota zero', 'Isenta', 'Sem incidência', 'Suspensão', 'Outras saídas',
   'Crédito · receita tributada interna', 'Crédito · receita não tributada interna', 'Crédito · exportação', 'Crédito · tributadas e não tributadas internas',
@@ -49,7 +45,11 @@ export function describeNfsePresetCode(key: string, code: string, path: readonly
   valuesCatalogs?: NfseValuesCatalogs, profile?: NfseValuesContext['profile']): string | undefined {
   const fiscal = key === 'nationalServiceCode' ? catalogs?.nationalServices : key === 'nbsCode' ? catalogs?.nbs
     : key === 'operationIndicatorCode' ? catalogs?.operationIndicators : undefined;
-  if (fiscal) return `${code} · ${fiscal.find(item => item.code === code)?.description || 'Descrição não disponível neste catálogo'}`;
+  if (fiscal) {
+    const previous = key === 'operationIndicatorCode' && catalogs?.retiredOperationIndicators?.find(item => item.code === code);
+    if (previous) return `${code} · Código anterior · ${previous.description}`;
+    return `${code} · ${fiscal.find(item => item.code === code)?.description || 'Descrição não disponível neste catálogo'}`;
+  }
   if (key === 'cst') {
     const row = valuesCatalogs?.classifications.find(item => item.cst === code);
     return `${code} · ${row?.cstName || 'Descrição não disponível neste catálogo'}`;

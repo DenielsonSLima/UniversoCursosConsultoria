@@ -32,9 +32,9 @@ export async function withProductionTestCertificate(run: (credential: Production
 }
 
 export function syntheticProductionEvent(request: string, accessKey: string, eventCode: string,
-  credential: ProductionDependencies['credential']): string {
+  credential: ProductionDependencies['credential'], layout: '1.01' | '1.02' = '1.01'): string {
   const body = request.replace(/^<\?xml[^?]*\?>/, '');
-  const xml = `<evento xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">` +
+  const xml = `<evento xmlns="http://www.sped.fazenda.gov.br/nfse" versao="${layout}">` +
     `<infEvento Id="EVT${accessKey}${eventCode}001"><verAplic>TEST_OFFLINE</verAplic><ambGer>2</ambGer>` +
     '<nSeqEvento>001</nSeqEvento><dhProc>2026-11-10T15:00:01-03:00</dhProc><nDFSe>1</nDFSe>' +
     `${body}</infEvento></evento>`;

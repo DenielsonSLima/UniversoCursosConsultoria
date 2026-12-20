@@ -38,7 +38,8 @@ const handler = createHealthHandler({
         return data;
       },
       // Existing pinned relay: GET only here, with no callback permitting fiscal POST.
-      transport: (config, credential) => createNationalProductionRelayTransport(config as ProductionRelayConfig, credential),
+      transport: (config, credential, schemaVersion) =>
+        createNationalProductionRelayTransport(config as ProductionRelayConfig, credential, { schemaVersion }),
     });
   },
 });

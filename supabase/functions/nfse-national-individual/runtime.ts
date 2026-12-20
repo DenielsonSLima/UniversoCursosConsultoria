@@ -1,5 +1,6 @@
 import { observeFiscalExecution } from "./execution-observation.ts";
 import { productionContractCache } from "./contract-cache.ts";
+import { productionLayout, type ProductionLayout } from "../_shared/nfse-national/layout.ts";
 import { createIndividualLedgerAccess } from "./queue-bridge.ts";
 import {
   assertOwnedIndividualCancellation,
@@ -14,10 +15,12 @@ import {
   productionErrorCode,
 } from "../_shared/nfse-national/production.ts";
 import { createNationalProductionCancellation } from "../_shared/nfse-national/production-cancellation.ts";
-import { createProductionNumericSeriesCompatibilityValidator } from "../_shared/nfse-national/production-schema.ts";
+import { createProductionNumericSeriesCompatibilityValidator, createProductionSchemaValidator } from "../_shared/nfse-national/production-schema.ts";
 import {
   assertNationalProductionContract,
   assessNationalProductionContract,
+  productionSefinBase,
+  productionSpecificationPaths,
   type ProductionContractEvidence,
 } from "../_shared/nfse-national/production-live-contract.ts";
 import type {
@@ -56,6 +59,8 @@ interface Material {
   material: { certificatePem: string; chainPem: string; privateKeyPem: string };
 }
 interface RuntimeOptions {
+  /** Server configuration for unsigned operations only. */
+  newIssueLayout?: string;
   rpc(name: string, args: Data): Promise<{ data: unknown; error: unknown }>;
   authorize: IndividualDependencies["authorize"];
   respond: IndividualDependencies["respond"];
@@ -89,7 +94,7 @@ export function createIndividualRuntime(
     if (result.error || !result.data) throw new NfseContractError(code);
     return result.data;
   }
-  async function loadContext(command: IndividualCommand, actor: string) {
+  async function loadContext(command: IndividualCommand, actor: string, schemaVersion: ProductionLayout) {
     const material = await rpc(
       "get_nfse_production_material_internal",
       base(command, actor),
@@ -120,6 +125,7 @@ export function createIndividualRuntime(
       config,
       material.material,
       {
+        schemaVersion,
         assertPostAllowed() {
           requireContract(
             postPermission !== null,
@@ -127,25 +133,27 @@ export function createIndividualRuntime(
           );
           requireContract(evidence !== null, "PRODUCTION_MTLS_SPEC_UNVERIFIED");
           assertNationalProductionContract(evidence, postPermission);
+          postPermission = null;
         },
       },
     );
     transports.push(transport);
     // Scope metadata only. Rotation/configuration changes cannot reuse another credential's proof.
     const contractKey = JSON.stringify([actor, command.scope, material.configurationVersion,
-      material.certificate.fingerprint, config.url]);
+      material.certificate.fingerprint, config.url, schemaVersion]);
     let evidence = productionContractCache.get(contractKey);
-    for (const path of evidence ? [] : ["/swagger/docs/v1", "/swagger/v1/swagger.json"]) {
+    for (const path of evidence ? [] : productionSpecificationPaths) {
       try {
         const response = await transport.request("GET", path);
         if (response.status !== 200) continue;
         evidence = {
+          schemaVersion,
           environment: "PRODUCAO",
           checkedAt: new Date().toISOString(),
           status: 200,
           tlsVerified: true,
           certificateValid: true,
-          url: `https://sefin.nfse.gov.br/SefinNacional${path}`,
+          url: productionSefinBase(schemaVersion) + path,
           specification: parseFiscalJson(response.body),
         };
         break;
@@ -155,13 +163,15 @@ export function createIndividualRuntime(
     }
     requireContract(evidence !== null, "PRODUCTION_MTLS_SPEC_UNVERIFIED");
     const proof: ProductionContractEvidence = evidence;
+    requireContract(productionLayout(proof.schemaVersion) === schemaVersion, "PRODUCTION_SPECIFICATION_LAYOUT_MISMATCH");
     productionContractCache.put(contractKey, proof);
     const assessment = assessNationalProductionContract(proof);
     const common = {
+      schemaVersion,
       credential: material.material,
       signatureProfile: assessment.profile,
       transport,
-      schema: createProductionNumericSeriesCompatibilityValidator(),
+      schema: schemaVersion === "1.02" ? createProductionSchemaValidator() : createProductionNumericSeriesCompatibilityValidator(),
       assertLiveContract: (operation: "ISSUE" | "CANCEL") =>
         assertNationalProductionContract(proof, operation),
     };
@@ -194,11 +204,11 @@ export function createIndividualRuntime(
       },
     };
   }
-  function context(command: IndividualCommand, actor: string) {
-    const key = JSON.stringify([actor, command.scope]);
+  function context(command: IndividualCommand, actor: string, schemaVersion: ProductionLayout) {
+    const key = JSON.stringify([actor, command.scope, schemaVersion]);
     let result = contexts.get(key);
     if (!result) {
-      result = loadContext(command, actor);
+      result = loadContext(command, actor, schemaVersion);
       contexts.set(key, result);
     }
     return result;
@@ -225,7 +235,7 @@ export function createIndividualRuntime(
     command: IndividualCommand,
     actor: string,
     row: CancellationRow,
-  ): Promise<IndividualRow> {
+  ) {
     const operation = await rpc("nfse_individual_operation_internal", {
       ...base(command, actor),
       p_request_id: command.requestId,
@@ -233,9 +243,20 @@ export function createIndividualRuntime(
       p_preview_id: row.previewId,
       p_input: null,
     }, "PRODUCTION_OWN_AUTHORIZED_DOCUMENT_REQUIRED") as IndividualRow;
-    const ctx = await context(command, actor);
+    const schemaVersion = productionLayout(object(operation.fiscalInput).schemaVersion);
+    if (row.eventInput || row.signedEventXml) {
+      requireContract(productionLayout(object(row.eventInput).schemaVersion) === schemaVersion,
+        "PRODUCTION_EVENT_LAYOUT_MISMATCH");
+    }
+    const ctx = await context(command, actor, schemaVersion);
     assertOwnedIndividualCancellation(operation, row, ctx.material.issuer.cnpj);
-    return operation;
+    return { operation, ctx, schemaVersion };
+  }
+  function issueLayout(row: IndividualRow): ProductionLayout {
+    const layout = productionLayout(row.fiscalInput || row.signedDpsXml
+      ? object(row.fiscalInput).schemaVersion : options.newIssueLayout);
+    requireContract(layout !== "1.02" || row.nt009Ready === true, "PRODUCTION_NT009_STORAGE_UNAVAILABLE");
+    return layout;
   }
   async function resolveRecipientMunicipality(
     row: IndividualRow,
@@ -276,7 +297,7 @@ export function createIndividualRuntime(
     payload: individualPublicPayload,
     ...createIndividualLedgerAccess(rpc),
     async capability(command, actor, row) {
-      const cancel = "cancelPreviewId" in row;
+      const cancel = "eventReferenceId" in row;
       if (row.state !== "PREVIEWED") {
         return {
           available: false,
@@ -290,26 +311,18 @@ export function createIndividualRuntime(
         };
       }
       try {
-        if (!cancel) {
-          const check = assessIndividualDps(
-            row as IndividualRow,
-            await resolveRecipientMunicipality(row as IndividualRow),
-          );
-          if (!check.available) return check;
-        }
-        const ctx = await context(command, actor);
         if (cancel) {
-          await ownCancellationOperation(
-            command,
-            actor,
-            row as CancellationRow,
-          );
+          const { ctx } = await ownCancellationOperation(command, actor, row);
           return {
             available: ctx.assessment.cancellationAvailable,
             reason: ctx.assessment.cancellationReason,
           };
         }
-        issuerMatches(row as IndividualRow, ctx.material, false);
+        const schemaVersion = issueLayout(row);
+        const check = assessIndividualDps(row, await resolveRecipientMunicipality(row), schemaVersion);
+        if (!check.available) return check;
+        const ctx = await context(command, actor, schemaVersion);
+        issuerMatches(row, ctx.material, false);
         return {
           available: ctx.assessment.issueAvailable,
           reason: ctx.assessment.issueReason,
@@ -319,11 +332,13 @@ export function createIndividualRuntime(
       }
     },
     async prepare(command, actor, row) {
-      const ctx = await context(command, actor);
+      const schemaVersion = issueLayout(row);
+      const ctx = await context(command, actor, schemaVersion);
       issuerMatches(row, ctx.material, false);
       const input = buildIndividualDps(
         row,
         await resolveRecipientMunicipality(row),
+        schemaVersion,
       );
       const prepared = await ctx.issuer.prepare(
         input,
@@ -336,12 +351,14 @@ export function createIndividualRuntime(
       };
     },
     async execute(command, actor, row, reconcile) {
-      const ctx = await context(command, actor);
-      issuerMatches(row, ctx.material, reconcile);
       requireContract(
         row.fiscalInput && row.dpsId && row.signedDpsXml,
         "PRODUCTION_PREPARED_DPS_REQUIRED",
       );
+      // Recovery remains GET-only even during a partial rollout or rollback.
+      const layout = reconcile ? productionLayout(object(row.fiscalInput).schemaVersion) : issueLayout(row);
+      const ctx = await context(command, actor, layout);
+      issuerMatches(row, ctx.material, reconcile);
       const prepared: PreparedProductionDps = {
         input: row.fiscalInput as NationalDpsInput,
         dpsId: row.dpsId,
@@ -357,16 +374,9 @@ export function createIndividualRuntime(
       return result;
     },
     async prepareCancellation(command, actor, row) {
-      const ctx = await context(command, actor);
-      requireContract(
-        ctx.material.issuer.cnpj === row.issuerCnpj,
-        "PRODUCTION_ISSUER_CHANGED",
-      );
-      const input = buildIndividualCancellationInput(row);
-      const prepared = await ctx.cancellation(
-        await ownCancellationOperation(command, actor, row),
-        row,
-      ).prepare(input);
+      const { ctx, operation, schemaVersion } = await ownCancellationOperation(command, actor, row);
+      const input = { ...buildIndividualCancellationInput(row), schemaVersion };
+      const prepared = await ctx.cancellation(operation, row).prepare(input);
       return {
         eventInput: prepared.input,
         eventReferenceId: prepared.eventReferenceId,
@@ -374,11 +384,7 @@ export function createIndividualRuntime(
       };
     },
     async executeCancellation(command, actor, row, reconcile) {
-      const ctx = await context(command, actor);
-      requireContract(
-        ctx.material.issuer.cnpj === row.issuerCnpj,
-        "PRODUCTION_ISSUER_CHANGED",
-      );
+      const { ctx, operation } = await ownCancellationOperation(command, actor, row);
       requireContract(
         row.eventInput && row.signedEventXml,
         "PRODUCTION_PREPARED_EVENT_REQUIRED",
@@ -389,10 +395,7 @@ export function createIndividualRuntime(
         signedEventXml: row.signedEventXml,
       };
       if (!reconcile) ctx.allowPost("CANCEL", row.dispatch);
-      const executor = ctx.cancellation(
-        await ownCancellationOperation(command, actor, row),
-        row,
-      );
+      const executor = ctx.cancellation(operation, row);
       const result =
         await observeFiscalExecution(reconcile ? "RECONCILE_CANCEL" : "CANCEL", () => reconcile
           ? executor.reconcile(prepared)

@@ -72,6 +72,28 @@ test('DANFSe is one native A4 page with selectable values, fixed official QR and
       assert.equal((text.match(/R\$ 0,00/g) || []).length, 2, 'Only server-confirmed retained PIS/COFINS have zero own-debit amounts');
       assert.doesNotMatch(text, /R\$ (1,20|2,30)/, 'Retained amounts are not mislabeled as own-debit amounts');
     } finally { await retainedTask.destroy(); }
+    for (const legacy of [true, false]) {
+      const accessKey = legacy ? '1'.repeat(50) : '1'.repeat(45) + 'A7Z10';
+      const root = 'DPS/infDPS/';
+      const person = root + (legacy ? 'IBSCBS/' : '');
+      const taxes = root + 'IBSCBS/valores/trib/' + (legacy ? 'gIBSCBS/' : '');
+      const data = { ...fields, [person + 'finNFSe']: ['0'], [person + 'indDest']: ['1'],
+        [person + 'dest/xNome']: ['DESTINATÁRIO SINTÉTICO'], [taxes + 'CST']: ['000'], [taxes + 'cClassTrib']: ['000001'],
+        [legacy ? 'valores/vCalcDR' : 'valores/vCalcAjusteBCISSQN']: ['9.87'] };
+      const blob = createDanfsePdf({ accessKey, number: '25', environment: '2', fields: data }, assets,
+        { exclusions: null, totalIBSCBS: null, socialRetentions: null, pisOwn: null, cofinsOwn: null });
+      const task = getDocument({ data: new Uint8Array(await blob.arrayBuffer()) });
+      try {
+        const pdf = await task.promise;
+        assert.equal(pdf.numPages, 1);
+        const content = await (await pdf.getPage(1)).getTextContent();
+        const text = content.items.map(item => item.str).join(' ').replace(/\s+/g, ' ');
+        for (const expected of [accessKey, 'DESTINATÁRIO SINTÉTICO', '000 / 000001', 'R$ 9,87']) {
+          assert.ok(text.includes(expected), expected);
+        }
+        assert.match(text, /FINALIDADE.*? 0\b/);
+      } finally { await task.destroy(); }
+    }
     for (const [taxFields, expected, forbidden] of [
       [{ 'pTotTribSN': '12.00' }, /alíquota do Simples Nacional: 12,00%\./, /Federais:|R\$ 12,00/],
       [{ 'vTotTrib/vTotTribFed': '1.20', 'vTotTrib/vTotTribEst': '2.30', 'vTotTrib/vTotTribMun': '3.40' },

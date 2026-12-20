@@ -1,4 +1,5 @@
 import { NfseContractError } from '../../services/nfse.errors';
+import { parseNfseAccessKey } from '../../services/nfse-access-key';
 
 type Check = (value: unknown) => unknown;
 const fail = (): never => { throw new NfseContractError(); };
@@ -26,7 +27,7 @@ export const rule = (check: Check): Check => value => {
   return { source: 'FIXED', value: check(parsed.value) };
 };
 export const uuid = text(36, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
-export const accessKey = text(50, /^[0-9]{6}[0-9A-Z]{14}[0-9]{30}$/);
+export const accessKey = parseNfseAccessKey;
 export const date: Check = value => {
   const parsed = text(10, /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)(value) as string;
   const timestamp = new Date(`${parsed}T00:00:00Z`);

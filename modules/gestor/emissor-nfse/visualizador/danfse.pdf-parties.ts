@@ -45,9 +45,10 @@ export function drawDanfseParties(layout: DanfseLayout, document: DanfseDocument
   const taker = Object.keys(document.fields).some(path => path.startsWith(`${DPS}toma/`));
   if (taker) party(layout, document, `${DPS}toma`, 'TOMADOR / ADQUIRENTE');
   else layout.absent('TOMADOR/ADQUIRENTE DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e');
-  const recipient = Object.keys(document.fields).some(path => path.startsWith(`${DPS}IBSCBS/dest/`));
-  if (recipient) party(layout, document, `${DPS}IBSCBS/dest`, 'DESTINATÁRIO DA OPERAÇÃO');
-  else if (dpsValue(document, 'IBSCBS/indDest') === '0') layout.absent('O DESTINATÁRIO É O PRÓPRIO TOMADOR/ADQUIRENTE DA OPERAÇÃO');
+  const recipient = [`${DPS}dest`, `${DPS}IBSCBS/dest`].find(base =>
+    Object.keys(document.fields).some(path => path.startsWith(`${base}/`)));
+  if (recipient) party(layout, document, recipient, 'DESTINATÁRIO DA OPERAÇÃO');
+  else if ((dpsValue(document, 'indDest') || dpsValue(document, 'IBSCBS/indDest')) === '0') layout.absent('O DESTINATÁRIO É O PRÓPRIO TOMADOR/ADQUIRENTE DA OPERAÇÃO');
   else layout.absent('DESTINATÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e');
   const intermediary = Object.keys(document.fields).some(path => path.startsWith(`${DPS}interm/`));
   if (intermediary) party(layout, document, `${DPS}interm`, 'INTERMEDIÁRIO DA OPERAÇÃO');

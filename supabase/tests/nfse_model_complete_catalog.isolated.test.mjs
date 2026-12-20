@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createDatabase, client, definition, clone, id } from './nfse_model_complete_presets.fixture.mjs';
 
@@ -27,11 +28,24 @@ test('private fiscal catalogs retain pinned official domains, flags and both val
       assert.equal(provenance.classifications.derivedJsonSha256, '83db57138a1d0c5f87f975d83425e0a802055f51035ddec121cea993107a6b1b');
       assert.equal(provenance.credits.derivedJsonSha256, 'f32d99b1dddcb2ae3dcef65afcc9759b637dc60cb1aa70ed33035d9731c5e30d');
       const mainCodes = await json('../../modules/gestor/emissor-nfse/modelos/catalogos/generated/nfse-fiscal-catalogs.json');
-      for (const [kind, key] of [['NATIONAL', 'nationalServices'], ['NBS', 'nbs'], ['OPERATION', 'operationIndicators']]) {
+      for (const [kind, key] of [['NATIONAL', 'nationalServices'], ['NBS', 'nbs']]) {
         const seeded = (await db.query('SELECT definition FROM private.nfse_service_code_catalog WHERE kind=$1 ORDER BY code', [kind]))
           .rows.map((r) => r.definition);
         assert.deepEqual(seeded, mainCodes[key].sort((a, b) => a.code.localeCompare(b.code)));
       }
+    });
+    await t.test('the original Annex B/C seed matches the pre-NT009 operation snapshot', async () => {
+      // This fixture stops in November. nfse_nt009.isolated.test.mjs checks the upgraded catalog.
+      const { rows } = await db.query(`SELECT release_id, definition FROM private.nfse_service_code_catalog
+        WHERE kind='OPERATION' ORDER BY code`);
+      assert.equal(rows.length, 26);
+      const snapshot = rows.map(({ release_id, definition }) => {
+        assert.equal(release_id, 'ANNEX_B_C_20261108');
+        assert.deepEqual(Object.keys(definition).sort(), ['code', 'description']);
+        return [definition.code, definition.description];
+      });
+      assert.equal(createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'),
+        'ca460e61e4e239c1b6796ad7e2b00434c29c4ef54fce45aae0b089fb157467fd');
     });
     await t.test('classification validates CST, NFS-e flag and inclusive class/CST validity independently', async () => {
       const check = (date, cst = '000', code = '000001') => db.query('SELECT private.nfse_preset_classification($1,$2,$3)', [cst, code, date]);

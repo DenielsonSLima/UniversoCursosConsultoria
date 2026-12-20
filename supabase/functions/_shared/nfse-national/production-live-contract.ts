@@ -3,12 +3,14 @@ import { requireContract } from './xml.ts';
 import type { ProductionEventEnvelopeContract } from './production.types.ts';
 import { PRODUCTION_SERIES_COMPATIBILITY } from './production-series-compatibility.ts';
 import { PRODUCTION_AUTHORIZED_REFERENCE } from './production-reference-evidence.ts';
+import type { ProductionLayout } from './layout.ts';
 
 type ObjectValue = Record<string, unknown>;
 const object = (value: unknown): ObjectValue | null => value !== null && typeof value === 'object' &&
   !Array.isArray(value) ? value as ObjectValue : null;
 
 export const PRODUCTION_DOCUMENTARY_CONTRACT = Object.freeze({
+  schemaVersion: '1.01' as const,
   environment: 'PRODUCAO' as const,
   profile: 'RSA_SHA1_LEGACY' as const,
   acceptance: 'AUTHORIZED_ENVELOPE_REFERENCE_VERIFIED' as const,
@@ -24,8 +26,23 @@ export const PRODUCTION_DOCUMENTARY_CONTRACT = Object.freeze({
   authorizedReference: PRODUCTION_AUTHORIZED_REFERENCE,
 });
 
+// No 1.02 authorization is inferred from a 1.01 invoice, an XSD or a Swagger response.
+const NT009_DOCUMENTARY_CONTRACT = Object.freeze({
+  schemaVersion: '1.02' as const,
+  environment: 'PRODUCAO' as const,
+  profile: PRODUCTION_DOCUMENTARY_CONTRACT.profile,
+  signatureSource: PRODUCTION_DOCUMENTARY_CONTRACT.signatureSource,
+  signatureSection: PRODUCTION_DOCUMENTARY_CONTRACT.signatureSection,
+  apiSource: 'https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual',
+  schemaProfile: 'OFFICIAL_NT009_1.02' as const,
+  schemaZipSha256: '1674752917cda3f7d7ba318c4550e2dd9a1c5af93009680f24f42616db4529e3',
+  acceptance: 'NO_AUTHORIZED_REFERENCE' as const,
+  authorizedReference: null,
+});
+
 /** Obtained server-side using the production A1 over verified TLS, never supplied by the browser. */
 export interface ProductionContractEvidence {
+  schemaVersion?: ProductionLayout;
   environment: 'PRODUCAO';
   checkedAt: string;
   url: string;
@@ -35,10 +52,9 @@ export interface ProductionContractEvidence {
   specification: unknown;
 }
 
-const specifications = new Set([
-  'https://sefin.nfse.gov.br/SefinNacional/swagger/docs/v1',
-  'https://sefin.nfse.gov.br/SefinNacional/swagger/v1/swagger.json',
-]);
+export const productionSpecificationPaths = ['/swagger/docs/v1', '/swagger/v1/swagger.json'] as const;
+export const productionSefinBase = (layout: ProductionLayout) =>
+  layout === '1.02' ? 'https://sefin.nfse.gov.br/v2' : 'https://sefin.nfse.gov.br/SefinNacional';
 
 function resolve(value: unknown, definitions: ObjectValue, depth = 0): ObjectValue | null {
   const source = object(value);
@@ -100,26 +116,32 @@ function eventEnvelope(get: ObjectValue | null, post: ObjectValue | null,
   return lists.length === 1 ? lists[0] : null;
 }
 
-/** Requires a fresh authenticated production wire contract and the pinned validated XML reference. */
+/** Check the authenticated specification for the selected layout. Only 1.01 has a prior authorized reference. */
 export function assessNationalProductionContract(evidence: ProductionContractEvidence, now = Date.now()) {
+  const source = evidence?.schemaVersion === '1.02' ? NT009_DOCUMENTARY_CONTRACT : PRODUCTION_DOCUMENTARY_CONTRACT;
   const result = (reason: string | null, eventContract: ProductionEventEnvelopeContract | null = null) => ({
     transportAvailable: reason === null,
     issueAvailable: reason === null,
     issueReason: reason,
     cancellationAvailable: reason === null && eventContract !== null,
     cancellationReason: reason || (eventContract ? null : 'PRODUCTION_EVENT_JSON_CONTRACT_UNVERIFIED'),
-    eventContract, profile: PRODUCTION_DOCUMENTARY_CONTRACT.profile, source: PRODUCTION_DOCUMENTARY_CONTRACT,
+    eventContract, profile: source.profile, source,
   });
   if (evidence?.environment !== 'PRODUCAO') return result('PRODUCTION_ONLY');
   const checked = Date.parse(evidence.checkedAt);
   if (!Number.isFinite(checked) || !Number.isFinite(now) || now - checked > 300_000 || checked - now > 5_000) {
     return result('PRODUCTION_PREFLIGHT_EXPIRED');
   }
-  if (!specifications.has(evidence.url) || evidence.status !== 200 || evidence.tlsVerified !== true ||
+  if ((evidence.schemaVersion !== undefined && evidence.schemaVersion !== source.schemaVersion)
+    || !productionSpecificationPaths.some(path => evidence.url === productionSefinBase(source.schemaVersion) + path)
+    || evidence.status !== 200 || evidence.tlsVerified !== true ||
     evidence.certificateValid !== true) return result('PRODUCTION_MTLS_SPEC_UNVERIFIED');
   const spec = object(evidence.specification);
   if (!spec || !/^(?:2\.0|3\.)/.test(String(spec.swagger || spec.openapi || ''))) {
     return result('PRODUCTION_SPECIFICATION_UNVERIFIED');
+  }
+  if (source.schemaVersion === '1.02' && spec.basePath !== undefined && spec.basePath !== '/v2' && spec.basePath !== '/v2/') {
+    return result('PRODUCTION_SPECIFICATION_LAYOUT_MISMATCH');
   }
   const documentedAlgorithms = JSON.stringify(spec).match(/https?:[^"\s<>]*rsa-sha(?:1|256)/g) || [];
   if (documentedAlgorithms.some(uri => uri.endsWith('rsa-sha256')) &&
@@ -150,6 +172,10 @@ export function assessNationalProductionContract(evidence: ProductionContractEvi
     eventRequest.required[0] === 'pedidoRegistroEventoXmlGZipB64' &&
     fields(responseSchema(detail, '200'), definitions, requiredEventFields) &&
     fields(responseSchema(postEvent, '201'), definitions, requiredEventFields)) {
+    if (source.schemaVersion === '1.02') {
+      return result(null, { requestProperty: 'pedidoRegistroEventoXmlGZipB64', listProperty: null,
+        xmlProperty: 'eventoXmlGZipB64', eventIdProperty: null, responseMode: 'SINGLE_EVENT', lookupSequence: '001' });
+    }
     // The GET response profile was proven by authenticated SEFIN1.6.0 reads:
     // eventos[].arquivoXml contains Base64(ASCII Base64(GZip UTF8 XML)).
     // Swagger still declares the POST success object here; no generic fallback.

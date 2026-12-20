@@ -6,6 +6,7 @@ import { nationalFiscalChild, nationalFiscalSemantic, parseNationalFiscalXml } f
 import { productionErrorCode, readProductionRejection } from './production.ts';
 import { readProductionEvents, assertProductionEventEnvelopeContract, assertProductionSingleEventEnvelope } from './production-event-response.ts';
 import { requireContract } from './xml.ts';
+import { productionLayout } from './layout.ts';
 import type { PreparedProductionCancellation, ProductionCancellationDependencies,
   ProductionCancellationDiagnostics, ProductionCancellationResult } from './production.types.ts';
 
@@ -18,13 +19,16 @@ function documentFor(input: CancellationInput) {
 
 /** A confirmed fiscal event is required. Neither HTTP success nor an analysis request promises cancellation. */
 export function createNationalProductionCancellation(deps: ProductionCancellationDependencies) {
+  const layout = productionLayout(deps.schemaVersion);
+  const requestSchema = `pedRegEvento_v${layout}.xsd` as const;
   async function assertPrepared(prepared: PreparedProductionCancellation, dispatch: boolean) {
     const document = documentFor(prepared.input);
+    requireContract(document.schemaVersion === layout, 'PREPARED_EVENT_LAYOUT_MISMATCH');
     requireContract(document.referenceId === prepared.eventReferenceId, 'PREPARED_EVENT_IDENTITY_MISMATCH');
     const sent = nationalFiscalChild(parseNationalFiscalXml(prepared.signedEventXml).documentElement, 'infPedReg');
     const expected = nationalFiscalChild(parseNationalFiscalXml(document.xml).documentElement, 'infPedReg');
     requireContract(nationalFiscalSemantic(sent) === nationalFiscalSemantic(expected), 'PREPARED_EVENT_PAYLOAD_MISMATCH');
-    await deps.schema.validate(prepared.signedEventXml, 'pedRegEvento_v1.01.xsd', 'PRODUCAO');
+    await deps.schema.validate(prepared.signedEventXml, requestSchema, 'PRODUCAO');
     if (dispatch) requireContract(verifyNationalXml(document, prepared.signedEventXml,
       deps.credential.certificatePem, deps.signatureProfile), 'PREPARED_EVENT_SIGNATURE_MISMATCH');
     assertProductionEventEnvelopeContract(deps.eventContract);
@@ -62,9 +66,10 @@ export function createNationalProductionCancellation(deps: ProductionCancellatio
   return {
     async prepare(input: CancellationInput): Promise<PreparedProductionCancellation> {
       const document = documentFor(input);
-      await deps.schema.validate(document.xml, 'pedRegEvento_v1.01.xsd', 'PRODUCAO');
+      requireContract(document.schemaVersion === layout, 'PREPARED_EVENT_LAYOUT_MISMATCH');
+      await deps.schema.validate(document.xml, requestSchema, 'PRODUCAO');
       const signedEventXml = signNationalXml(document, deps.credential, deps.signatureProfile);
-      await deps.schema.validate(signedEventXml, 'pedRegEvento_v1.01.xsd', 'PRODUCAO');
+      await deps.schema.validate(signedEventXml, requestSchema, 'PRODUCAO');
       return { input: globalThis.structuredClone(input), eventReferenceId: document.referenceId, signedEventXml };
     },
     async cancel(prepared: PreparedProductionCancellation): Promise<ProductionCancellationResult> {

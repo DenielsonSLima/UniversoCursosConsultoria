@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNfseDocuments } from '../hooks/useNfseQueries';
+import { isNfseAccessKey } from '../services/nfse-access-key';
 import type { NfseDocument, NfseDocumentStatus } from '../types/nfse.types';
 import { useNfseTabContext } from './NfseTabContext';
 import NfseDataState from './NfseDataState';
@@ -65,7 +66,7 @@ export default function NfseDocumentsList({ status, issuedState, errorArchiveMod
   const rows = data?.rows || [];
   const available = canRead && !invalidDates && !query.error && !query.isFetching && !sharedPeriod?.isSettling;
   const selectableRows = rows.filter(item => selection?.isSelectable ? selection.isSelectable(item)
-    : item.status === 'EMITIDA' && /^\d{50}$/.test(item.accessKey ?? '') && /^\d{1,15}$/.test(item.number ?? ''));
+    : item.status === 'EMITIDA' && isNfseAccessKey(item.accessKey) && /^\d{1,15}$/.test(item.number ?? ''));
   const allSelected = selectableRows.length > 0 && selectableRows.every(item => selection?.ids.has(item.id));
   const someSelected = selectableRows.some(item => selection?.ids.has(item.id));
   useEffect(() => {

@@ -1,3 +1,5 @@
+import { isNfseAccessKey } from '../services/nfse-access-key';
+
 /** Presentation of national XML. Parsing is not an authorization/signature verdict. */
 export interface DanfseDocument {
   accessKey: string;
@@ -33,6 +35,6 @@ export function dpsValue(document: DanfseDocument, path: string): string {
 
 /** The host and query are fixed by NT 008/2026; no URL from the XML is followed. */
 export function danfseConsultationUrl(accessKey: string): string {
-  if (!/^\d{50}$/.test(accessKey)) throw new Error('Chave de acesso inválida.');
+  if (!isNfseAccessKey(accessKey)) throw new Error('Chave de acesso inválida.');
   return `https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=${accessKey}`;
 }

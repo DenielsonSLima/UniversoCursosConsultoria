@@ -17,6 +17,10 @@ export interface NationalParty {
 /** All fiscal choices must originate from the authorized, confirmed backend snapshot. */
 export interface NationalDpsInput {
   environment: 'HOMOLOGACAO' | 'PRODUCAO';
+  /** Server-selected layout. Missing on legacy snapshots, which must still use 1.01. */
+  schemaVersion?: '1.01' | '1.02';
+  /** NT009 requires indDest even when the confirmed operation omits the IBS/CBS group. */
+  recipientIsDestination?: true;
   purpose: 'REGULAR';
   issuedAt: string;
   applicationVersion: string;
@@ -53,7 +57,8 @@ export interface NationalDpsInput {
   /** Minimal domestic IBS/CBS declaration; classifications must be reviewed, never inferred. */
   ibscbs?: {
     personalUse: '0' | '1';
-    operationCode: string;
+    /** Legacy layouts require it. NT009 prohibits it when ind_gIBSCBS is zero. */
+    operationCode?: string;
     recipientIsAcquirer: true;
     cst: string;
     classificationCode: string;

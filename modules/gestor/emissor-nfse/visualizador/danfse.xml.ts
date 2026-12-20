@@ -1,4 +1,5 @@
 import { DANFSE_XML_MAX_BYTES, DANFSE_XML_NAMESPACE, DPS, type DanfseDocument } from './danfse.types';
+import { isNfseAccessKey } from '../services/nfse-access-key';
 
 interface XmlParser { parseFromString(source: string, type: 'application/xml'): Document }
 const SIGNATURE_NAMESPACE = 'http://www.w3.org/2000/09/xmldsig#';
@@ -45,7 +46,10 @@ export function parseDanfseXml(source: string, parser?: XmlParser): DanfseDocume
   const dpsInfos = children(declarations[0]).filter(node => node.localName === 'infDPS' && node.namespaceURI === DANFSE_XML_NAMESPACE);
   if (dpsInfos.length !== 1) throw invalidXml();
   const id = info.getAttribute('Id') ?? '';
-  if (!/^NFS\d{50}$/.test(id)) throw new Error('O XML não possui uma chave NFS-e de 50 dígitos.');
+  const accessKey = id.slice(3);
+  if (!id.startsWith('NFS') || !isNfseAccessKey(accessKey)) {
+    throw new Error('O XML não possui uma chave NFS-e válida de 50 caracteres.');
+  }
   const fields: Record<string, string[]> = Object.create(null);
   let nodeCount = 0;
   const visit = (node: globalThis.Element, path: string, depth: number) => {
@@ -76,5 +80,5 @@ export function parseDanfseXml(source: string, parser?: XmlParser): DanfseDocume
     }
     Object.freeze(values);
   }
-  return Object.freeze({ accessKey: id.slice(3), number, environment, fields: Object.freeze(fields) });
+  return Object.freeze({ accessKey, number, environment, fields: Object.freeze(fields) });
 }

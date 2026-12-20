@@ -21,9 +21,10 @@ export function pilotFixture(): NationalDpsInput {
 export const pilotAccessKey = `280340122${'0'.repeat(14)}${'9'.padStart(13, '0')}2611${'0'.repeat(10)}`;
 
 export function syntheticAuthorizedNote(signedDps: string,
-  material: { privateKeyPem: string; certificatePem: string }): string {
+  material: { privateKeyPem: string; certificatePem: string },
+  accessKey = pilotAccessKey, layout: '1.01' | '1.02' = '1.01'): string {
   const dps = signedDps.replace(/^<\?xml[^?]*\?>/, '');
-  const xml = `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01"><infNFSe Id="NFS${pilotAccessKey}">` +
+  const xml = `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="${layout}"><infNFSe Id="NFS${accessKey}">` +
     '<xLocEmi>Japoata</xLocEmi><xLocPrestacao>Japoata</xLocPrestacao><nNFSe>9</nNFSe>' +
     '<xTribNac>Servico sintetico</xTribNac><verAplic>TEST</verAplic><ambGer>2</ambGer><tpEmis>1</tpEmis>' +
     '<cStat>100</cStat><dhProc>2026-11-10T12:00:01-03:00</dhProc><nDFSe>9</nDFSe>' +

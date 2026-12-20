@@ -1,8 +1,8 @@
 {
-  "version": "4.8.406",
+  "version": "4.8.407",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 415,
+  "revision": 416,
   "releasedAt": "2026-12-20",
-  "summary": "Mostra o histórico de liberações antecipadas de provas EAD por polo na Secretaria"
+  "summary": "Atualiza o emissor nacional de NFS-e para a transição da NT009 e preserva o leiaute de cada operação"
 }

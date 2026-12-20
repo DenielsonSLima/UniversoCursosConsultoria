@@ -1,6 +1,7 @@
 import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Loader2, X } from 'lucide-react';
+import { isNfseAccessKey } from '../services/nfse-access-key';
 import type { NfseScope } from '../types/nfse.types';
 import { useNfseStudentsDialog } from '../preparar/useNfseStudentsDialog';
 import { nfseIndividualService } from '../individual/nfse-individual.service';
@@ -33,7 +34,7 @@ export default function NfseBatchEmissionModal({ scope, items, onClose, onChange
       || view.items.some(item => item.source.kind !== 'PARTNER_SERVICE' || item.uncertain
         || item.operation?.state === 'CANCELLED' || item.operation?.cancelPreviewId
         || item.result?.state !== 'AUTHORIZED' || item.result.cancelPreviewId || !/^\d{1,15}$/.test(item.result.number ?? '')
-        || !/^\d{50}$/.test(item.result.accessKey ?? ''))) return;
+        || !isNfseAccessKey(item.result.accessKey))) return;
     const item = view.items[view.items.length - 1], result = item.result!;
     if (openedService.current === result.previewId) return;
     openedService.current = result.previewId;

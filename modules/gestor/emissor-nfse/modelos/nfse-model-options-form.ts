@@ -7,7 +7,10 @@ export { requiresNfseOperationType };
 
 export function normalizeNfsePeopleOptions(options: NfseModelPeopleOptions, service: NfseModelServiceOptions | null): NfseModelPeopleOptions {
   if (options.version === 2) return { ...options,
-    ...(service?.includeIbsCbs !== true ? { recipientIsDestination: null, destinationSource: null } : {}),
+    ...(service?.includeIbsCbs !== true ? {
+      recipientIsDestination: service?.includeIbsCbs === false && options.recipientIsDestination === true ? true : null,
+      destinationSource: null,
+    } : {}),
   };
   return { ...options,
     ...(service?.includeIbsCbs !== true ? { recipientIsDestination: null, destinationPartnerId: null, destinationPartnerLabel: null } : {}),

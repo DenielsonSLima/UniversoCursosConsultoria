@@ -1,4 +1,5 @@
 import { NfseContractError } from '../services/nfse.errors';
+import { parseNfseAccessKey } from '../services/nfse-access-key';
 import { boolean, integer, nullableString, oneOf, record, string } from '../services/nfse.validation';
 import { queueUuid } from '../fila/nfse-queue.contract';
 import type { IndividualDefinition, IndividualPayload, IndividualPreview, IndividualIssueResult,
@@ -71,7 +72,7 @@ export function parseIndividualPreview(value: unknown): IndividualPreview {
 export function parseIndividualIssueResult(value: unknown): IndividualIssueResult {
   const row = record(value), state = oneOf(row.state, ['PREVIEWED', 'AUTHORIZED', 'REJECTED', 'AWAITING_CONFIRMATION', 'BLOCKED']);
   const number = row.number == null ? null : digits(row.number, /^[1-9][0-9]{0,12}$/);
-  const accessKey = row.accessKey == null ? null : digits(row.accessKey, /^[0-9]{50}$/);
+  const accessKey = row.accessKey == null ? null : parseNfseAccessKey(row.accessKey);
   if (state === 'AUTHORIZED' ? !number || !accessKey : number !== null || accessKey !== null) return fail();
   return { previewId: queueUuid(row.previewId), state, message: text(row.message), payload: individualPayload(row.payload), number, accessKey,
     ...(row.cancelPreviewId === undefined ? {} : { cancelPreviewId: row.cancelPreviewId === null ? null : queueUuid(row.cancelPreviewId) }),
@@ -93,7 +94,7 @@ function cancelPayload(value: unknown): IndividualCancelPayload {
   const model = row.cancellationModel == null ? null : parseCancellationModel(row.cancellationModel);
   const detail = row.detail == null ? null : individualCancellationDetail(row.detail);
   if (model && (model.reasonCode !== row.reasonCode || model.requiresDetail !== (detail !== null)) || !model && detail !== null) return fail();
-  return { number: digits(row.number, /^[1-9][0-9]{0,12}$/), accessKey: digits(row.accessKey, /^[0-9]{50}$/),
+  return { number: digits(row.number, /^[1-9][0-9]{0,12}$/), accessKey: parseNfseAccessKey(row.accessKey),
     reasonCode: oneOf(row.reasonCode, ['1', '2', '9']), justification: individualJustification(row.justification),
     ...(row.cancellationModel === undefined && row.detail === undefined ? {} : { cancellationModel: model, detail }) };
 }
@@ -111,6 +112,16 @@ export function parseIndividualCancelResult(value: unknown): IndividualCancelRes
     ...(row.retry === undefined ? {} : { retry: { availableAt: record(row.retry).availableAt === null ? null : timestamp(record(row.retry).availableAt), used: boolean(record(row.retry).used) } }) };
 }
 const reasonMessages: Record<string, string> = {
+  PRODUCTION_NT009_STORAGE_UNAVAILABLE: 'O armazenamento das notas 1.02 ainda não está habilitado. A emissão foi bloqueada antes do envio.',
+  PRODUCTION_SPECIFICATION_LAYOUT_MISMATCH: 'O serviço fiscal não confirmou a versão da API selecionada. A emissão foi bloqueada antes do envio.',
+  UNSUPPORTED_PRODUCTION_LAYOUT: 'Confira a versão da NFS-e na configuração do emissor.',
+  E0239: 'O indicador da operação exige o endereço nacional do tomador. Confira o cadastro e o modelo.',
+  E0243: 'O indicador da operação exige o endereço nacional do destinatário. Confira o cadastro e o modelo.',
+  E0850: 'Para competência anterior a 2026, use um modelo sem declaração de IBS/CBS.',
+  E0859: 'O CST selecionado não permite informar o indicador da operação. Revise o modelo com a contabilidade.',
+  E0860: 'O CST selecionado exige o indicador da operação. Revise o modelo com a contabilidade.',
+  E0901: 'O indicador da operação não consta na tabela da NFS-e 1.02. Revise o modelo fiscal.',
+  E0959: 'O código de classificação tributária não corresponde ao CST de IBS/CBS. Revise o modelo fiscal.',
   PRODUCTION_EVENT_JSON_CONTRACT_UNVERIFIED: 'O serviço fiscal ainda não confirmou o formato de envio e retorno do evento de cancelamento.',
   PRODUCTION_MTLS_SPEC_UNVERIFIED: 'Não foi possível validar a conexão com o Emissor Nacional. O envio desta operação não foi iniciado.',
   PRODUCTION_RELAY_UNAVAILABLE: 'A comunicação com o Emissor Nacional está indisponível. O envio desta operação não foi iniciado.',
@@ -146,7 +157,7 @@ const reasonMessages: Record<string, string> = {
   FISCAL_MODEL_DPS_SERIES_MISMATCH: 'A série DPS escolhida no modelo difere da série atribuída pelo sistema. Confira a regra de numeração.',
   FISCAL_COMPETENCE_MODEL_MISMATCH: 'A competência confirmada difere da regra do modelo selecionado. Confira as datas da preparação.',
   FISCAL_SERVICE_DATE_COMPETENCE_MISMATCH: 'A competência definida pelo modelo difere da data da prestação salva. Este executor ainda exige datas iguais; a preparação foi preservada sem envio.',
-  FISCAL_IBSCBS_DESTINATION_REVIEW_REQUIRED: 'Este executor atende IBS/CBS com destinatário igual ao adquirente. Confira a regra do modelo.',
+  FISCAL_IBSCBS_DESTINATION_REVIEW_REQUIRED: 'Confira a regra de destino no pré-modelo. A emissão exige confirmação de que o próprio tomador recebe o serviço.',
   FISCAL_IBSCBS_PERSONAL_USE_REVIEW_REQUIRED: 'Confirme no modelo se o serviço se destina a uso pessoal.',
   FISCAL_IBSCBS_CLASSIFICATION_REVIEW_REQUIRED: 'Selecione uma classificação tributária oficial válida para a competência e confirme o enquadramento aplicável.',
   FISCAL_IBSCBS_DEPENDENT_GROUP_UNSUPPORTED: 'A classificação exige grupos complementares de IBS/CBS ainda não atendidos por este executor.',

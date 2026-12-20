@@ -29,7 +29,8 @@ const absentProjection: DanfseProjection = {
 export function danfseComponents(document: DanfseDocument): DanfseComponents {
   return {
     vDescIncond: dpsValue(document, 'valores/vDescCondIncond/vDescIncond') || null,
-    vCalcReeRepRes: xmlValue(document, 'IBSCBS/valores/vCalcReeRepRes') || null,
+    vCalcReeRepRes: xmlValue(document, 'IBSCBS/valores/vCalcAjusteBCIBSCBS')
+      || xmlValue(document, 'IBSCBS/valores/vCalcReeRepRes') || null,
     vISSQN: xmlValue(document, 'valores/vISSQN') || null,
     vPis: dpsValue(document, 'valores/trib/tribFed/piscofins/vPis') || null,
     vCofins: dpsValue(document, 'valores/trib/tribFed/piscofins/vCofins') || null,

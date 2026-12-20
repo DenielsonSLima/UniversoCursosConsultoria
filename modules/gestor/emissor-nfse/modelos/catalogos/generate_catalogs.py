@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build reviewed NFS-e production domain lists from official XLSX snapshots.
 
-Use --source-dir with catalog-b.xlsx/catalog-c.xlsx, or download the pinned URLs.
+Use --source-dir with catalog-b.xlsx, catalog-c.xlsx and catalog-indop.xlsx,
+or download the pinned URLs. Anexo C identifies retired entries only.
 Updating a snapshot requires reviewing its version, SHA-256 and expected counts.
 The RTC correlation spreadsheet is deliberately not a classification rule.
 """
@@ -18,14 +19,19 @@ import zipfile
 ROOT_URL = 'https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/'
 SOURCES = {
     'b': {
-        'url': ROOT_URL + 'documentacao-atual/anexo_b-nbs2-lista_servico_nacional-snnfse-v1-01-20260122.xlsx',
+        'url': ROOT_URL + 'documentacao-atual/anexo-b-nbs2-lista-servico-nacional-snnfse-v1.01-20260122.xlsx',
         'version': 'ANEXO_B v1.01 2026-01-22',
         'sha256': 'e74b0be8ad204e458932efb1716225a3fb5703a84e5475ce5c4c6789d1c61b1a',
     },
     'c': {
-        'url': ROOT_URL + 'documentacao-atual/anexo-c-indop-ibscbs-snnfse-v1-01.xlsx',
+        'url': ROOT_URL + 'documentacao-atual/anexo-c-indop-ibscbs-snnfse-v1.01.xlsx',
         'version': 'ANEXO_C v1.01',
         'sha256': 'f59f066c5c3584ac26cc07d9b23f9fb6713e4bc9212b5e37fededf9244f29d15',
+    },
+    'indop': {
+        'url': ROOT_URL + 'rtc/anexovii-indop_ibscbs_v1-03-00-nt009.xlsx',
+        'version': 'Anexo VII v1.03.00 NT009',
+        'sha256': '95f30a44ee94adeea57fb92f3a0337b1e62fdc106f393e73894087889be9e5aa',
     },
 }
 NS = {'m': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
@@ -41,7 +47,7 @@ def read_source(key, directory):
     if directory:
         data = (directory / f'catalog-{key}.xlsx').read_bytes()
     else:
-        with urllib.request.urlopen(source['url'], timeout=60) as response:
+        with urllib.request.urlopen(source['url'] + '/@@download/file', timeout=60) as response:
             data = response.read()
     digest = hashlib.sha256(data).hexdigest()
     if digest != source['sha256']:
@@ -103,27 +109,37 @@ def generate(directory):
     if empty_nbs != ['999999999']:
         raise ValueError('Unexpected unlabelled NBS entries; review the official source.')
     nbs = [row for row in nbs if row['description']]
-    operations = [{'code': row['G'], 'description': row['B'] + ' — ' + row['H']}
-                  for row in source_c['IndOp'] if re.fullmatch(r'\d{6}', row.get('G', ''))]
+    indicator_rows = workbook(read_source('indop', directory))['cIndOp Public']
+    if indicator_rows[0].get('H') != 'indNFSe':
+        raise ValueError('Unexpected NFS-e eligibility column in Anexo VII.')
+    operations = [{'code': row['A'], 'description': row['B'] + ' — ' + row['D']}
+                  for row in indicator_rows if row.get('H') == 'S']
+    active_codes = {item['code'] for item in operations}
+    retired = [{'code': row['G'], 'description': row['B'] + ' — ' + row['H']}
+               for row in source_c['IndOp']
+               if re.fullmatch(r'\d{6}', row.get('G', '')) and row['G'] not in active_codes]
     return {
         'provenance': {
-            'schemaVersion': 1,
-            'catalogVersion': 'production-2026-11-08',
-            'verifiedAt': '2026-11-08',
+            'schemaVersion': 2,
+            'catalogVersion': 'production-2026-12-17',
+            'verifiedAt': '2026-12-17',
             'generatedBy': 'modules/gestor/emissor-nfse/modelos/catalogos/generate_catalogs.py',
             'documentationUrl': ROOT_URL + 'documentacao-atual',
-            'sources': [SOURCES['b'], SOURCES['c']],
+            'sources': [SOURCES['b'], SOURCES['c'], SOURCES['indop']],
             'nationalServicesSheet': 'LISTA.SERV.NAC.',
             'nbsSheet': 'LISTA.NBS_v2.0',
-            'operationIndicatorsSheet': 'IndOp',
-            'operationDescriptionColumns': ['Tipo de operação', 'Local do fornecimento a ser identificado no Dfe'],
-            'operationNotes': [row['A'] for row in source_c['IndOp'] if re.match(r'^\([1-6]\)', row.get('A', ''))],
+            'operationIndicatorsSheet': 'cIndOp Public',
+            'operationFilter': 'indNFSe=S',
+            'operationDescriptionColumns': [indicator_rows[0]['B'], indicator_rows[0]['D']],
+            'retiredOperationIndicatorsSheet': 'IndOp',
+            'retiredOperationNotes': [row['A'] for row in source_c['IndOp'] if re.match(r'^\([1-6]\)', row.get('A', ''))],
             'correlationsEnforced': False,
             'excludedEntries': [{'catalog': 'nbs', 'code': '999999999', 'reason': 'Official row has no description.'}],
         },
         'nationalServices': checked(services, 338, 6),
         'nbs': checked(nbs, 917, 9),
-        'operationIndicators': checked(operations, 26, 6),
+        'operationIndicators': checked(operations, 28, 6),
+        'retiredOperationIndicators': checked(retired, 5, 6),
     }
 
 
@@ -140,7 +156,7 @@ def main():
     else:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(content, encoding='utf-8')
-    print('NFS-e catalogs verified: 338 national services, 917 described NBS leaves, 26 operation indicators.')
+    print('NFS-e catalogs verified: 338 national services, 917 described NBS leaves, 28 current and 5 retired indicators.')
 
 
 if __name__ == '__main__':

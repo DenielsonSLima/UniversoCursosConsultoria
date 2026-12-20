@@ -102,6 +102,16 @@ export default function NfseModelPeopleFields({ value, onChange, includeIbsCbs, 
       <IssuerDetails details={issuerDetails} />
     </section>
     {afterIssuer}
+    {includeIbsCbs === false && <section className="nfse-model-section">
+      <h3>Regra de destino do serviço</h3>
+      <label className="nfse-model-active">
+        <input type="checkbox" name="nfse-confirm-destination" checked={value.recipientIsDestination === true}
+          onChange={event => patch({ recipientIsDestination: event.target.checked ? true : null, destinationSource: null })} />
+        <span>Confirmo que o próprio tomador recebe o serviço.</span>
+      </label>
+      <p className="nfse-model-help">A emissão na versão 1.02 exige essa confirmação, mesmo sem IBS/CBS.
+        Se outra pessoa recebe o serviço, deixe a opção desmarcada e revise o modelo.</p>
+    </section>}
     {includeIbsCbs === true && <section className="nfse-model-section">
       <h3>Regra de destino do serviço</h3>
       <Choice id={`${prefix}-destination-same`} label="O destinatário é o próprio tomador?"
