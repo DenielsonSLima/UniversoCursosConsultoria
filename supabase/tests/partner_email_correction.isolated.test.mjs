@@ -163,6 +163,7 @@ test('manager identity status reports the linked login rather than current conta
   const { readFile } = await import('node:fs/promises');
   await db.exec(`CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT '${ids.actor}'::uuid $$;
     CREATE FUNCTION public.is_partner_in_gestor_scope(uuid,uuid[]) RETURNS boolean LANGUAGE sql AS $$ SELECT true $$;
+    ALTER TABLE auth.users ADD COLUMN created_at timestamptz DEFAULT now();
     ALTER TABLE auth.identities ADD COLUMN created_at timestamptz DEFAULT now();`);
   await db.exec(await readFile(new URL('../migrations/20261221200300_partner_email_correction_identity_status.sql', import.meta.url), 'utf8'));
   await db.exec(`UPDATE public.parceiros SET email='contact-only@example.com' WHERE id='${ids.student}';`);
