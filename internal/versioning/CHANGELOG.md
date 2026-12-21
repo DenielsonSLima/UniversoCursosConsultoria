@@ -1,3 +1,9 @@
+## [4.8.408] - 2026-12-21
+
+- O emissor de NFS-e passa a preparar novas declarações em 1.02 por padrão. Consultas, conciliações e cancelamentos seguem a versão de cada documento.
+
+Histórico [4.8.335](./changelog/2026-12-21-versao-4-8-335.md).
+
 ## [4.8.407] - 2026-12-20
 
 - NFS-e Nacional com suporte aos leiautes 1.01 e 1.02 da NT009. O emissor preserva a versão de cada operação na consulta, conciliação e cancelamento. O painel, o XML e o DANFSe reconhecem as novas chaves. A emissão permanece inicialmente em 1.01.
@@ -491,8 +497,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - Caixa limita os recebíveis ao mês, polo e status antes das consultas individuais de elegibilidade.
 - Cálculos, evidências Proesc/EAD, pagamentos parciais, estornos, histórico e permissões são preservados.
 - Regressão SQL compara payload completo e mede a redução de consultas de elegibilidade.
-
-## [4.8.335] - 2026-11-13
-
-- Fontes das migrations e testes de importação externa de NFS-e preservados no GitHub, correspondentes ao banco já implantado.
-- Registros de publicação do Pix, portal do aluno e confiança EAD atualizados com as evidências de entrega.

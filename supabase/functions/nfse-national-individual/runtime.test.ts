@@ -53,6 +53,7 @@ Deno.test("runtime sends browser intent only to the canonical SQL preview and pr
 });
 Deno.test("runtime reports a fiscal review reason without reading any A1 or opening transport for a basic model", async () => {
   const row = reviewedIndividualFixture();
+  row.nt009Ready = true;
   delete (row.snapshot.model as { definition: Record<string, unknown> })
     .definition.serviceOptions;
   let calls = 0;
@@ -77,9 +78,12 @@ Deno.test("runtime reports a fiscal review reason without reading any A1 or open
 });
 Deno.test("runtime resolves address municipality using a unique official city+UF match and rejects ambiguity", async () => {
   const row = reviewedIndividualFixture();
-  (row.snapshot.model as {
+  row.nt009Ready = true;
+  const { peopleOptions } = (row.snapshot.model as {
     definition: { peopleOptions: Record<string, unknown> };
-  }).definition.peopleOptions.recipientAddressSource = "FROM_PARTNER";
+  }).definition;
+  peopleOptions.recipientIsDestination = true;
+  peopleOptions.recipientAddressSource = "FROM_PARTNER";
   let ambiguous = false;
   const calls: string[] = [];
   const runtime = () =>

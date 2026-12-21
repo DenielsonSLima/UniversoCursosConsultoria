@@ -82,14 +82,17 @@ Deno.test('new issue configuration, prepared snapshots and cancellation keep the
   }
   try {
     assert.equal((await check('invalid')).reason, 'UNSUPPORTED_PRODUCTION_LAYOUT');
-    assert.equal((await check()).available, true);
+    assert.equal((await check()).reason, 'PRODUCTION_NT009_STORAGE_UNAVAILABLE');
+    assert.equal((await check('1.01')).available, true);
     assert.equal((await check('1.02')).reason, 'PRODUCTION_NT009_STORAGE_UNAVAILABLE');
     assert.deepEqual(layouts, [undefined]);
     row.nt009Ready = true;
+    assert.equal((await check()).available, true);
     assert.equal((await check('1.02')).available, true);
     assert.deepEqual(layouts, [undefined, '1.02']);
     row.fiscalInput = buildIndividualDps(row);
     row.signedDpsXml = '<synthetic/>';
+    assert.equal((await check()).available, true);
     assert.equal((await check('invalid')).available, true);
     row.fiscalInput = buildIndividualDps(row, undefined, '1.02');
     assert.equal((await check('invalid')).available, true);
@@ -123,6 +126,7 @@ Deno.test('runtime cache skips Swagger only: revalidates material/config each re
   async function check(actor = 'cache-test-actor', command = cmd) {
     const row = reviewedIndividualFixture(); row.certificateFingerprint = fingerprint; row.configurationVersion = version;
     const runtime = createIndividualRuntime({
+      newIssueLayout: '1.01',
       rpc: async (name,args) => {
         rpcs.push(name);
         if(name === 'get_nfse_production_material_internal') return {error:null,data:{

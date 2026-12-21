@@ -103,7 +103,7 @@ Deno.test({
         transport: simulatedSefin(credential, calls),
       });
       const material = { ...credential, chainPem: '' };
-      const runtime = (newIssueLayout: string) => createIndividualRuntime({
+      const runtime = (newIssueLayout?: string) => createIndividualRuntime({
         newIssueLayout, authorize: async () => actor, respond: () => new Response(), rateLimited: () => false,
         rpc: async (name, args) => {
           if (name === 'nfse_individual_operation_internal') {
@@ -117,7 +117,7 @@ Deno.test({
             material }, error: null };
         },
       });
-      const issue = runtime('1.02'), cancel = runtime('1.01');
+      const issue = runtime(), cancel = runtime('1.01');
       const originalFetch = globalThis.fetch;
       globalThis.fetch = async (url, init) => {
         assert.equal(url, relay.url);
