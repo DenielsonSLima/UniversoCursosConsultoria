@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TERMS_VERSION } from '../../../../../shared/constants/terms.ts';
-import { buildStudentAccessState } from './student-access-state.ts';
+import { buildStudentAccessState, hasStudentEmailLoginMismatch } from './student-access-state.ts';
 
 const ownPassword = {
   passwordUpdatedAt: '2026-10-10T12:00:00Z',
@@ -229,4 +229,17 @@ test('aluno sem e-mail com senha pronta usa recuperação pela matrícula sem as
   assert.equal(state.redirectPath, '/recuperar-senha');
   assert.equal(state.showTemporaryPasswordAssistance, false);
   assert.equal(state.summary, 'Acesso concluído');
+});
+
+
+test('confirmação do login antigo não valida o e-mail cadastral diferente', () => {
+  assert.equal(hasStudentEmailLoginMismatch(true, 'new@example.invalid', 'old@example.invalid'), true);
+  assert.equal(hasStudentEmailLoginMismatch(true, ' NEW@example.invalid ', 'new@example.invalid'), false);
+  assert.equal(hasStudentEmailLoginMismatch(true, '', 'old@example.invalid'), false);
+  const access = buildStudentAccessState({ ...activeAccess, emailLoginMismatch: true,
+    emailValidatedByManager: true, requiresPasswordReset: true, credentialEvidence: { temporaryPasswordPending: false },
+  });
+  assert.equal(access.emailStatus, 'mismatch');
+  assert.equal(access.canConfirmEmail, false);
+  assert.equal(access.canIssueTemporaryPassword, false);
 });

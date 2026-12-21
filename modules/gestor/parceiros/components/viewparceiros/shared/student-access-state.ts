@@ -15,6 +15,7 @@ interface StudentAccessStateInput {
   emailValidatedByManager: boolean;
   emailConfirmationStatus?: 'confirmed' | 'pending' | 'no_auth_user' | 'no_email' | 'unknown';
   emailStatusLoading?: boolean;
+  emailLoginMismatch?: boolean;
   accessStatus?: string | null;
   requiresPasswordReset?: boolean | null;
   credentialEvidence?: StudentCredentialEvidence;
@@ -24,6 +25,12 @@ interface StudentAccessStateInput {
 }
 
 const hasValue = (value?: string | null) => Boolean(value?.trim());
+
+export const hasStudentEmailLoginMismatch = (student: boolean, contact?: string | null, login?: string | null) => {
+  const normalizedContact = contact?.trim().toLowerCase();
+  const normalizedLogin = login?.trim().toLowerCase();
+  return Boolean(student && normalizedContact && normalizedLogin && normalizedContact !== normalizedLogin);
+};
 
 export const buildStudentAccessState = (input: StudentAccessStateInput) => {
   const evidence = input.credentialEvidence;
@@ -68,7 +75,9 @@ export const buildStudentAccessState = (input: StudentAccessStateInput) => {
       : 'unknown';
   const emailStatus = !input.hasContactEmail
     ? 'not_applicable'
-    : input.emailStatusLoading
+    : input.emailLoginMismatch
+      ? 'mismatch'
+      : input.emailStatusLoading
       ? 'loading'
       : input.emailConfirmationStatus === 'confirmed' && input.emailConfirmed
         ? 'confirmed'
@@ -94,13 +103,16 @@ export const buildStudentAccessState = (input: StudentAccessStateInput) => {
   }[termsStatus];
   const emailLabel = {
     confirmed: 'Confirmado para login',
+    mismatch: 'E-mail cadastral diferente do login',
     pending: 'Confirmação para login pendente',
     not_prepared: 'Acesso por e-mail ainda não preparado',
     not_applicable: 'Não se aplica — login pela matrícula',
     loading: 'Verificando confirmação',
     unknown: 'Confirmação não verificada',
   }[emailStatus];
-  const summary = !credentialReady
+  const summary = emailStatus === 'mismatch'
+    ? 'E-mail de login ainda não atualizado'
+    : !credentialReady
     ? passwordLabel
     : termsStatus === 'pending'
       ? 'Senha definida — termos de uso pendentes'

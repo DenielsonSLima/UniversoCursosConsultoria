@@ -362,7 +362,7 @@ const PerfilPage: React.FC<PerfilPageProps> = ({
         />
       ) : null}
 
-      {activeTab === 'google' && <PerfilGoogleTab />}
+      {activeTab === 'google' && <PerfilGoogleTab alunoId={alunoId} />}
 
       {activeTab === 'senha' && <PerfilSenhaTab />}
       </Suspense>

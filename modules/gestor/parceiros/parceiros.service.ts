@@ -46,6 +46,18 @@ const updatePartnerEmail = createPartnerEmailUpdater({
     if (!current) throw new Error('O cadastro não foi encontrado para conferir o e-mail.');
     return current;
   },
+  checkEmailConflict: async (id, email) => {
+    const { data, error } = await supabase.rpc('portal_check_student_login_email', { p_partner_id: id, p_email: email });
+    if (error || !data || typeof data !== 'object') throw new Error('Não foi possível conferir se o e-mail já está em uso. Nenhum dado foi alterado.');
+    if (data.status === 'available') return;
+    if (data.status === 'student_conflict' && typeof data.studentName === 'string' && data.studentName.trim()) {
+      throw new Error(`Este e-mail já está em uso no cadastro de ${data.studentName}. Nenhum dado foi alterado.`);
+    }
+    if (data.status === 'occupied' || data.status === 'student_conflict') {
+      throw new Error('Este e-mail já está em uso em outra conta. Nenhum dado foi alterado.');
+    }
+    throw new Error('Não foi possível confirmar a disponibilidade do e-mail. Nenhum dado foi alterado.');
+  },
   getIdentity: id => portalActivationService.getPartnerGoogleIdentityStatus(id),
   correct: payload => portalActivationService.correctPartnerEmail(payload),
   save: async (id, data, omitEmail) => {
@@ -255,6 +267,10 @@ export const parceirosService = {
     }
     
     return ensureProfessorInstitutionalAccess(toCamel(inserted));
+  },
+
+  async repairPendingStudentLoginEmail(id: string, email: string) {
+    return updatePartnerEmail(id, { id, email }, { repairOnly: true });
   },
 
   async update(id: string, data: any) {
