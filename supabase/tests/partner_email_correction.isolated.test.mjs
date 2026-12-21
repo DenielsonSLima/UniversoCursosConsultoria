@@ -158,3 +158,14 @@ test('email preflight names only a single student inside the managing scope and 
   await assert.rejects(check('ocupado@example.com'), error => error.code === '42501');
   assert.deepEqual(await one(db, `SELECT auth_user_id,email,auth_login_email FROM public.parceiros WHERE id='${ids.student}'`),before);
 }));
+
+test('manager identity status reports the linked login rather than current contact', () => isolated(async db => {
+  const { readFile } = await import('node:fs/promises');
+  await db.exec(`CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT '${ids.actor}'::uuid $$;
+    CREATE FUNCTION public.is_partner_in_gestor_scope(uuid,uuid[]) RETURNS boolean LANGUAGE sql AS $$ SELECT true $$;
+    ALTER TABLE auth.identities ADD COLUMN created_at timestamptz DEFAULT now();`);
+  await db.exec(await readFile(new URL('../migrations/20261221200300_partner_email_correction_identity_status.sql', import.meta.url), 'utf8'));
+  await db.exec(`UPDATE public.parceiros SET email='contact-only@example.com' WHERE id='${ids.student}';`);
+  const result = await one(db, `SELECT email, has_auth_user, google_linked FROM public.get_partner_google_identity_status('${ids.student}');`);
+  assert.deepEqual(result, {email:'aluno@example.com',has_auth_user:true,google_linked:false});
+}));
