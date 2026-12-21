@@ -4,9 +4,9 @@ import { requestVerifiedStudentEmailChange, type StudentLoginEmailSnapshot } fro
 
 const expected = { status: 'ready', authUserId: 'fake-uid', current: 'old@example.invalid', target: 'new@example.invalid' } as const;
 test('ready change delegates exactly the confirmed-in-UI target to the native flow', async () => {
-  const calls: string[] = [];
-  await requestVerifiedStudentEmailChange({ read: async () => expected, update: async email => { calls.push(email); } }, expected);
-  assert.deepEqual(calls, ['new@example.invalid']);
+  const calls: string[][] = [];
+  await requestVerifiedStudentEmailChange({ read: async () => expected, update: async (email, uid) => { calls.push([email, uid]); } }, expected);
+  assert.deepEqual(calls, [['new@example.invalid', 'fake-uid']]);
 });
 test('identity changes, stale target/current, and ineligible or occupied email never dispatch', async () => {
   const cases: StudentLoginEmailSnapshot[] = [

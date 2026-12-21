@@ -108,7 +108,7 @@ export function createPartnerEmailUpdater(deps: Dependencies) {
     if (emailUpdateResult) return { ...updated, emailUpdateResult };
     if (current?.tipo === 'Aluno' && current.authUserId && emailChanged) {
       return { ...updated, emailUpdateResult: { emailCorrected: false, loginEmailChanged: false, emailSent: false, deliveryPending: false,
-        message: 'O e-mail de contato foi atualizado. O e-mail de acesso e a senha já existentes foram preservados.' } };
+        message: 'O e-mail de contato foi salvo. O login não foi atualizado: o e-mail de acesso e a senha atuais foram preservados até uma troca verificada.' } };
     }
     if (updated.tipo === 'Professor') return deps.ensureProfessor(updated);
     if (updated.tipo === 'Aluno' && !current?.authUserId && emailChanged && email) {

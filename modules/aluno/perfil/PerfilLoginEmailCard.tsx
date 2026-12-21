@@ -21,7 +21,9 @@ export default function PerfilLoginEmailCard({ alunoId }: { alunoId: string }) {
   const request = useMutation({
     mutationFn: (expected: StudentLoginEmailSnapshot) => requestVerifiedStudentEmailChange({
       read: () => getSnapshot(alunoId),
-      update: async email => {
+      update: async (email, expectedAuthUserId) => {
+        const { data, error: lookupError } = await supabase.auth.getUser();
+        if (lookupError || data.user?.id !== expectedAuthUserId) throw new Error('A conta atual mudou. Entre de novo.');
         const { error } = await supabase.auth.updateUser({ email }, {
           emailRedirectTo: buildAuthRedirectUrl(window.location.pathname),
         });

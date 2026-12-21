@@ -11,6 +11,7 @@ import GoogleLogo from '../../../../../shared/auth/GoogleLogo';
 import ConfirmModal from '../../../../../shared/components/ConfirmModal';
 import { portalActivationService } from '../../../portal-activation.service';
 import { buildConfiguredAuthRedirectUrl } from '../../../../../../lib/app-url';
+import StudentLoginEmailMismatch from './StudentLoginEmailMismatch';
 import StudentEmailAccessStatus from './StudentEmailAccessStatus';
 import StudentRegistrationAccess from './StudentRegistrationAccess';
 import { buildStudentAccessState, hasStudentEmailLoginMismatch, type StudentCredentialEvidence } from './student-access-state';
@@ -71,7 +72,6 @@ const ParceiroAcesso: React.FC<ParceiroAcessoProps> = ({
   const [isConfirmEmailOpen, setIsConfirmEmailOpen] = useState(false);
   const [isTemporaryPasswordConfirmOpen, setIsTemporaryPasswordConfirmOpen] = useState(false);
   const [isGoogleUnlinkConfirmOpen, setIsGoogleUnlinkConfirmOpen] = useState(false);
-  const [repairTarget, setRepairTarget] = useState<{ id: string; email: string } | null>(null);
   const hasContactEmail = Boolean(String(email || '').trim());
   const isAccessCurrent = accessRefreshStatus === 'ready';
   const isAccessRefreshing = accessRefreshStatus === 'idle' || accessRefreshStatus === 'loading';
@@ -97,7 +97,7 @@ const ParceiroAcesso: React.FC<ParceiroAcessoProps> = ({
 
   const googleStatus = googleStatusQuery.data;
   const googleLinked = Boolean(googleStatus?.google_linked);
-  const emailLoginMismatch = isAccessCurrent && hasStudentEmailLoginMismatch(tipo === 'Aluno', email, googleStatus?.email);
+  const emailLoginMismatch = isAccessCurrent && hasStudentEmailLoginMismatch(tipo === 'Aluno' && Boolean(googleStatus?.has_auth_user), email, googleStatus?.email);
   const canAttemptEmailRepair = emailLoginMismatch && onRepairPendingLoginEmail
     && googleStatus?.has_auth_user && !googleLinked && trocaSenhaObrigatoria === true
     && ['sem_acesso', 'pendente', 'convite_enviado', 'erro'].includes(String(acessoStatus || ''))
@@ -294,23 +294,9 @@ const ParceiroAcesso: React.FC<ParceiroAcessoProps> = ({
             onConfirmEmail={() => setIsConfirmEmailOpen(true)}
           />
 
-        {emailLoginMismatch && (
-          <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
-            <h4 className="text-sm font-bold text-amber-950">A alteração do cadastro ainda não foi aplicada ao login</h4>
-            <p className="mt-2 text-sm text-amber-900"><strong>Login atual:</strong> {googleStatus?.email}</p>
-            <p className="mt-2 text-sm text-amber-900">
-              {canAttemptEmailRepair
-                ? 'O sistema verifica se a conta ainda pode usar a correção de primeiro acesso. Se não puder, nenhum acesso será transferido.'
-                : 'O login antigo continua válido. Confirme a identidade da pessoa e solicite a revisão do acesso; alterar o cadastro não transfere uma conta já utilizada.'}
-            </p>
-            {canAttemptEmailRepair && <button
-              type="button"
-              onClick={() => { if (email) setRepairTarget({ id: parceiroId, email }); }}
-              disabled={repairEmailMutation.isPending}
-              className="mt-3 rounded-xl bg-[#001a33] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
-            >{repairEmailMutation.isPending ? 'Conferindo acesso…' : 'Corrigir e-mail do primeiro acesso'}</button>}
-          </div>
-        )}
+        {emailLoginMismatch && <StudentLoginEmailMismatch key={`${parceiroId}:${email}`} currentEmail={googleStatus?.email}
+          canAttemptRepair={Boolean(canAttemptEmailRepair)} pending={repairEmailMutation.isPending}
+          onRepair={() => { if (canAttemptEmailRepair) repairEmailMutation.mutate(); }} />}
 
         <div className={`rounded-2xl border p-6 ${
           googleLinked
@@ -467,17 +453,6 @@ const ParceiroAcesso: React.FC<ParceiroAcessoProps> = ({
       </div>
       </div>
 
-      <ConfirmModal
-        isOpen={repairTarget?.id === parceiroId && repairTarget?.email === email}
-        onClose={() => setRepairTarget(null)}
-        onConfirm={() => {
-          if (canAttemptEmailRepair && repairTarget?.id === parceiroId && repairTarget?.email === email) repairEmailMutation.mutate();
-        }}
-        title="Corrigir e-mail do primeiro acesso"
-        message="Verifique por um canal independente que o novo endereço é da pessoa certa. Se a conta for elegível, o sistema corrige o login e envia o convite de confirmação para o e-mail cadastral."
-        confirmText="Corrigir e enviar convite"
-        variant="warning"
-      />
       <ConfirmModal
         isOpen={isConfirmEmailOpen}
         onClose={() => setIsConfirmEmailOpen(false)}

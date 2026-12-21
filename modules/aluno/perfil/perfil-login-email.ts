@@ -3,7 +3,7 @@ export type StudentLoginEmailSnapshot =
   | { status: 'ready'; authUserId: string; current: string; target: string };
 
 export async function requestVerifiedStudentEmailChange(
-  deps: { read: () => Promise<StudentLoginEmailSnapshot>; update: (target: string) => Promise<void> },
+  deps: { read: () => Promise<StudentLoginEmailSnapshot>; update: (target: string, authUserId: string) => Promise<void> },
   expected: StudentLoginEmailSnapshot,
 ): Promise<void> {
   const fresh = await deps.read();
@@ -12,5 +12,5 @@ export async function requestVerifiedStudentEmailChange(
     || expected.authUserId !== fresh.authUserId || expected.current !== fresh.current || expected.target !== fresh.target) {
     throw new Error('O cadastro ou o login mudou.');
   }
-  await deps.update(fresh.target);
+  await deps.update(fresh.target, fresh.authUserId);
 }

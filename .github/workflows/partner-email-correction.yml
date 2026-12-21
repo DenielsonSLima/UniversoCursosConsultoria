@@ -7,6 +7,8 @@ on:
       - 'supabase/functions/portal-user-management/handlers/correct-partner-email*'
       - 'supabase/tests/partner*email*correction*'
       - 'supabase/tests/fixtures/partner-email-correction*'
+      - 'modules/gestor/parceiros/**'
+      - 'modules/aluno/perfil/perfil-login-email*'
       - '.github/workflows/partner-email-correction.yml'
   workflow_dispatch:
 permissions:
@@ -43,7 +45,7 @@ jobs:
       - name: Verify profile editing, replay, partial delivery and real identity triggers
         run: |
           node_modules/.bin/esbuild modules/gestor/parceiros/partner-email-update.test.ts --bundle --packages=external --platform=node --format=esm --outfile=tmp/partner-email-update.test.mjs
-          node --test tmp/partner-email-update.test.mjs modules/gestor/parceiros/partner-email-update.interaction.test.mjs modules/gestor/parceiros/utils/parceiro-mappers.test.ts modules/gestor/parceiros/parceiros.service.contract.test.ts supabase/tests/partner_email_correction.isolated.test.mjs
+          node --test modules/gestor/parceiros/components/viewparceiros/shared/student-access-state.test.ts modules/aluno/perfil/perfil-login-email.test.ts tmp/partner-email-update.test.mjs modules/gestor/parceiros/partner-email-update.interaction.test.mjs modules/gestor/parceiros/utils/parceiro-mappers.test.ts modules/gestor/parceiros/parceiros.service.contract.test.ts supabase/tests/partner_email_correction.isolated.test.mjs supabase/tests/student_verified_email_change_snapshot.isolated.test.mjs
         env:
           NFSE_TEST_JSDOM_MODULE: ${{ runner.temp }}/partner-email-runtime/node_modules/jsdom/lib/api.js
           PGLITE_MODULE_PATH: ${{ runner.temp }}/partner-email-runtime/node_modules/@electric-sql/pglite/dist/index.js
