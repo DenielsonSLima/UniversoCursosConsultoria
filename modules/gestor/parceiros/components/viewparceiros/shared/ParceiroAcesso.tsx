@@ -11,9 +11,10 @@ import GoogleLogo from '../../../../../shared/auth/GoogleLogo';
 import ConfirmModal from '../../../../../shared/components/ConfirmModal';
 import { portalActivationService } from '../../../portal-activation.service';
 import { buildConfiguredAuthRedirectUrl } from '../../../../../../lib/app-url';
+import StudentLoginEmailMismatch from './StudentLoginEmailMismatch';
 import StudentEmailAccessStatus from './StudentEmailAccessStatus';
 import StudentRegistrationAccess from './StudentRegistrationAccess';
-import { buildStudentAccessState, type StudentCredentialEvidence } from './student-access-state';
+import { buildStudentAccessState, hasStudentEmailLoginMismatch, type StudentCredentialEvidence } from './student-access-state';
 import StudentAccessSummary from './StudentAccessSummary';
 import { describePartnerGoogleIdentity, partnerGoogleStatusKey } from './partner-google-status';
 import type { StudentAccessRefreshStatus } from './student-access-refresh';
@@ -40,6 +41,7 @@ interface ParceiroAcessoProps {
   toast?: AccessToast;
   accessRefreshStatus?: StudentAccessRefreshStatus;
   onRefreshAccess?: () => void;
+  onRepairPendingLoginEmail?: (email: string) => Promise<void>;
 }
 
 const ParceiroAcesso: React.FC<ParceiroAcessoProps> = ({
@@ -59,6 +61,7 @@ const ParceiroAcesso: React.FC<ParceiroAcessoProps> = ({
   toast,
   accessRefreshStatus = 'ready',
   onRefreshAccess,
+  onRepairPendingLoginEmail,
 }: ParceiroAcessoProps) => {
   const queryClient = useQueryClient();
   const [googleHint, setGoogleHint] = useState('');
@@ -94,14 +97,30 @@ const ParceiroAcesso: React.FC<ParceiroAcessoProps> = ({
 
   const googleStatus = googleStatusQuery.data;
   const googleLinked = Boolean(googleStatus?.google_linked);
+  const emailLoginMismatch = isAccessCurrent && hasStudentEmailLoginMismatch(tipo === 'Aluno' && Boolean(googleStatus?.has_auth_user), email, googleStatus?.email);
+  const canAttemptEmailRepair = emailLoginMismatch && onRepairPendingLoginEmail
+    && googleStatus?.has_auth_user && !googleLinked && trocaSenhaObrigatoria === true
+    && ['sem_acesso', 'pendente', 'convite_enviado', 'erro'].includes(String(acessoStatus || ''))
+    && !credentialEvidence?.passwordUpdatedAt && !credentialEvidence?.temporaryPasswordPending
+    && !credentialEvidence?.temporaryPasswordIssueId && !credentialEvidence?.temporaryPasswordIssueStartedAt
+    && !credentialEvidence?.temporaryPasswordIssuePasswordChangedAt;
+  const repairEmailMutation = useMutation({
+    mutationFn: async () => {
+      if (!canAttemptEmailRepair || !onRepairPendingLoginEmail || !email) return;
+      await onRepairPendingLoginEmail(email);
+    },
+    onSettled: () => onRefreshAccess?.(),
+  });
   const emailConfirmation = emailConfirmationQuery.data;
-  const emailConfirmed = Boolean(emailConfirmation?.emailConfirmed);
-  const emailValidatedByManager = Boolean(emailConfirmation?.emailValidatedByManager);
+  const emailIdentityLoading = tipo === 'Aluno' && hasContactEmail && googleStatusQuery.isPending;
+  const emailIdentityKnown = tipo !== 'Aluno' || !hasContactEmail || Boolean(googleStatus && !googleStatusQuery.isError);
+  const emailConfirmed = emailIdentityKnown && !emailLoginMismatch && Boolean(emailConfirmation?.emailConfirmed);
+  const emailValidatedByManager = emailIdentityKnown && !emailLoginMismatch && Boolean(emailConfirmation?.emailValidatedByManager);
   const emailVerifiedForAssistedAccess = emailConfirmed || emailValidatedByManager;
-  const emailConfirmationStatus = emailConfirmationQuery.isError || !isAccessCurrent ? 'unknown' : emailConfirmation?.status;
+  const emailConfirmationStatus = emailConfirmationQuery.isError || !emailIdentityKnown || !isAccessCurrent ? 'unknown' : emailConfirmation?.status;
   const accessState = buildStudentAccessState({
-    hasContactEmail, emailConfirmed, emailValidatedByManager,
-    emailConfirmationStatus, emailStatusLoading: emailConfirmationQuery.isLoading,
+    hasContactEmail, emailConfirmed, emailValidatedByManager, emailLoginMismatch,
+    emailConfirmationStatus, emailStatusLoading: emailConfirmationQuery.isLoading || emailIdentityLoading,
     accessStatus: acessoStatus, requiresPasswordReset: trocaSenhaObrigatoria,
     credentialEvidence, acceptedTerms: aceitouTermosUso,
     acceptedTermsAt: aceitouTermosUsoEm, acceptedTermsVersion: termosUsoVersao,
@@ -109,8 +128,9 @@ const ParceiroAcesso: React.FC<ParceiroAcessoProps> = ({
   const accessRedirectTo = buildConfiguredAuthRedirectUrl(accessState.redirectPath);
 
   useEffect(() => {
-    if (!isAccessCurrent || !accessState.needsPasswordSetup) setTemporaryPassword('');
-  }, [isAccessCurrent, accessState.needsPasswordSetup]);
+    if (!isAccessCurrent || !accessState.needsPasswordSetup || emailLoginMismatch) setTemporaryPassword('');
+    if (emailLoginMismatch) setRecoveryLink('');
+  }, [isAccessCurrent, accessState.needsPasswordSetup, emailLoginMismatch]);
 
   const accessMutation = useMutation({
     mutationFn: () => portalActivationService.ensureStudentAccess({
@@ -184,7 +204,7 @@ const ParceiroAcesso: React.FC<ParceiroAcessoProps> = ({
   };
 
   const issueTemporaryPassword = async () => {
-    if (!isAccessCurrent || isIssuingTemporaryPassword || !accessState.canIssueTemporaryPassword) return;
+    if (!isAccessCurrent || emailLoginMismatch || isIssuingTemporaryPassword || !accessState.canIssueTemporaryPassword) return;
     setIsIssuingTemporaryPassword(true);
     setTemporaryPassword('');
     setRecoveryLink('');
@@ -267,11 +287,20 @@ const ParceiroAcesso: React.FC<ParceiroAcessoProps> = ({
             emailConfirmed={emailConfirmed}
             emailValidatedByManager={emailValidatedByManager}
             confirmationStatus={emailConfirmationStatus}
-            isLoading={emailConfirmationQuery.isLoading || isAccessRefreshing}
+            emailLoginMismatch={emailLoginMismatch}
+            isLoading={emailConfirmationQuery.isLoading || emailIdentityLoading || isAccessRefreshing}
             isConfirming={confirmEmailMutation.isPending}
             canConfirmEmail={isAccessCurrent && accessState.canConfirmEmail}
             onConfirmEmail={() => setIsConfirmEmailOpen(true)}
           />
+
+        {emailLoginMismatch && <div key={`${parceiroId}:${email}`} className="contents">
+          <StudentLoginEmailMismatch currentEmail={googleStatus?.email}
+          canAttemptRepair={Boolean(canAttemptEmailRepair)} pending={repairEmailMutation.isPending}
+          assisted={googleStatus?.has_auth_user && !accessMutation.isPending && accessState.credentialStatus !== 'issuing'
+            ? () => accessMutation.mutate() : undefined}
+          onRepair={() => { if (canAttemptEmailRepair) repairEmailMutation.mutate(); }} />
+        </div>}
 
         <div className={`rounded-2xl border p-6 ${
           googleLinked
@@ -328,7 +357,7 @@ const ParceiroAcesso: React.FC<ParceiroAcessoProps> = ({
               <button
                 type="button"
                 onClick={() => accessMutation.mutate()}
-                disabled={!isAccessCurrent || accessMutation.isPending || accessState.credentialStatus === 'issuing'}
+                disabled={!isAccessCurrent || emailLoginMismatch || accessMutation.isPending || accessState.credentialStatus === 'issuing'}
                 className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#001a33] px-6 py-3 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-blue-900 disabled:opacity-60"
               >
                 {accessMutation.isPending && <Loader2 className="animate-spin" size={14} />}
@@ -349,7 +378,7 @@ const ParceiroAcesso: React.FC<ParceiroAcessoProps> = ({
                 {hasContactEmail && <button
                   type="button"
                   onClick={() => setIsTemporaryPasswordConfirmOpen(true)}
-                  disabled={!accessState.canIssueTemporaryPassword || isIssuingTemporaryPassword || emailConfirmationQuery.isLoading}
+                  disabled={emailLoginMismatch || !accessState.canIssueTemporaryPassword || isIssuingTemporaryPassword || emailConfirmationQuery.isLoading}
                   className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-600 px-5 py-3 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isIssuingTemporaryPassword && <Loader2 className="animate-spin" size={14} />}
@@ -431,7 +460,7 @@ const ParceiroAcesso: React.FC<ParceiroAcessoProps> = ({
       <ConfirmModal
         isOpen={isConfirmEmailOpen}
         onClose={() => setIsConfirmEmailOpen(false)}
-        onConfirm={() => { if (isAccessCurrent) confirmEmailMutation.mutate(); }}
+        onConfirm={() => { if (isAccessCurrent && !emailLoginMismatch) confirmEmailMutation.mutate(); }}
         title={emailValidatedByManager ? 'Confirmar e-mail para login' : 'Validar e-mail'}
         message="Confirme esta ação somente depois de verificar, por ligação, mensagem ou presencialmente, que o aluno controla este endereço. A confirmação do e-mail preserva a senha existente e o aceite dos termos será feito pelo próprio aluno."
         confirmText="Confirmar e-mail"

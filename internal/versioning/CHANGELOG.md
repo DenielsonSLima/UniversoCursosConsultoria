@@ -1,3 +1,8 @@
+## [4.8.409-rc.1] - 2026-12-21
+
+- Prévia da revisão do e-mail do aluno: identifica endereços em uso antes de salvar e distingue a confirmação antiga da troca de login pendente.
+- Prepara a troca verificada no perfil do próprio aluno, protegida por configuração. Nenhuma conta foi mesclada ou alterada em produção.
+
 ## [4.8.408] - 2026-12-21
 
 - O emissor de NFS-e passa a preparar novas declarações em 1.02 por padrão. Consultas, conciliações e cancelamentos seguem a versão de cada documento.
@@ -491,9 +496,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 
 - Atividade recente mostra a data civil do pagamento sem atribuir hora exata ou usar a criação da cobrança como data de pagamento.
 - Matrícula e documento exibem tempos legíveis, como “há 5 horas”, respeitando offsets, datas ausentes e inválidas.
-
-## [4.8.337] - 2026-11-13
-
-- Caixa limita os recebíveis ao mês, polo e status antes das consultas individuais de elegibilidade.
-- Cálculos, evidências Proesc/EAD, pagamentos parciais, estornos, histórico e permissões são preservados.
-- Regressão SQL compara payload completo e mede a redução de consultas de elegibilidade.

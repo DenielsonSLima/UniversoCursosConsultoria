@@ -139,7 +139,9 @@ const ParceiroAlunoDetalhes: React.FC<ParceiroAlunoDetalhesProps> = ({ alunoInic
     mutationFn: async (newData: any) => {
       if (!cadastroReady) throw new Error('Aguarde o carregamento completo do cadastro antes de salvar.');
       if (newData?.id !== alunoInicial.id) throw new Error('O rascunho não corresponde ao aluno selecionado.');
-      const updated = await parceirosService.update(alunoInicial.id, newData);
+      const updated = newData?.repairStudentLoginOnly === true
+        ? await parceirosService.repairPendingStudentLoginEmail(alunoInicial.id, newData.email)
+        : await parceirosService.update(alunoInicial.id, newData);
       if (updated?.id !== alunoInicial.id || updated?.tipo !== 'Aluno') {
         throw new Error('A resposta da atualização não corresponde ao aluno selecionado.');
       }
@@ -296,6 +298,9 @@ const ParceiroAlunoDetalhes: React.FC<ParceiroAlunoDetalhesProps> = ({ alunoInic
             parceiroId={alunoData.id}
             accessRefreshStatus={accessRefresh.partnerId === alunoData.id ? accessRefresh.status : 'idle'}
             onRefreshAccess={retryAccessRefresh}
+            onRepairPendingLoginEmail={async (email) => {
+              await updateMutation.mutateAsync({ id: alunoData.id, email, repairStudentLoginOnly: true });
+            }}
             tipo="Aluno"
             email={alunoData.email || null}
             matriculaAcesso={alunoData.matriculaAcesso || null}

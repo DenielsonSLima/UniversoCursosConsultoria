@@ -6,6 +6,7 @@ interface StudentEmailAccessStatusProps {
   emailConfirmed: boolean;
   emailValidatedByManager: boolean;
   confirmationStatus?: 'confirmed' | 'pending' | 'no_auth_user' | 'no_email' | 'unknown';
+  emailLoginMismatch?: boolean;
   isLoading: boolean;
   isConfirming: boolean;
   canConfirmEmail: boolean;
@@ -18,13 +19,14 @@ const StudentEmailAccessStatus = ({
   emailConfirmed,
   emailValidatedByManager,
   confirmationStatus,
+  emailLoginMismatch,
   isLoading,
   isConfirming,
   canConfirmEmail,
   onConfirmEmail,
 }: StudentEmailAccessStatusProps) => {
   const hasContactEmail = Boolean(String(email || '').trim());
-  const confirmedForLogin = emailConfirmed && confirmationStatus === 'confirmed' && !isLoading;
+  const confirmedForLogin = !emailLoginMismatch && emailConfirmed && confirmationStatus === 'confirmed' && !isLoading;
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6">
@@ -71,6 +73,8 @@ const StudentEmailAccessStatus = ({
                 <p className="mt-1 text-xs font-medium leading-relaxed text-slate-500">
                   {isLoading
                     ? 'Verificando a confirmação do e-mail...'
+                    : emailLoginMismatch
+                      ? 'A confirmação do login antigo não se aplica a este endereço.'
                     : confirmationStatus === 'unknown' || !confirmationStatus
                       ? 'Não foi possível confirmar a situação do e-mail agora.'
                       : confirmedForLogin
@@ -79,7 +83,7 @@ const StudentEmailAccessStatus = ({
                           ? 'Prepare o acesso antes de confirmar este e-mail para login.'
                           : 'Confirmação para login pendente. Confirme somente após verificar que o aluno controla este endereço.'}
                 </p>
-                {emailValidatedByManager && (
+                {emailValidatedByManager && !emailLoginMismatch && (
                   <p className="mt-1 text-xs font-semibold leading-relaxed text-slate-600">
                     Canal validado pelo gestor.
                   </p>
@@ -89,7 +93,7 @@ const StudentEmailAccessStatus = ({
             <button
               type="button"
               onClick={onConfirmEmail}
-              disabled={!canConfirmEmail || isConfirming || isLoading}
+              disabled={emailLoginMismatch || !canConfirmEmail || isConfirming || isLoading}
               className="flex shrink-0 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-white px-5 py-3 text-xs font-bold uppercase tracking-wider text-blue-700 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isConfirming && <Loader2 className="animate-spin" size={14} />}

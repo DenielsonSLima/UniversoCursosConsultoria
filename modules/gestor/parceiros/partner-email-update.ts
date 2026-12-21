@@ -11,6 +11,7 @@ export interface PartnerEmailUpdateResult {
 }
 interface Dependencies {
   getCurrent: (id: string) => Promise<PartnerEmailRecord>;
+  checkEmailConflict: (id: string, email: string) => Promise<void>;
   getIdentity: (id: string) => Promise<PartnerGoogleIdentityStatus>;
   correct: (payload: CorrectPartnerEmailPayload) => Promise<CorrectPartnerEmailResult>;
   save: (id: string, data: Record<string, unknown>, omitEmail: boolean) => Promise<PartnerEmailRecord>;
@@ -40,12 +41,15 @@ export class PartnerEmailPartialSaveError extends Error {
 export function createPartnerEmailUpdater(deps: Dependencies) {
   const active = new Map<string, { signature: string; result: Promise<PartnerEmailRecord> }>();
   const corrections = new Map<string, CorrectPartnerEmailPayload>();
-  const perform = async (id: string, data: Record<string, unknown>) => {
+  const perform = async (id: string, data: Record<string, unknown>, repairOnly: boolean) => {
     if (data.id !== undefined && data.id !== id) throw new Error('O rascunho não corresponde à pessoa selecionada.');
     const hasEmail = Object.hasOwn(data, 'email');
     const current = hasEmail ? await deps.getCurrent(id) : null;
     if (current && current.id !== id) throw new Error('O cadastro retornado não corresponde à pessoa selecionada.');
     const email = normalizePartnerEmail(data.email), previousEmail = normalizePartnerEmail(current?.email);
+    if (repairOnly && (!current || current.tipo !== 'Aluno' || !email || email !== previousEmail || !canCorrectPendingPartnerEmail(current))) {
+      throw new Error('O cadastro ou a situação de acesso mudou. Atualize a tela antes de corrigir o login.');
+    }
     const emailChanged = Boolean(current && email !== previousEmail);
     let emailUpdateResult: PartnerEmailUpdateResult | undefined;
     let pendingCorrection = corrections.get(id);
@@ -56,6 +60,9 @@ export function createPartnerEmailUpdater(deps: Dependencies) {
     }
     if (pendingCorrection && hasEmail && pendingCorrection.email !== email) {
       throw new Error('Uma correção anterior ainda não foi conferida. Salve novamente o mesmo e-mail antes de enviar outro endereço.');
+    }
+    if (current?.tipo === 'Aluno' && email && (emailChanged || repairOnly) && !pendingCorrection) {
+      await deps.checkEmailConflict(id, email);
     }
     const correctEmail = async (payload: CorrectPartnerEmailPayload) => {
       corrections.set(id, payload);
@@ -86,13 +93,22 @@ export function createPartnerEmailUpdater(deps: Dependencies) {
           expectedAuthUserId: current.authUserId!, expectedAuthEmail, requestId: (deps.uuid || (() => crypto.randomUUID()))() });
       }
     }
+    if (repairOnly) {
+      if (!current || !emailUpdateResult) throw new Error('Não há uma correção de primeiro acesso disponível para este cadastro.');
+      const refreshed = await deps.getCurrent(id);
+      if (refreshed.id !== id || refreshed.authUserId !== current.authUserId
+        || normalizePartnerEmail(refreshed.email) !== email || normalizePartnerEmail(refreshed.authLoginEmail) !== email) {
+        throw new Error('A situação do login mudou durante a conferência. Atualize a tela antes de prosseguir.');
+      }
+      return { ...refreshed, emailUpdateResult };
+    }
     let updated: PartnerEmailRecord;
     try { updated = await deps.save(id, hasEmail ? { ...data, email } : data, Boolean(emailUpdateResult)); }
     catch (error) { if (emailUpdateResult) throw new PartnerEmailPartialSaveError(id, emailUpdateResult, error); throw error; }
     if (emailUpdateResult) return { ...updated, emailUpdateResult };
     if (current?.tipo === 'Aluno' && current.authUserId && emailChanged) {
       return { ...updated, emailUpdateResult: { emailCorrected: false, loginEmailChanged: false, emailSent: false, deliveryPending: false,
-        message: 'O e-mail de contato foi atualizado. O e-mail de acesso e a senha já existentes foram preservados.' } };
+        message: 'O e-mail de contato foi salvo. O login não foi atualizado: o e-mail de acesso e a senha atuais foram preservados até uma troca verificada.' } };
     }
     if (updated.tipo === 'Professor') return deps.ensureProfessor(updated);
     if (updated.tipo === 'Aluno' && !current?.authUserId && emailChanged && email) {
@@ -109,10 +125,11 @@ export function createPartnerEmailUpdater(deps: Dependencies) {
     }
     return emailUpdateResult ? { ...updated, emailUpdateResult } : updated;
   };
-  return (id: string, data: Record<string, unknown>) => {
-    const signature = JSON.stringify(data), running = active.get(id);
+  return (id: string, data: Record<string, unknown>, options?: { repairOnly?: boolean }) => {
+    const repairOnly = options?.repairOnly === true;
+    const signature = JSON.stringify([repairOnly, data]), running = active.get(id);
     if (running) return running.signature === signature ? running.result : Promise.reject(new Error('Aguarde a gravação em andamento antes de enviar outra alteração.'));
-    const result = perform(id, data).finally(() => { if (active.get(id)?.result === result) active.delete(id); });
+    const result = perform(id, data, repairOnly).finally(() => { if (active.get(id)?.result === result) active.delete(id); });
     active.set(id, { signature, result }); return result;
   };
 }

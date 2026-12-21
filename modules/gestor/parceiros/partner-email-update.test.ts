@@ -6,11 +6,12 @@ import { invalidatePartnerEmailAccess, partnerEmailUpdateFeedback } from './part
 const id = '11111111-1111-4111-8111-111111111111';
 const pending: PartnerEmailRecord = { id, tipo: 'Aluno', nome: 'Aluno sintético', email: 'old@example.invalid', authLoginEmail: 'old@example.invalid',
   authUserId: '22222222-2222-4222-8222-222222222222', trocaSenhaObrigatoria: true, senhaAtualizadaEm: null, acessoStatus: 'pendente_senha' };
-function fixture(overrides: Partial<PartnerEmailRecord> = {}, options: { failSave?: boolean; rejectCorrection?: boolean; deliveryPending?: boolean; loseCorrectionResponse?: boolean } = {}) {
+function fixture(overrides: Partial<PartnerEmailRecord> = {}, options: { failSave?: boolean; rejectCorrection?: boolean; deliveryPending?: boolean; loseCorrectionResponse?: boolean; checkConflict?: Error } = {}) {
   let current = { ...pending, ...overrides }, serial = 0;
   const calls: { kind: string; value?: unknown }[] = [];
   const update = createPartnerEmailUpdater({
     getCurrent: async () => { calls.push({ kind: 'get' }); return { ...current }; },
+    checkEmailConflict: async () => { if (options.checkConflict) throw options.checkConflict; },
     getIdentity: async () => { calls.push({ kind: 'identity' }); return { email: String(current.authLoginEmail), has_auth_user: true, google_linked: false, google_email: null, linked_at: null }; },
     correct: async payload => {
       calls.push({ kind: 'correct', value: payload });
@@ -161,4 +162,36 @@ test('canonical proof of completed first access releases a pending delivery with
   const updated = await f.update(id, { ...draft, email: 'contact@example.invalid' });
   assert.equal(updated.email, 'contact@example.invalid'); assert.equal(updated.authLoginEmail, draft.email);
   assert.equal(f.calls.filter(call => call.kind === 'correct').length, 1);
+});
+
+
+test('access-tab repair reuses guarded correction and does not write the profile a second time', async () => {
+  const f = fixture({ email: 'new@example.invalid' });
+  const result = await f.update(id, { id, email: ' NEW@EXAMPLE.INVALID ' }, { repairOnly: true });
+  assert.deepEqual(f.calls.map(c => c.kind), ['get', 'identity', 'correct', 'get']);
+  assert.equal(result.authLoginEmail, 'new@example.invalid');
+  assert.equal(result.emailUpdateResult?.loginEmailChanged, true);
+});
+test('access-tab repair never overwrites a concurrent contact edit or falls back to updating a used account', async () => {
+  for (const current of [
+    { email: 'newer@example.invalid' },
+    { email: 'new@example.invalid', acessoStatus: 'ativo', senhaAtualizadaEm: '2026-12-01T12:00:00Z' },
+  ]) {
+    const f = fixture(current);
+    await assert.rejects(f.update(id, { id, email: 'new@example.invalid' }, { repairOnly: true }), /mudou/);
+    assert.deepEqual(f.calls.map(c => c.kind), ['get']);
+  }
+});
+test('access-tab correction refuses a server-declared ineligible account without sending or saving', async () => {
+  const f = fixture({ email: 'new@example.invalid' }, { rejectCorrection: true });
+  await assert.rejects(f.update(id, { id, email: 'new@example.invalid' }, { repairOnly: true }));
+  assert.deepEqual(f.calls.map(c => c.kind), ['get', 'identity', 'correct']);
+  assert.equal(f.current().authLoginEmail, 'old@example.invalid');
+});
+
+test('collision preflight fails before any write or Auth change', async () => {
+  const f = fixture({}, { checkConflict: new Error('E-mail em uso.') });
+  await assert.rejects(f.update(id, { id, email: 'different@example.invalid' }), /em uso/);
+  assert.deepEqual(f.calls.map(c => c.kind), ['get']);
+  assert.equal(f.current().email, pending.email);
 });
