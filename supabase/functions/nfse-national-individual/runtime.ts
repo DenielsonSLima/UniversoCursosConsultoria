@@ -253,8 +253,10 @@ export function createIndividualRuntime(
     return { operation, ctx, schemaVersion };
   }
   function issueLayout(row: IndividualRow): ProductionLayout {
+    // Only a new DPS adopts NT009. Unversioned signed or prepared documents remain on 1.01.
+    const { newIssueLayout = "1.02" } = options;
     const layout = productionLayout(row.fiscalInput || row.signedDpsXml
-      ? object(row.fiscalInput).schemaVersion : options.newIssueLayout);
+      ? object(row.fiscalInput).schemaVersion : newIssueLayout);
     requireContract(layout !== "1.02" || row.nt009Ready === true, "PRODUCTION_NT009_STORAGE_UNAVAILABLE");
     return layout;
   }
