@@ -126,3 +126,35 @@ test('private ledger stays inaccessible, RPC grants are service-only and scoped 
     permissoes='{"allPolos":false,"modules":["parceiros"]}' WHERE auth_user_id='${ids.actor}'`);
   await assert.rejects(correct(db), error => error.code === '42501');
 }));
+
+test('email preflight names only a single student inside the managing scope and does not mutate accounts', () => isolated(async db => {
+  const { readFile } = await import('node:fs/promises');
+  await db.exec(`ALTER TABLE public.parceiros ADD COLUMN matricula_acesso text;
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$
+      SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid;
+    $$;
+    SELECT set_config('request.jwt.claim.sub','${ids.actor}',false);
+    SELECT set_config('request.jwt.claim.role','authenticated',false);`);
+  await db.exec(await readFile(new URL('../migrations/20261221200200_partner_email_correction_conflict_preflight.sql', import.meta.url), 'utf8'));
+  const check = async email => (await db.query('SELECT public.portal_check_student_login_email($1,$2) result', [ids.student, email])).rows[0].result;
+  const before = await one(db, `SELECT auth_user_id,email,auth_login_email FROM public.parceiros WHERE id='${ids.student}'`);
+  assert.deepEqual(await check(' ALUNO@example.com '), {status:'available'});
+  assert.deepEqual(await check('Livre@example.com'), {status:'available'});
+  await db.exec(`INSERT INTO auth.users(id,email) VALUES ('${ids.other}','ocupado@example.com');
+    INSERT INTO auth.identities(user_id,provider_id,provider,identity_data)
+    VALUES ('${ids.other}','provider-example','google','{"email":"Alias@Example.com"}');`);
+  assert.deepEqual(await check('Ocupado@example.com'), {status:'occupied'});
+  assert.deepEqual(await check('alias@example.com'), {status:'occupied'});
+  await db.exec(`INSERT INTO public.parceiros(id,nome,matricula_acesso,tipo,email,polo_id)
+    VALUES ('${ids.issuance}','Outra pessoa sintética','MAT-SINTETICA','Aluno','ocupado@example.com','${ids.other}');`);
+  assert.deepEqual(await check('ocupado@example.com'), {status:'student_conflict',studentName:'Outra pessoa sintética',studentRegistration:'MAT-SINTETICA'});
+  await db.exec(`UPDATE public.usuarios_sistema SET context='${ids.polo}',polo_ids=ARRAY['${ids.polo}'::uuid],
+    permissoes='{"allPolos":false,"modules":["parceiros"]}' WHERE auth_user_id='${ids.actor}'`);
+  assert.deepEqual(await check('ocupado@example.com'), {status:'occupied'});
+  await assert.rejects(db.query('SELECT public.portal_check_student_login_email($1,$2)',[ids.issuance,'livre@example.com']), error => error.code === '42501');
+  assert.equal((await one(db,`SELECT has_function_privilege('anon','public.portal_check_student_login_email(uuid,text)','EXECUTE') allowed`)).allowed,false);
+  assert.equal((await one(db,`SELECT has_function_privilege('authenticated','public.portal_check_student_login_email(uuid,text)','EXECUTE') allowed`)).allowed,true);
+  await db.exec(`SELECT set_config('request.jwt.claim.sub','${ids.auth}',false)`);
+  await assert.rejects(check('ocupado@example.com'), error => error.code === '42501');
+  assert.deepEqual(await one(db, `SELECT auth_user_id,email,auth_login_email FROM public.parceiros WHERE id='${ids.student}'`),before);
+}));
