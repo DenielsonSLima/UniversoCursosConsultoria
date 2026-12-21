@@ -296,6 +296,8 @@ const ParceiroAcesso: React.FC<ParceiroAcessoProps> = ({
 
         {emailLoginMismatch && <StudentLoginEmailMismatch key={`${parceiroId}:${email}`} currentEmail={googleStatus?.email}
           canAttemptRepair={Boolean(canAttemptEmailRepair)} pending={repairEmailMutation.isPending}
+          assisted={googleStatus?.has_auth_user && !accessMutation.isPending && accessState.credentialStatus !== 'issuing'
+            ? () => accessMutation.mutate() : undefined}
           onRepair={() => { if (canAttemptEmailRepair) repairEmailMutation.mutate(); }} />}
 
         <div className={`rounded-2xl border p-6 ${
