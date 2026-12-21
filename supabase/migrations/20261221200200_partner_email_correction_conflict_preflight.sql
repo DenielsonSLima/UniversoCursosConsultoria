@@ -47,6 +47,9 @@ BEGIN
   WITH auth_matches AS (
     SELECT u.id FROM auth.users u
     WHERE pg_catalog.lower(u.email) = v_email AND u.id IS DISTINCT FROM v_target_auth
+    UNION
+    SELECT i.user_id FROM auth.identities i
+    WHERE pg_catalog.lower(i.email) = v_email AND i.user_id IS DISTINCT FROM v_target_auth
   ), matched AS (
     SELECT p.id, p.nome, p.matricula_acesso FROM public.parceiros p
     WHERE p.id <> p_partner_id AND p.tipo = 'Aluno'
