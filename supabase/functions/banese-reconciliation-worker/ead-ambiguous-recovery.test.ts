@@ -111,10 +111,12 @@ Deno.test("implementação one-shot não possui caminho de emissão", async () =
   assert.equal(source.includes("createGatewayCharge"), false);
   assert.equal(source.includes('method: "POST"'), false);
   assert.equal(Object.keys(EAD_AMBIGUOUS_RECOVERY_TARGETS).length, 2);
-  const workerSource = await readFile(
+  const entry = await readFile(
     new URL("./index.ts", import.meta.url),
     "utf8",
   );
+  assert.match(entry, /import \{ handleBaneseReconciliationRequest \} from "\.\/handler\.ts"/);
+  const workerSource = await readFile(new URL("./handler.ts", import.meta.url), "utf8");
   assert.match(
     workerSource,
     /recoverEadAmbiguousTitlesOnce\(\s*admin,\s*reconcileBaneseReceivable/s,

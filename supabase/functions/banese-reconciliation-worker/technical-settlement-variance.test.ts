@@ -140,3 +140,54 @@ Deno.test("descoberta legada exige envelope íntegro mesmo para pagamento exato 
     }
   }
 });
+
+Deno.test("documento divergente em importado técnico guarda o efetivado para revisão, inclusive no valor exato", async () => {
+  for (const source of ["BANESE_API_LEGACY_DISCOVERY", "BANESE_PORTAL_LEGACY_PDF"]) {
+    for (const delta of [0, 18]) {
+      const actual = await run(delta, { edit: (_row, tx, _title, envelope) => {
+        tx.raw_payload = { importSource: source, convenio: fixture.beneficiary.agreement };
+        envelope.NumeroDocumento = "documento-legado";
+        if (!delta) delete envelope.Pagador;
+      } });
+      assert.deepEqual(actual.requests, ["GET title", "GET payments"]);
+      assert.deepEqual(actual.result, { paid: false, review: true });
+      assert.deepEqual(actual.calls, ["record_banese_payment_observation"]);
+      assert.equal(actual.lastAttempt?.p_kind, "BANK_PAYMENT_IDENTITY_REVIEW");
+      assert.equal(actual.lastAttempt?.p_title.identityConflict, "PAYMENT_ENVELOPE_DOCUMENT_NUMBER");
+      assert.equal(actual.lastAttempt?.p_payment_date, actual.date);
+      assert.equal(actual.lastAttempt?.p_amount, actual.amount);
+      const range = calculateBaneseSettlementRange(terms, actual.date);
+      assert.equal(actual.lastAttempt?.p_minimum, range.minimumAmount);
+      assert.equal(actual.lastAttempt?.p_expected, range.expectedAmount);
+      assert.equal(actual.lastAttempt?.p_maximum, range.maximumAmount);
+      assert.equal(actual.row.status, "PENDENTE");
+      assert.equal(JSON.stringify(actual.lastAttempt).includes("documento-legado"), false);
+      assert.equal(JSON.stringify(actual.lastAttempt).includes(PAYER_DOCUMENT), false);
+    }
+  }
+});
+
+Deno.test("conflito de documento preserva outras recusas e nunca atesta pendência", async () => {
+  const imported = (tx: Fields, envelope: Fields) => {
+    tx.raw_payload = { importSource: "BANESE_API_LEGACY_DISCOVERY", convenio: fixture.beneficiary.agreement };
+    envelope.NumeroDocumento = "outro";
+  };
+  for (const extra of [
+    { CodigoConvenio: "888888888" }, { IdTituloEmpresa: "incompatível" },
+    { Pagador: { TipoPessoa: "F", NumeroCPFCNPJ: "11111111111" } },
+    { PagamentosEfetivados: [{ ValorPago: 100, DataPagamento: lateDate, Estornado: true }] },
+  ]) {
+    await assert.rejects(() => run(0, { edit: (_row, tx, _title, envelope) => {
+      imported(tx, envelope);
+      Object.assign(envelope, extra);
+    } }), /PAYMENT_ENVELOPE_(AGREEMENT|COMPANY_TITLE_ID|PAYER)|REVERSAL_OR_CANCELLATION/);
+  }
+  const pending = await run(0, { edit: (_row, tx, title, envelope) => {
+    imported(tx, envelope);
+    title.CodigoSituacaoBoleto = 2;
+    envelope.PagamentosEfetivados = [];
+  } });
+  assert.deepEqual(pending.calls, ["record_banese_reconciliation_attempt"]);
+  assert.equal(pending.lastAttempt?.p_error_class, "PAYMENT_ENVELOPE_DOCUMENT_NUMBER");
+  assert.equal(pending.lastAttempt?.p_result, "PENDING");
+});

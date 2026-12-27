@@ -36,6 +36,34 @@ const transactionCasSnapshot = (row: Record<string, any>) =>
     TRANSACTION_CAS_KEYS.map((key) => [key, row[key] ?? null]),
   );
 
+const importSource = (transaction?: Record<string, any>) => {
+  let payload = transaction?.raw_payload;
+  if (typeof payload === "string") {
+    try { payload = JSON.parse(payload); } catch { return ""; }
+  }
+  return payload && typeof payload === "object" && !Array.isArray(payload) ? payload.importSource : "";
+};
+
+export const isProductionBaneseImport = (environment: string, transaction?: Record<string, any>) =>
+  environment === "production" &&
+  ["BANESE_API_LEGACY_DISCOVERY", "BANESE_PORTAL_LEGACY_PDF"].includes(importSource(transaction));
+
+// Never trust an identity marker carried by a bank payload. Only the server's
+// adapter evidence and a separately authorized review may produce these tags.
+export const importedPaymentIdentity = (
+  imported: boolean, snapshot: Record<string, any>, allowExplicitReview: boolean,
+) => {
+  if (!imported || !snapshot.paid) return undefined;
+  const evidence = snapshot.settlementEvidence;
+  if (snapshot.payments?.length === 1 && evidence?.effectivePaymentCount === 1 && !snapshot.paymentsError) {
+    if (evidence.paymentEnvelopeIdentity === "MATCHED" && !evidence.paymentEnvelopeConflict) return "MATCHED";
+    if (allowExplicitReview && snapshot.reviewedDocumentIdentity === true &&
+      evidence.paymentEnvelopeIdentity === "UNVERIFIED" &&
+      evidence.paymentEnvelopeConflict === "PAYMENT_ENVELOPE_DOCUMENT_NUMBER") return "DOCUMENT_REVIEWED";
+  }
+  throw new Error("BANESE_PAYMENT_EVIDENCE_CONFLICT: PAYMENT_ENVELOPE_UNVERIFIED");
+};
+
 export const loadBaneseExpectedTransactions = async (
   admin: any,
   input: {
@@ -60,27 +88,7 @@ export const loadBaneseExpectedTransactions = async (
     const base = Object.fromEntries(
       TRANSACTION_CAS_KEYS.map((key) => [key, row[key] ?? null]),
     );
-    const rawPayload = row.raw_payload;
-    let payload: Record<string, unknown> | null = rawPayload &&
-        typeof rawPayload === "object" && !Array.isArray(rawPayload)
-      ? rawPayload as Record<string, unknown>
-      : null;
-    if (!payload && typeof rawPayload === "string") {
-      try {
-        const parsed = JSON.parse(rawPayload);
-        payload = parsed && typeof parsed === "object" && !Array.isArray(parsed)
-          ? parsed as Record<string, unknown>
-          : null;
-      } catch {
-        payload = null;
-      }
-    }
-    const importSource = String(payload?.importSource ?? "");
-    // Boletos importados do legado não passaram pelo fluxo normal de POST API,
-    // portanto NumeroDocumento e IdTituloEmpresa ficam em branco no Banese.
-    // O campo abaixo permite que a conciliação desabilite a validação de
-    // identidade de título para esses boletos sem alterar a tabela.
-    base.is_legacy_import = importSource === "BANESE_API_LEGACY_DISCOVERY";
+    base.is_legacy_import = importSource(row) === "BANESE_API_LEGACY_DISCOVERY";
     return base;
   });
 };
@@ -112,6 +120,13 @@ export const persistBaneseReconciliationSnapshot = async (
   },
 ) => {
   const { receivable, snapshot } = input;
+  const imported = isProductionBaneseImport(input.environment, input.expectedTransactions[0]);
+  if (imported && (input.remotePaid !== Boolean(snapshot.paid) || (input.shouldSettle && !input.remotePaid))) {
+    throw new Error("BANESE_PAYMENT_EVIDENCE_CONFLICT: PAYMENT_ENVELOPE_UNVERIFIED");
+  }
+  const identity = importedPaymentIdentity(imported, snapshot,
+    input.paymentVarianceReview?.authority === "EXPLICIT_MANAGER_REVIEW" &&
+    input.paymentVarianceReview.identityConflict === "PAYMENT_ENVELOPE_DOCUMENT_NUMBER" && !input.automaticSettlementVariance);
   const transactionSnapshot = {
     reconciliation: snapshot.raw,
     payments: snapshot.payments,
@@ -120,6 +135,7 @@ export const persistBaneseReconciliationSnapshot = async (
     financialTerms: input.financialTerms,
     settlementMethod: input.settlementMethod,
     pixRecovered: Boolean(snapshot.pixPayload),
+    ...(identity ? { importedPaymentIdentity: identity } : {}),
     ...(input.paymentVarianceReview ? { paymentVarianceReview: input.paymentVarianceReview } : {}),
   };
   const args = {

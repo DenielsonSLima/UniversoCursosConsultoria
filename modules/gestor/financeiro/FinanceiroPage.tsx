@@ -1,6 +1,6 @@
 // File: modules/gestor/financeiro/FinanceiroPage.tsx
 
-import React, { lazy, Suspense, useEffect, useMemo } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRightLeft,
   FileText,
@@ -8,6 +8,7 @@ import {
   Landmark,
   Layers,
   Lock,
+  ShieldAlert,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ import { FinanceiroTabId } from '../access-control';
 import FinancialUnderlineTabs from './components/FinancialUnderlineTabs';
 import { canOpenFinancialSection } from './financeiro-sections';
 import { useFinancialSection } from './hooks/useFinancialSection';
+import { useBaneseFinancialReviews } from './conciliacao-bancaria/hooks/useBaneseFinancialReviews';
 import './financeiro-workspace.css';
 import './financial-data.css';
 import './financial-dialogs.css';
@@ -38,10 +40,17 @@ interface FinanceiroPageProps {
   poloName?: string;
   isMatriz: boolean;
   allowedTabs?: FinancialTab[];
+  cacheIdentity: string;
 }
 
-const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ poloId, poloName, isMatriz, allowedTabs }) => {
+const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ poloId, poloName, isMatriz, allowedTabs, cacheIdentity }) => {
   const [activeTab, setActiveTab] = useFinancialSection();
+  const [openReviews, setOpenReviews] = useState(false);
+  const reviewScope = cacheIdentity && poloId && poloId !== 'todos' &&
+      allowedTabs?.includes('receber') && allowedTabs.includes('conciliacao-bancaria')
+    ? { poloId, cacheIdentity } : undefined;
+  const reviewSummary = useBaneseFinancialReviews(reviewScope);
+  const pendingCount = reviewScope && !reviewSummary.isError ? reviewSummary.data?.total_count : undefined;
 
   const tabs = useMemo(() => [
     { id: 'resumo' as const, label: 'Resumo', icon: <Layers size={14} /> },
@@ -53,8 +62,8 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ poloId, poloName, isMat
     { id: 'transferencias' as const, label: 'Transferências', icon: <ArrowRightLeft size={14} /> },
     { id: 'outros-debitos' as const, label: 'Outros Débitos', icon: <TrendingDown size={14} className="rotate-90" /> },
     { id: 'outros-creditos' as const, label: 'Outros Créditos', icon: <TrendingUp size={14} className="-rotate-90" /> },
-    { id: 'conciliacao-bancaria' as const, label: 'Conciliação', icon: <FileText size={14} /> },
-  ], []);
+    { id: 'conciliacao-bancaria' as const, label: 'Conciliação', icon: <FileText size={14} />, badge: pendingCount || undefined },
+  ], [pendingCount]);
   const visibleTabs = useMemo(() => {
     if (!allowedTabs) return tabs;
     return tabs.filter(tab => canOpenFinancialSection(tab.id, allowedTabs));
@@ -65,6 +74,7 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ poloId, poloName, isMat
     : visibleTabs[0]?.id || 'resumo';
 
   useEffect(() => {
+    if (effectiveActiveTab !== 'conciliacao-bancaria') setOpenReviews(false);
     if (activeTab !== effectiveActiveTab) {
       setActiveTab(effectiveActiveTab, true);
     }
@@ -98,7 +108,8 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ poloId, poloName, isMat
       case 'transferencias':
         return <TransferenciasTab poloId={poloId} />;
       case 'conciliacao-bancaria':
-        return <ConciliacaoBancariaTab poloId={poloId} />;
+        return <ConciliacaoBancariaTab poloId={poloId} reviewScope={reviewScope}
+          initialReviews={openReviews} pendingCount={pendingCount} />;
       case 'outros-debitos':
         return <OutrosDebitosTab poloId={poloId} />;
       case 'outros-creditos':
@@ -139,6 +150,21 @@ const FinanceiroPage: React.FC<FinanceiroPageProps> = ({ poloId, poloName, isMat
           compact
         />
       </div>
+
+      {reviewScope && (Boolean(pendingCount) || reviewSummary.isError) && effectiveActiveTab !== 'conciliacao-bancaria' && (
+        <aside className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-[13px] text-amber-950">
+          <ShieldAlert size={16} aria-hidden="true" />
+          <p role="status" className="min-w-0 flex-1 basis-48">
+            {reviewSummary.isError ? 'Não foi possível conferir as pendências do Banese neste polo.'
+              : pendingCount === 1 ? '1 título precisa de revisão na conciliação Banese.'
+                : `${pendingCount} títulos precisam de revisão na conciliação Banese.`}
+          </p>
+          <button type="button" className="min-h-11 rounded-lg px-2 font-medium underline underline-offset-2 sm:min-h-9"
+            onClick={() => { setOpenReviews(true); setActiveTab('conciliacao-bancaria'); }}>
+            Ver pendências
+          </button>
+        </aside>
+      )}
 
       {/* CONTEÚDO PRINCIPAL DAS ABAS */}
       <div

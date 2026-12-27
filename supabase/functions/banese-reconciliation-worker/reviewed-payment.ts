@@ -20,12 +20,19 @@ const sameMoney = (value: number, expected: number) => Number.isFinite(value) &&
 const sameTerms = (value: unknown, terms: ReturnType<typeof normalizeBaneseFinancialTerms>) =>
   JSON.stringify(normalizeBaneseFinancialTerms(value as Parameters<typeof normalizeBaneseFinancialTerms>[0])) === JSON.stringify(terms);
 
-export type ReviewedPaymentInput = { receivableId: string; expectedAmount: number; expectedPaymentDate: string };
+const documentConflict = "PAYMENT_ENVELOPE_DOCUMENT_NUMBER" as const;
+export type ReviewedPaymentInput = {
+  receivableId: string;
+  expectedAmount: number;
+  expectedPaymentDate: string;
+  reviewDocumentConflict?: true;
+};
 export const isReviewedPaymentInput = (input: unknown): input is ReviewedPaymentInput => {
   if (!input || typeof input !== "object" || Array.isArray(input)) return false;
   const value = input as Record<string, unknown>;
   const date = typeof value.expectedPaymentDate === "string" ? value.expectedPaymentDate : "";
-  return typeof value.receivableId === "string" && uuid.test(value.receivableId) &&
+  return (value.reviewDocumentConflict === undefined || value.reviewDocumentConflict === true) &&
+    typeof value.receivableId === "string" && uuid.test(value.receivableId) &&
     typeof value.expectedAmount === "number" && Number.isFinite(value.expectedAmount) && value.expectedAmount > 0 &&
     Number.isSafeInteger(cents(value.expectedAmount)) && Math.abs(value.expectedAmount * 100 - cents(value.expectedAmount)) < 0.000001 &&
     /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(`${date}T00:00:00Z`)) &&
@@ -66,12 +73,19 @@ const loadReviewContext = async (admin: any, input: ReviewedPaymentInput) => {
   if (cents(terms.nominalAmount) !== cents(Number(row.valor)) || terms.dueDate !== String(row.data_vencimento).slice(0, 10) ||
     !digits(row.gateway_boleto_convenio)) throw new Error("REVIEWED_PAYMENT_TERMS_INVALID");
   const calculatedRange = calculateBaneseSettlementRange(terms, input.expectedPaymentDate);
-  if (cents(input.expectedAmount) >= cents(calculatedRange.minimumAmount) &&
+  if (input.reviewDocumentConflict && (!legacyBeneficiary || row.categoria !== "MENSALIDADE" ||
+    row.tipo_lancamento !== "PARCELA" || row.manual_settlement_id || row.manual_settlement_reversed_at ||
+    row.renegotiation_agreement_id || row.gateway_cnab_file_id ||
+    cents(input.expectedAmount) < cents(calculatedRange.minimumAmount))) {
+    throw new Error("REVIEWED_DOCUMENT_SCOPE_INVALID");
+  }
+  if (!input.reviewDocumentConflict && cents(input.expectedAmount) >= cents(calculatedRange.minimumAmount) &&
     cents(input.expectedAmount) <= cents(calculatedRange.maximumAmount)) throw new Error("REVIEWED_PAYMENT_VARIANCE_ABSENT");
   const persisted = payloadRecord(payloadRecord(transactions[0].raw_payload).paymentVarianceReview);
   const replay = row.status === "PAGO";
   if (replay) {
-    if (persisted.authority !== authority || persisted.reason !== reason || persisted.receivableId !== input.receivableId ||
+    if (persisted.identityConflict !== (input.reviewDocumentConflict ? documentConflict : undefined) ||
+      persisted.authority !== authority || persisted.reason !== reason || persisted.receivableId !== input.receivableId ||
       persisted.environment !== "production" || persisted.nossoNumero !== nossoNumero ||
       !sameMoney(Number(persisted.amount), input.expectedAmount) || persisted.paymentDate !== input.expectedPaymentDate ||
       !sameTerms(persisted.financialTerms, terms) || !sameMoney(Number(row.valor_pago), input.expectedAmount) ||
@@ -85,15 +99,19 @@ const loadReviewContext = async (admin: any, input: ReviewedPaymentInput) => {
       .select("state,last_error_class,last_result,modality,environment,last_checked_at").eq("receivable_id", input.receivableId)
       .eq("environment", "production").maybeSingle();
     if (queueError || !queue || queue.state !== "QUARANTINED" ||
-      !["REVIEW_REQUIRED", "BANK_PAYMENT_VARIANCE"].includes(queue.last_error_class) ||
+      !(input.reviewDocumentConflict ? queue.last_error_class === "BANK_PAYMENT_IDENTITY_REVIEW" :
+        ["REVIEW_REQUIRED", "BANK_PAYMENT_VARIANCE"].includes(queue.last_error_class)) ||
       queue.last_result !== "ERROR" || queue.modality !== "TECNICO") throw new Error("REVIEWED_PAYMENT_NOT_QUARANTINED");
-    if (queue.last_error_class === "BANK_PAYMENT_VARIANCE") {
+    if (input.reviewDocumentConflict || queue.last_error_class === "BANK_PAYMENT_VARIANCE") {
       const evidence = await admin.from("banese_reconciliation_attempts").select("payment_review_evidence")
         .eq("receivable_id", input.receivableId).eq("environment", "production").eq("result", "ERROR")
-        .eq("remote_status", "PAID").eq("error_class", "BANK_PAYMENT_VARIANCE").eq("created_at", queue.last_checked_at)
+        .eq("remote_status", "PAID").eq("error_class", queue.last_error_class).eq("created_at", queue.last_checked_at)
         .maybeSingle();
       const proof = evidence.data?.payment_review_evidence;
-      if (evidence.error || row.gateway_last_error !== "Pagamento confirmado pelo Banese, em revisão financeira." ||
+      if (evidence.error || (input.reviewDocumentConflict && (proof?.identityConflict !== documentConflict ||
+        row.gateway_status !== "PENDING" || transactions[0].remote_status !== "PENDING" ||
+        row.data_pagamento != null || row.valor_pago != null || row.gateway_settlement_recorded_at || row.gateway_settlement_evidence)) ||
+        row.gateway_last_error !== "Pagamento confirmado pelo Banese, em revisão financeira." ||
         proof?.source !== "PagamentosEfetivados" || proof.paymentDate !== input.expectedPaymentDate ||
         !sameMoney(Number(proof.amount), input.expectedAmount) ||
         !sameMoney(Number(proof.minimum), calculatedRange.minimumAmount) ||
@@ -139,6 +157,7 @@ export const reconcileReviewedPayment = async (
         }
         const snapshot = await (dependencies.queryBoleto ?? queryBaneseBoleto)(client, environment, {
           ...queryInput, expectedAgency: agency, expectedAccount: account, recoverPix: false, validateTitleIdentity: true,
+          observeImportedDocumentConflict: input.reviewDocumentConflict === true,
           strictEffectivePayments: true, requireSettlementEvidence: true, skipEffectivePaymentsWhenOfficiallyUnpaid: false,
         });
         const official = snapshot.raw as Record<string, unknown>;
@@ -148,8 +167,20 @@ export const reconcileReviewedPayment = async (
           digits(official.NumeroLinhaDigitavel ?? official.numeroLinhaDigitavel) !== context.bankNumbers.digitableLine ||
           digits(official.NumeroCodigoBarras ?? official.numeroCodigoBarras) !== context.bankNumbers.barcode ||
           snapshot.pixPayload || snapshot.pixEncodedImage) throw new Error("REVIEWED_PAYMENT_OFFICIAL_EVIDENCE_DIVERGENCE");
+        if (input.reviewDocumentConflict) {
+          const evidence = snapshot.settlementEvidence;
+          const checks = evidence?.documentConflictChecks;
+          if (snapshot.remoteStatus !== "PAID" || snapshot.situationCode !== 3 || snapshot.payments.length !== 1 ||
+            evidence?.situationCode !== 3 || evidence.effectivePaymentCount !== 1 ||
+            evidence.partialPaymentAllowed !== false || evidence.partialPaymentCount !== 0 || evidence.acceptedValueType !== 3 ||
+            evidence.paymentEnvelopeIdentity !== "UNVERIFIED" || evidence.paymentEnvelopeConflict !== documentConflict ||
+            !checks?.titleIdentityVerified || !checks.paymentIdentityExceptDocumentVerified ||
+            !checks.agreementVerified || !checks.companyTitleVerified) {
+            throw new Error("REVIEWED_DOCUMENT_INSUFFICIENT_EVIDENCE");
+          }
+        }
         officialVerified = true;
-        return snapshot;
+        return input.reviewDocumentConflict ? { ...snapshot, reviewedDocumentIdentity: true } : snapshot;
       },
       reviewedSettlement: async (facts) => {
         const context = await loadReviewContext(admin, input);
@@ -162,7 +193,8 @@ export const reconcileReviewedPayment = async (
           throw new Error("REVIEWED_PAYMENT_APPROVAL_FACTS_DIVERGENCE");
         }
         reviewRecorded = true;
-        return { ...facts, authority, reason, reviewedAt: context.replay
+        return { ...facts, authority, reason, ...(input.reviewDocumentConflict ? { identityConflict: documentConflict } : {}),
+          reviewedAt: context.replay
           ? String(context.persisted.reviewedAt) : new Date().toISOString() } satisfies BaneseReviewedSettlementApproval;
       },
     });

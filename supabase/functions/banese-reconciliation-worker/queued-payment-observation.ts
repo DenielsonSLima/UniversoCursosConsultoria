@@ -1,5 +1,9 @@
 import type { queryBaneseBoleto } from "../banese/core/adapter.ts";
+import { normalizeBaneseFinancialTerms } from "../banese/internal/financial-terms.ts";
+import { assertBaneseFinancialTermsEqual } from "../banese/internal/financial-terms-response.ts";
+import { calculateBaneseSettlementRange } from "../banese/internal/settlement-range.ts";
 import { reconcileBaneseReceivable } from "../gateways/api/banese.ts";
+import { banesePaymentDate, sumBanesePaymentValues } from "../gateways/api/banese-reconciliation-contract.ts";
 import type { BaneseReviewedSettlementFacts } from "../gateways/api/banese-reviewed-settlement.ts";
 import { assertPortalPdfBankEvidence, isPortalPdfImport, verifiedDiscoveredBeneficiary } from "./portal-pdf-evidence.ts";
 import { verifiedPortalPdfQuery } from "./portal-pdf-reconciliation.ts";
@@ -15,9 +19,13 @@ type TitleSnapshot = {
   transactionUpdatedAt: string;
 };
 
-class BankPaymentVariance extends Error {
-  constructor(readonly facts: BaneseReviewedSettlementFacts, readonly title: TitleSnapshot) {
-    super("BANK_PAYMENT_VARIANCE");
+class BankPaymentReview extends Error {
+  constructor(
+    readonly facts: BaneseReviewedSettlementFacts,
+    readonly title: TitleSnapshot,
+    readonly kind: "BANK_PAYMENT_VARIANCE" | "BANK_PAYMENT_IDENTITY_REVIEW",
+  ) {
+    super(kind);
   }
 }
 
@@ -57,7 +65,8 @@ export const reconcileQueuedBaneseReceivable = async (
           transactionUpdatedAt: transaction.updated_at,
         };
       }
-      const queryTitle = isPortalPdfImport(transaction?.raw_payload)
+      const portalPdf = isPortalPdfImport(transaction?.raw_payload);
+      const queryTitle = portalPdf
         ? verifiedPortalPdfQuery(receivableId, query)
         : query;
       let discovered: { agency: string; account: string; digitableLine: string; barcode: string } | undefined;
@@ -73,12 +82,15 @@ export const reconcileQueuedBaneseReceivable = async (
       return async (client, environment, input) => {
         const technicalInstallment = modality === "TECNICO" && row.categoria === "MENSALIDADE" && row.tipo_lancamento === "PARCELA";
         const ownInstallment = isOwnTechnicalInstallment(row, transaction, modality);
+        const imported = technicalInstallment && (keepsLegacyPendingTransaction || portalPdf);
+        const observeImportedDocumentConflict = imported && environment === "production";
         const snapshot = await queryTitle(client, environment, {
-          ...input, validateTitleIdentity: !keepsLegacyPendingTransaction || Boolean(discovered), strictEffectivePayments: true,
+          ...input, validateTitleIdentity: !keepsLegacyPendingTransaction || Boolean(discovered) || observeImportedDocumentConflict,
+          strictEffectivePayments: true,
           ...(discovered ? { expectedAgency: discovered.agency, expectedAccount: discovered.account, recoverPix: false } : {}),
-          requireSettlementEvidence: technicalInstallment,
-          allowUnverifiedEmptyPendingEnvelope: technicalInstallment &&
-            (keepsLegacyPendingTransaction || isPortalPdfImport(transaction?.raw_payload)),
+          ...(observeImportedDocumentConflict ? { recoverPix: false, observeImportedDocumentConflict: true } : {}),
+          requireSettlementEvidence: technicalInstallment || input.requireSettlementEvidence === true,
+          allowUnverifiedEmptyPendingEnvelope: imported,
           skipEffectivePaymentsWhenOfficiallyUnpaid: false,
         });
         const official = snapshot.raw as Record<string,unknown>;
@@ -86,9 +98,29 @@ export const reconcileQueuedBaneseReceivable = async (
         const strongIdentity = !keepsLegacyPendingTransaction || Boolean(discovered &&
           digits(official.NumeroLinhaDigitavel ?? official.numeroLinhaDigitavel) === discovered.digitableLine &&
           digits(official.NumeroCodigoBarras ?? official.numeroCodigoBarras) === discovered.barcode);
-        const matchedEnvelope = !technicalInstallment || snapshot.settlementEvidence?.paymentEnvelopeIdentity === "MATCHED";
+        const matchedEnvelope = (!technicalInstallment && !input.requireSettlementEvidence) ||
+          snapshot.settlementEvidence?.paymentEnvelopeIdentity === "MATCHED";
         if (!snapshot.paymentsError && !snapshot.financialTermsError && Array.isArray(snapshot.payments)) {
           if (technicalInstallment && snapshot.paid) {
+            const evidence = snapshot.settlementEvidence;
+            if (observeImportedDocumentConflict && title && strongIdentity && evidence?.paymentEnvelopeIdentity === "UNVERIFIED" &&
+              evidence.paymentEnvelopeConflict === "PAYMENT_ENVELOPE_DOCUMENT_NUMBER" && evidence.documentConflictChecks &&
+              evidence.effectivePaymentCount === 1 && snapshot.payments.length === 1 && snapshot.financialTerms &&
+              snapshot.nossoNumero === title.ourNumber && snapshot.convenio === digits(row.gateway_boleto_convenio)) {
+              // Stop before the core can settle even an exact amount. An
+              // incomplete secondary identity is evidence for review only.
+              const financialTerms = normalizeBaneseFinancialTerms(row.gateway_financial_terms);
+              assertBaneseFinancialTermsEqual(financialTerms, snapshot.financialTerms);
+              const paymentDate = banesePaymentDate(snapshot.payments[0]);
+              const range = calculateBaneseSettlementRange(financialTerms, paymentDate);
+              throw new BankPaymentReview({
+                receivableId, environment, nossoNumero: title.ourNumber, financialTerms, paymentDate,
+                amount: Math.round(sumBanesePaymentValues(snapshot.payments) * 100) / 100,
+                calculatedRange: {
+                  minimumAmount: range.minimumAmount, expectedAmount: range.expectedAmount, maximumAmount: range.maximumAmount,
+                },
+              }, title, "BANK_PAYMENT_IDENTITY_REVIEW");
+            }
             if (!matchedEnvelope) throw new Error("BANESE_PAYMENT_EVIDENCE_CONFLICT: PAYMENT_ENVELOPE_UNVERIFIED");
             if (!strongIdentity) throw new Error("BANESE_PAYMENT_EVIDENCE_CONFLICT: INSTALLMENT_TITLE_UNVERIFIED");
           }
@@ -132,7 +164,7 @@ export const reconcileQueuedBaneseReceivable = async (
         facts.environment !== title.environment || facts.nossoNumero !== title.ourNumber) {
         throw new Error("Valor pago no Banese diverge; a identidade da observacao exige revisao.");
       }
-      throw new BankPaymentVariance(facts, title);
+      throw new BankPaymentReview(facts, title, "BANK_PAYMENT_VARIANCE");
     },
   });
 
@@ -143,11 +175,13 @@ export const reconcileQueuedBaneseReceivable = async (
   try {
     result = await observe();
   } catch (error) {
-    if (!(error instanceof BankPaymentVariance)) throw error;
+    if (!(error instanceof BankPaymentReview)) throw error;
     const facts = error.facts;
     const { error: auditError } = await admin.rpc("record_banese_payment_observation", {
-      ...base(), p_kind: "BANK_PAYMENT_VARIANCE",
-      p_title: { ...error.title, ...(variancePolicyReason ? { variancePolicyReason } : {}) },
+      ...base(), p_kind: error.kind,
+      p_title: error.kind === "BANK_PAYMENT_IDENTITY_REVIEW"
+        ? { ...error.title, identityConflict: "PAYMENT_ENVELOPE_DOCUMENT_NUMBER" }
+        : { ...error.title, ...(variancePolicyReason ? { variancePolicyReason } : {}) },
       p_payment_date: facts.paymentDate, p_amount: facts.amount,
       p_minimum: facts.calculatedRange.minimumAmount, p_expected: facts.calculatedRange.expectedAmount,
       p_maximum: facts.calculatedRange.maximumAmount,

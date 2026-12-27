@@ -55,7 +55,7 @@ const withBank = async (
     const url = value instanceof Request ? value.url : String(value);
     const payments = url.endsWith("/pagamentos/efetivados");
     requests.push(`${init?.method ?? "GET"} ${payments ? "payments" : "title"}`);
-    return new Response(JSON.stringify(payments ? { PagamentosEfetivados: [{
+    return new Response(JSON.stringify(payments ? { ...(importedByBankDiscovery ? title : {}), PagamentosEfetivados: [{
       ValorPago: paymentValue, DataPagamento: paymentDate, BancoRecebedor: "047",
     }], ...envelopeOverrides } : title), { status: 200 });
   };
@@ -202,7 +202,8 @@ Deno.test("dispatcher valida centavos/data e recusa authority/motivo arbitrário
   const failure = async () => { calls++; throw new Error("private bank response"); };
   for (const change of [{ expectedAmount: 0 }, { expectedAmount: 10.001 }, { expectedAmount: "100" },
     { expectedPaymentDate: "2026-02-30" }, { expectedPaymentDate: "2026-15-11" },
-    { authority: "arbitrary" }, { reason: "arbitrary" }, { receivableId: "invalid" }]) {
+    { authority: "arbitrary" }, { reason: "arbitrary" }, { receivableId: "invalid" },
+    { reviewDocumentConflict: "true" }, { reviewDocumentConflict: false }]) {
     const response = await handleWorkerActionRequest(request({ action: "reconcile_reviewed_payment", ...input, ...change }), {}, undefined, failure);
     assert.equal(response?.status, 400);
   }
@@ -269,4 +270,72 @@ Deno.test("primeira observação de pago com divergência e QR novo arquiva revi
     assert.deepEqual(calls, ["record_banese_payment_observation"]);
     assert.equal(admin.tables.contas_receber[0].status, "PENDENTE");
   },input.expectedAmount,input.expectedPaymentDate,{},false,true);
+});
+
+const documentAdmin = (amount: number) => {
+  const admin = reviewAdmin();
+  const expected = Math.round((fixture.amount - 19.9) * 100) / 100;
+  const observedAt = "2026-08-15T20:00:00Z";
+  Object.assign(admin.tables.contas_receber[0], {
+    gateway_last_error: "Pagamento confirmado pelo Banese, em revisão financeira.",
+    gateway_status: "PENDING", categoria: "MENSALIDADE", tipo_lancamento: "PARCELA",
+  });
+  Object.assign(admin.tables.payment_gateway_transactions[0], {
+    remote_status: "PENDING",
+    raw_payload: { importSource: "BANESE_API_LEGACY_DISCOVERY", convenio: fixture.beneficiary.agreement },
+  });
+  Object.assign(admin.tables.banese_reconciliation_queue[0], {
+    last_error_class: "BANK_PAYMENT_IDENTITY_REVIEW", last_checked_at: observedAt,
+  });
+  admin.tables.banese_reconciliation_attempts = [{
+    receivable_id: RECEIVABLE_ID, environment: "production", result: "ERROR", remote_status: "PAID",
+    error_class: "BANK_PAYMENT_IDENTITY_REVIEW", created_at: observedAt,
+    payment_review_evidence: {
+      source: "PagamentosEfetivados", paymentDate: input.expectedPaymentDate, amount,
+      identityConflict: "PAYMENT_ENVELOPE_DOCUMENT_NUMBER", minimum: expected, expected, maximum: expected,
+    },
+  }];
+  return admin;
+};
+const fullTitle = {
+  CodigoConvenio: fixture.beneficiary.agreement, TipoValorAceito: 3,
+  IndicadorPagamentoParcial: false, QuantidadePagamentoParcial: 0,
+};
+
+Deno.test("a autorização da divergência de documento exige prova anterior e uma nova quitação inequívoca", async () => {
+  for (const extra of [0, 18]) {
+    const expectedAmount = (Math.round((fixture.amount - 19.9) * 100) + extra) / 100;
+    const admin = documentAdmin(expectedAmount);
+    const approved = { ...input, expectedAmount, reviewDocumentConflict: true as const };
+    await withBank(async (queryBoleto, requests) => {
+      await assert.rejects(() => reconcileReviewedPayment(admin, { ...input, expectedAmount }, { queryBoleto }));
+      await assert.rejects(() => reconcileReviewedPayment(admin, { ...approved, expectedAmount: expectedAmount + 1 }, { queryBoleto }));
+      assert.equal(requests.length, 0);
+      const result = await reconcileReviewedPayment(admin, approved, { queryBoleto });
+      assert.equal(result.paid, true);
+      assert.equal(admin.tables.contas_receber[0].valor_pago, expectedAmount);
+      const raw = admin.tables.payment_gateway_transactions[0].raw_payload;
+      assert.equal(raw.paymentVarianceReview.identityConflict, "PAYMENT_ENVELOPE_DOCUMENT_NUMBER");
+      assert.equal(raw.importedPaymentIdentity, "DOCUMENT_REVIEWED");
+      assert.equal((await reconcileReviewedPayment(admin, approved, { queryBoleto })).reviewRecorded, true);
+      assert.equal(admin.tables.payment_gateway_transactions.length, 1);
+    }, expectedAmount, input.expectedPaymentDate, fullTitle, true, false, { NumeroDocumento: "outro" });
+  }
+});
+
+Deno.test("divergência de documento não admite identificação incompleta, segundo conflito ou quitação parcial", async () => {
+  for (const [first, second] of [
+    [{}, { Pagador: undefined }], [{}, { NossoNumero: "999999999" }],
+    [{}, { CodigoConvenio: undefined }], [{}, { IdTituloEmpresa: undefined }],
+    [{ IndicadorPagamentoParcial: true }, {}], [{ CodigoSituacaoBoleto: 2 }, {}],
+    [{}, { DataVencimento: "2027-04-01" }], [{}, { ValorNominal: fixture.amount + 1 }],
+  ] as const) {
+    const admin = documentAdmin(input.expectedAmount);
+    await withBank(async (queryBoleto) => {
+      await assert.rejects(() => reconcileReviewedPayment(admin, { ...input, reviewDocumentConflict: true }, { queryBoleto }));
+      assert.equal(admin.tables.contas_receber[0].status, "PENDENTE");
+      assert.equal(admin.updateAttempts.length, 0);
+    }, input.expectedAmount, input.expectedPaymentDate, { ...fullTitle, ...first }, true, false,
+      { NumeroDocumento: "outro", ...second });
+  }
 });

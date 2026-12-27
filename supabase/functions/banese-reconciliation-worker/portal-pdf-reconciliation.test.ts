@@ -50,7 +50,9 @@ const withBank = async (
     const url = input instanceof Request ? input.url : String(input);
     const payments = url.endsWith("/pagamentos/efetivados");
     requests.push(`${init?.method ?? "GET"} ${payments ? "payments" : "title"}`);
-    return new Response(JSON.stringify(payments ? response.payments ?? { PagamentosEfetivados: [{
+    return new Response(JSON.stringify(payments ? response.payments ?? {
+      NossoNumero: title.NossoNumero, ValorNominal: title.ValorNominal, DataVencimento: title.DataVencimento,
+      Pagador: title.Pagador, PagamentosEfetivados: [{
       ValorPago: paymentValue, DataPagamento: fixture.dueDate, BancoRecebedor: "047",
     }] } : title), { status: payments ? response.paymentsHttp ?? 200 : 200 });
   };
@@ -58,6 +60,7 @@ const withBank = async (
     assert.equal(input.validateTitleIdentity, true);
     assert.equal(input.recoverPix, false);
     assert.equal(input.strictEffectivePayments, true);
+    assert.equal(input.requireSettlementEvidence, true);
     assert.equal(input.skipEffectivePaymentsWhenOfficiallyUnpaid, false);
     assert.equal(input.expectedDocumentNumber, undefined);
     assert.equal(input.expectedCompanyTitleId, undefined);
@@ -80,6 +83,7 @@ Deno.test("ação portal usa GETs, baixa CAS e pós-baixa canônicos; replay nã
       assert.equal(admin.tables.contas_receber[0].gateway_last_error, null);
       assert.equal(admin.tables.payment_gateway_transactions.length, 1);
       assert.equal(admin.tables.payment_gateway_transactions[0].raw_payload.importSource, "BANESE_PORTAL_LEGACY_PDF");
+      assert.equal(admin.tables.payment_gateway_transactions[0].raw_payload.importedPaymentIdentity, "MATCHED");
       const serialized = JSON.stringify(result);
       for (const secret of [PAYER_DOCUMENT, fixture.digitableLine, fixture.barcode, fixture.ourNumber, "synthetic-token"]) {
         assert.equal(serialized.includes(secret), false);
@@ -259,7 +263,10 @@ Deno.test("selo PENDING da fila exige situação 2, efetivados válidos e versã
     assert.equal(ok.calls[0].params.p_kind,"VERIFIED_PENDING");
     assert.equal(ok.calls[0].params.p_title.transactionUpdatedAt, ok.admin.tables.payment_gateway_transactions[0].updated_at);
     assert.equal(ok.calls[0].params.p_title.receivableUpdatedAt, ok.admin.tables.contas_receber[0].updated_at);
-  }, 0, {situation:2,payments:{PagamentosEfetivados:[]}});
+  }, 0, {situation:2,payments:{
+    NossoNumero:fixture.ourNumber,ValorNominal:fixture.amount,DataVencimento:fixture.dueDate,
+    Pagador:{TipoPessoa:"F",NumeroCPFCNPJ:PAYER_DOCUMENT},PagamentosEfetivados:[],
+  }});
   for (const response of [
     {situation:2,payments:{}}, {situation:2,paymentsHttp:404}, {situation:3,payments:{PagamentosEfetivados:[]}},
     {situation:2,payments:{PagamentosEfetivados:[{ValorPago:0,DataPagamento:fixture.dueDate}]}},

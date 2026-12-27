@@ -57,11 +57,24 @@ try {
     add column matricula_id uuid,add column manual_settlement_reversed_at timestamptz,add column regra_financeira_renegociacao_snapshot jsonb;
     create table public.banese_reconciliation_queue(receivable_id uuid primary key,modality text,environment text,state text,lease_run_id uuid,lease_until timestamptz);
     create function public.banese_reconciliation_resolve_modality(uuid,uuid,uuid) returns text language sql as $$ select 'TECNICO'::text $$;`);
-  await db.exec('create table public.banese_reconciliation_attempts(run_id uuid,receivable_id uuid)');
+  await db.exec(`
+    create schema internal_finance;
+    alter table public.contas_receber add column renegotiation_agreement_id uuid;
+    alter table public.banese_reconciliation_queue add column last_result text, add column last_error_class text,
+      add column last_checked_at timestamptz,add column updated_at timestamptz,add column issued_at timestamptz,
+      add column next_check_at timestamptz,add column attempts integer default 0,add column consecutive_failures integer default 0;
+    create table public.banese_reconciliation_attempts(run_id uuid,receivable_id uuid,environment text,modality text,
+      result text,remote_status text,error_class text,http_status integer,duration_ms integer,created_at timestamptz default now(),
+      unique(run_id,receivable_id));
+    grant select,insert,update on public.banese_reconciliation_attempts to service_role;`);
+  const baseline=migration('20260727061428_harden_banese_autopilot_p10_and_worker_fencing');
+  await db.exec(baseline.slice(baseline.indexOf('create or replace function public.record_banese_reconciliation_attempt('),
+    baseline.indexOf('create or replace function public.finish_banese_reconciliation_run(',
+      baseline.indexOf('create or replace function public.record_banese_reconciliation_attempt('))));
   const observation=migration('20261212180716_banese_payment_observations');
-  await db.exec(observation.slice(observation.indexOf('create function public.record_banese_payment_observation'),
-    observation.indexOf('revoke all on function public.record_banese_payment_observation')));
+  await db.exec(observation);
   await db.exec(migration('20261213102138_banese_technical_settlement_variance'));
+  await db.exec(migration('20261227154908_banese_imported_payment_review'));
   await db.query(`insert into public.contas_receber(id,categoria,tipo_lancamento,status,valor,data_vencimento,updated_at,
     gateway_provider,gateway_environment,gateway_payment_method,gateway_status,gateway_payment_id,gateway_boleto_nosso_numero,
     gateway_boleto_convenio,gateway_boleto_linha_digitavel,gateway_boleto_codigo_barras,gateway_financial_terms,
@@ -76,6 +89,7 @@ try {
   await db.exec(`grant select,update,insert on public.contas_receber,public.payment_gateway_transactions,public.banese_reconciliation_queue to service_role;
     set role service_role;
     set request.jwt.claim.role='service_role';`);
+  await testImportedReview();
   const base=await snapshot();
   for(const delta of [-31,31]) await rejected('',async()=>[await snapshot((20627+delta)/100),policy],/AMOUNT_OUTSIDE_POLICY/);
   for(const patch of [{evidence:{...policy.evidence,partialPaymentCount:1}},{evidence:{...policy.evidence,paymentEnvelopeIdentity:'UNVERIFIED'}},
@@ -122,3 +136,55 @@ try {
   assert.equal((await one('select count(*)::integer n from public.payment_gateway_transactions')).n,1);
   console.log('PASS: scoped 30-cent policy, CAS, original amount/date, composition, provenance, contradictory evidence and replay');
 } finally {await db.close();}
+
+async function testImportedReview() {
+  const record = (title, amount) => db.query(
+    "select public.record_banese_payment_observation($1,$2,10,'BANK_PAYMENT_IDENTITY_REVIEW',$3,'2026-06-27',$4,206.26,206.27,206.27)",
+    [id(3),id(1),title,amount]);
+  const settle = (params) => db.query(
+    'select public.persist_banese_reconciliation_snapshot(' + Object.keys(params).map((_,i)=>'$'+(i+1)).join(',') + ')',
+    Object.values(params).map(value=>Array.isArray(value)?JSON.stringify(value):value));
+  const title = {
+    environment:'production',ourNumber,transactionId:id(2),transactionUpdatedAt:(await tx()).updated_at,
+    receivableUpdatedAt:(await receipt()).updated_at,identityConflict:'PAYMENT_ENVELOPE_DOCUMENT_NUMBER',
+  };
+  await assert.rejects(record(title,206.45),/Unverified imported/);
+  for(const amount of [206.27,206.45]) {
+    await db.exec('begin');
+    try {
+      await db.exec(`update payment_gateway_transactions set raw_payload='{"importSource":"BANESE_API_LEGACY_DISCOVERY","convenio":"1"}'`);
+      const reject = async (call, expected) => {
+        await db.exec('savepoint fail');
+        await assert.rejects(call,expected);
+        await db.exec('rollback to savepoint fail');
+      };
+      await reject(()=>record({...title,identityConflict:'OTHER'},amount), /Invalid Banese document/);
+      await reject(()=>record({...title,transactionUpdatedAt:'2001-01-01'},amount), /Concurrent Banese/);
+      await reject(async()=>settle(await snapshot(amount)), /requires verified payment identity/);
+      await record(title,amount);
+      await record(title,amount);
+      await reject(()=>record(title,amount+1), /Conflicting/);
+      await db.exec("update banese_reconciliation_queue set state='READY',last_error_class=null");
+      const q=await one("select state,last_error_class,attempts from banese_reconciliation_queue");
+      assert.deepEqual(q,{state:'QUARANTINED',last_error_class:'BANK_PAYMENT_IDENTITY_REVIEW',attempts:1});
+      assert.equal((await receipt()).valor_pago,null);
+      const evidence=(await one("select payment_review_evidence from banese_reconciliation_attempts")).payment_review_evidence;
+      assert.equal(evidence.amount,amount);
+      assert.equal(evidence.identityConflict,title.identityConflict);
+      const s=await snapshot(amount);
+      s.p_transaction_snapshot.importedPaymentIdentity='DOCUMENT_REVIEWED';
+      await reject(()=>settle(s),/does not match the recorded payment/);
+      s.p_transaction_snapshot.paymentVarianceReview={
+        receivableId:id(1),environment:'production',nossoNumero:ourNumber,amount,paymentDate:'2026-06-27',
+        authority:'EXPLICIT_MANAGER_REVIEW',reason:'OFFICIAL_PAYMENT_CONFIRMED_WITH_UNITEMIZED_VARIANCE',
+        reviewedAt:'2026-06-28T12:00:00.000Z',paidComponents:null,financialTerms:terms,
+        identityConflict:title.identityConflict,varianceFromCalculatedExpected:Math.round((amount-206.27)*100)/100,
+        varianceFromNominal:Math.round((amount-200)*100)/100,
+        calculatedRange:{minimumAmount:206.26,expectedAmount:206.27,maximumAmount:206.27},
+      };
+      await settle(s);
+      assert.equal(Number((await receipt()).valor_pago),amount);
+      assert.equal((await receipt()).gateway_settlement_evidence.paymentVarianceReview.identityConflict,title.identityConflict);
+    } finally { await db.exec('rollback'); }
+  }
+}

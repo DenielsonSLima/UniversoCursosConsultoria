@@ -17,6 +17,7 @@ import {
   baneseCnab240Service,
 } from '../conciliacao-bancaria.service';
 import { EMPTY_API_SYNC_SUMMARY } from '../conciliacao-bancaria.utils';
+import { reviewKeys } from './useBaneseFinancialReviews';
 
 export interface UseBaneseConciliacaoQueriesParams {
   page?: number;
@@ -30,6 +31,7 @@ export interface UseBaneseConciliacaoQueriesParams {
   settlementEndDate?: string;
   diagnosticsEnabled?: boolean;
   cnabEnabled?: boolean;
+  receiptsEnabled?: boolean;
 }
 
 const DEFAULT_CHANNEL_COUNTS: ConciliacaoChannelCounts = {
@@ -68,6 +70,7 @@ export const useBaneseConciliacaoQueries = (params?: UseBaneseConciliacaoQueries
   const bankingOverviewQuery = useQuery({
     queryKey: ['integracao_bancaria'],
     queryFn: integracaoBancariaService.getOverview,
+    enabled: params?.receiptsEnabled !== false,
     staleTime: 30_000,
   });
 
@@ -123,7 +126,7 @@ export const useBaneseConciliacaoQueries = (params?: UseBaneseConciliacaoQueries
       settlementStartDate,
       settlementEndDate,
     }),
-    enabled: Boolean(activeEnvironment),
+    enabled: Boolean(activeEnvironment) && params?.receiptsEnabled !== false,
     refetchOnWindowFocus: true,
   });
 
@@ -188,8 +191,9 @@ export const useBaneseConciliacaoQueries = (params?: UseBaneseConciliacaoQueries
     receivablesInvalidationTimerRef.current = window.setTimeout(() => {
       receivablesInvalidationTimerRef.current = null;
       void invalidateActiveList();
+      if (poloId) void queryClient.invalidateQueries({ queryKey: reviewKeys(poloId), refetchType: 'active' });
     }, REALTIME_INVALIDATION_DEBOUNCE_MS);
-  }, [invalidateActiveList]);
+  }, [invalidateActiveList, poloId, queryClient]);
 
   const invalidateCnabOverview = useCallback(() => queryClient.invalidateQueries({
     queryKey: BANESE_CNAB240_OVERVIEW_QUERY_KEY,

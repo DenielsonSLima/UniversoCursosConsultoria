@@ -1,3 +1,9 @@
+## [4.8.411] - 2026-12-27
+
+- O Financeiro avisa quando um pagamento do Banese ou uma baixa manual exige conferência. A aba Pendências mostra valor, data e motivo por polo. Títulos importados com identificação divergente aguardam revisão antes da baixa.
+
+Histórico [4.8.339](./changelog/2026-12-27-versao-4-8-339.md).
+
 ## [4.8.410] - 2026-12-27
 
 - A NFS-e confere o regime da unidade e as datas antes de reservar um número. Parâmetros iguais preservam as prévias. Preparações retiradas da fila ficam bloqueadas para renovação, assinatura e envio.
@@ -486,15 +492,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 - PDF completo do Caixa inclui todas as origens, com Serviços NFS-e vinculado ao recebimento confirmado.
 - PDF resumido mantém duas páginas e compartilha cartões, composições, tipografia e painéis do completo.
 - Outros Créditos mostra validações e oferece a cópia do link retornado ao gerar cobrança bancária; preserva idempotência e modos locais/PDV.
-
-## [4.8.339] - 2026-11-14
-
-- Portal do professor compacto e responsivo, com navegação móvel, diários e planejamento nas datas definidas pela Gestão.
-- Cadastro docente no Gestor com turmas, dossiê privado e consulta financeira; demais módulos adaptados ao celular.
-- TanStack Query e Realtime mantêm os dados atualizados sem recarga manual. Produção autorizada pelo usuário; publicação em andamento.
-
-## [4.8.339-rc.1] - 2026-11-14
-
-- Candidato para revisão: portal do professor compacto e responsivo, com navegação móvel, diários, planejamento, financeiro e demais módulos.
-- Cadastro docente no Gestor com turmas, dossiê privado e consulta financeira. Atualização automática com TanStack Query e Realtime, sem recarga manual.
-- Testes locais e sintéticos aprovados; quatro migrations e a conferência autenticada permanecem pendentes. Sem implantação em produção nesta etapa.

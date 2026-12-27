@@ -34,6 +34,86 @@ const approval = (facts: BaneseReviewedSettlementFacts) => ({
 });
 const queryBoleto = () => Promise.resolve(official() as any);
 
+const imported = (source: string) => {
+  const admin = setup();
+  admin.tables.contas_receber[0].gateway_environment = "production";
+  admin.tables.payment_gateway_credentials[0].environment = "production";
+  Object.assign(admin.tables.payment_gateway_transactions[0], {
+    environment: "production", raw_payload: { importSource: source },
+    bank_slip_barcode: document.barcode, bank_slip_digitable_line: document.digitableLine,
+  });
+  return admin;
+};
+
+const conflict = "PAYMENT_ENVELOPE_DOCUMENT_NUMBER" as const;
+const exactPayment = (verified: boolean, reviewed = false) => ({
+  ...official(), payments: [{ ValorPago: 100, DataPagamento: terms.dueDate }],
+  settlementEvidence: {
+    effectivePaymentCount: 1, paymentEnvelopeIdentity: verified ? "MATCHED" : "UNVERIFIED",
+    ...(!verified ? { paymentEnvelopeConflict: conflict } : {}),
+  },
+  reviewedDocumentIdentity: reviewed,
+});
+
+Deno.test("importados exigem os dois retornos na conciliação direta, inclusive dentro da faixa", async () => {
+  for (const source of ["BANESE_API_LEGACY_DISCOVERY", "BANESE_PORTAL_LEGACY_PDF"]) {
+    for (const kind of ["missing", "unverified", "flag", "matched"]) {
+      const admin = imported(source);
+      const snapshot = exactPayment(kind === "matched", kind === "flag");
+      if (kind === "missing") Reflect.deleteProperty(snapshot, "settlementEvidence");
+      const work = () => reconcileBaneseReceivable(admin, RECEIVABLE_ID, {
+        queryBoleto: (_admin, _env, input) => {
+          assert.equal(input.strictEffectivePayments, true);
+          assert.equal(input.requireSettlementEvidence, true);
+          assert.equal(input.skipEffectivePaymentsWhenOfficiallyUnpaid, false);
+          assert.equal(input.recoverPix, false);
+          return Promise.resolve(snapshot as any);
+        },
+      });
+      if (kind !== "matched") {
+        await assert.rejects(work, /PAYMENT_ENVELOPE_UNVERIFIED/);
+        assert.equal(admin.tables.contas_receber[0].status, "PENDENTE");
+        assert.equal(admin.updateAttempts.length, 0);
+      } else {
+        assert.equal((await work()).paid, true);
+        const payload = admin.tables.payment_gateway_transactions[0].raw_payload;
+        assert.equal(payload.importedPaymentIdentity, "MATCHED");
+        assert.equal(payload.paymentVarianceReview, undefined);
+      }
+    }
+  }
+});
+
+Deno.test("revisão documental exige aprovação vinculada mesmo com valor exato e nunca aceita fila automática", async () => {
+  for (const kind of ["queue", "no-approval-proof", "no-bank-flag", "approved"]) {
+    const admin = imported("BANESE_API_LEGACY_DISCOVERY");
+    const query = async () => exactPayment(false, kind !== "no-bank-flag") as any;
+    let reviews = 0;
+    const work = () => reconcileBaneseReceivable(admin, RECEIVABLE_ID, {
+      queryBoleto: query,
+      selectQueueQuery: kind === "queue" ? () => query : undefined,
+      automaticSettlement: () => { throw new Error("automatic variance must never run"); },
+      reviewedSettlement: async facts => {
+        reviews++;
+        return { ...approval(facts), ...(kind === "no-approval-proof" ? {} : { identityConflict: conflict }) };
+      },
+    });
+    if (kind === "approved") {
+      assert.equal((await work()).paid, true);
+      const payload = admin.tables.payment_gateway_transactions[0].raw_payload;
+      assert.equal(payload.importedPaymentIdentity, "DOCUMENT_REVIEWED");
+      assert.equal(payload.paymentVarianceReview.identityConflict, conflict);
+      assert.equal(payload.paymentVarianceReview.amount, 100);
+      assert.equal(payload.paymentVarianceReview.varianceFromCalculatedExpected, 0);
+    } else {
+      await assert.rejects(work, /PAYMENT_ENVELOPE_UNVERIFIED|APPROVAL_MISMATCH/);
+      assert.equal(admin.tables.contas_receber[0].status, "PENDENTE");
+      assert.equal(admin.updateAttempts.length, 0);
+    }
+    assert.equal(reviews, kind === "approved" || kind === "no-approval-proof" ? 1 : 0);
+  }
+});
+
 Deno.test("automático continua bloqueando a mesma variância sem aprovação interna", async () => {
   const admin = setup();
   await assert.rejects(() => reconcileBaneseReceivable(admin, RECEIVABLE_ID, { queryBoleto }), /Valor pago.*diverge/);

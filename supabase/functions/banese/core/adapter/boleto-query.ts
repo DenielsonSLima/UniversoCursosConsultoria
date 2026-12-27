@@ -39,6 +39,7 @@ export const queryBaneseBoleto = async (
     strictEffectivePayments?: boolean;
     requireSettlementEvidence?: boolean;
     allowUnverifiedEmptyPendingEnvelope?: boolean;
+    observeImportedDocumentConflict?: boolean;
     validateTitleIdentity?: boolean;
     requireFullIdentityInSandbox?: boolean;
     expectedAmount?: unknown;
@@ -186,7 +187,9 @@ export const queryBaneseBoleto = async (
       nossoNumero, convenio, amount: expectedAmount, dueDate: expectedDueDate,
       payerDocument: input.expectedPayerDocument, documentNumber: input.expectedDocumentNumber,
       companyTitleId: input.expectedCompanyTitleId,
-    }, input.allowUnverifiedEmptyPendingEnvelope === true)
+    }, input.allowUnverifiedEmptyPendingEnvelope === true,
+      input.observeImportedDocumentConflict === true && isProduction(environment) &&
+        input.validateTitleIdentity === true && input.recoverPix === false)
     : undefined;
   if (input.expectedCreationPix !== undefined) {
     assertPrintedBanesePix([boleto, paymentsRaw], expectedAmount, input.expectedCreationPix, true);

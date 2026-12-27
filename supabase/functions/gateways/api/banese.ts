@@ -20,6 +20,8 @@ import {
 import { recoverBanesePixBeforeFinancialReconciliation } from "./banese-pix-recovery.ts";
 import {
   type AutomaticSettlementVariance,
+  importedPaymentIdentity,
+  isProductionBaneseImport,
   loadBaneseExpectedTransactions,
   persistBaneseReconciliationSnapshot,
 } from "./banese-reconciliation-persistence.ts";
@@ -267,6 +269,7 @@ export const reconcileBaneseReceivable = async (
     );
   }
   const isLegacyImport = Boolean(expectedTransactions[0]?.is_legacy_import);
+  const imported = isProductionBaneseImport(environment, expectedTransactions[0]);
   const externalReference = String(receivable.id);
   const query = dependencies.selectQueueQuery?.(receivable, expectedTransactions, metadata) ??
     dependencies.queryBoleto ?? queryBaneseBoleto;
@@ -276,14 +279,11 @@ export const reconcileBaneseReceivable = async (
     {
       convenio,
       nossoNumero,
-      recoverPix: !persistedPixPayload,
-      skipEffectivePaymentsWhenOfficiallyUnpaid: isLegacyImport && !dependencies.reviewedSettlement,
-      strictEffectivePayments: Boolean(dependencies.reviewedSettlement),
-      // Boletos de importação legada não possuem NumeroDocumento/IdTituloEmpresa
-      // registrados no Banese. Desabilitamos a validação estrita de identidade de
-      // título para eles; as demais travas (Nosso Número, Valor, Vencimento, CPF,
-      // ASBACE) continuam obrigatórias.
-      validateTitleIdentity: !isLegacyImport,
+      recoverPix: !imported && !persistedPixPayload,
+      skipEffectivePaymentsWhenOfficiallyUnpaid: !imported && isLegacyImport && !dependencies.reviewedSettlement,
+      strictEffectivePayments: imported || Boolean(dependencies.reviewedSettlement),
+      requireSettlementEvidence: imported,
+      validateTitleIdentity: imported || !isLegacyImport,
       expectedAmount: confirmedFinancialTerms.nominalAmount,
       expectedDueDate: confirmedFinancialTerms.dueDate,
       // O legado importado foi provado pela resposta oficial por Nosso Número,
@@ -296,12 +296,12 @@ export const reconcileBaneseReceivable = async (
       expectedAccount: isLegacyImport
         ? undefined
         : metadata.baneseConta || metadata.baneseContaDisplay,
-      // Omitimos NumeroDocumento e IdTituloEmpresa para boletos legados pois
-      // o Banese devolve em branco e a validação bloquearia a conciliação.
-      expectedDocumentNumber: isLegacyImport
+      // Os importados não nasceram de um POST com o identificador local.
+      // O adaptador confronta os identificadores entre as duas consultas.
+      expectedDocumentNumber: imported || isLegacyImport
         ? undefined
         : externalReference.slice(0, 15),
-      expectedCompanyTitleId: isLegacyImport
+      expectedCompanyTitleId: imported || isLegacyImport
         ? undefined
         : externalReference.slice(0, 25),
       expectedPayerDocument: payerDocument,
@@ -316,6 +316,9 @@ export const reconcileBaneseReceivable = async (
       "Nosso Numero retornado pelo Banese diverge do titulo conciliado.",
     );
   }
+  const identity = importedPaymentIdentity(imported, snapshot,
+    Boolean(dependencies.reviewedSettlement) && !dependencies.selectQueueQuery);
+  const documentReview = identity === "DOCUMENT_REVIEWED";
   const pixRecovery = await recoverBanesePixBeforeFinancialReconciliation(
     admin,
     {
@@ -326,8 +329,8 @@ export const reconcileBaneseReceivable = async (
       snapshot,
       persistedPixPayload,
       persistedPixEncodedImage,
-      allowLegacyImportedBankNumbersMismatch: isLegacyImport,
-      skipLegacyImportedPixPersistence: isLegacyImport,
+      allowLegacyImportedBankNumbersMismatch: isLegacyImport && !(imported && snapshot.paid),
+      skipLegacyImportedPixPersistence: isLegacyImport || imported,
     },
   );
   const recoveredBankNumbers = pixRecovery.bankNumbers;
@@ -367,16 +370,17 @@ export const reconcileBaneseReceivable = async (
     const paymentCents = Math.round(paymentTotal * 100);
     const minimumCents = Math.round(paymentRange.minimumAmount * 100);
     const maximumCents = Math.round(paymentRange.maximumAmount * 100);
-    if (paymentCents < minimumCents || paymentCents > maximumCents) {
+    if (documentReview || paymentCents < minimumCents || paymentCents > maximumCents) {
       const facts = {
         receivableId, environment, nossoNumero: snapshotNossoNumero,
         amount: paymentCents / 100, paymentDate: paymentDates.at(-1)!,
         financialTerms: confirmedFinancialTerms,
         calculatedRange: { minimumAmount: minimumCents / 100, expectedAmount: paymentRange.expectedAmount, maximumAmount: maximumCents / 100 },
       };
-      automaticSettlementVariance = dependencies.automaticSettlement?.(facts);
+      if (!imported) automaticSettlementVariance = dependencies.automaticSettlement?.(facts);
       if (!automaticSettlementVariance) {
-        paymentVarianceReview = await approveBaneseReviewedSettlement(dependencies.reviewedSettlement, facts);
+        paymentVarianceReview = await approveBaneseReviewedSettlement(dependencies.reviewedSettlement, facts,
+          documentReview ? "PAYMENT_ENVELOPE_DOCUMENT_NUMBER" : undefined);
       }
     }
   }

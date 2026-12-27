@@ -22,6 +22,7 @@ export type BaneseReviewedSettlementApproval = BaneseReviewedSettlementFacts & {
   authority: "EXPLICIT_MANAGER_REVIEW";
   reason: "OFFICIAL_PAYMENT_CONFIRMED_WITH_UNITEMIZED_VARIANCE";
   reviewedAt: string;
+  identityConflict?: "PAYMENT_ENVELOPE_DOCUMENT_NUMBER";
 };
 
 export type BaneseReviewedSettlement = (
@@ -42,12 +43,14 @@ const roundMoney = (value: number) => Math.round(value * 100) / 100;
 export const approveBaneseReviewedSettlement = async (
   review: BaneseReviewedSettlement | undefined,
   input: BaneseReviewedSettlementFacts,
+  identityConflict?: BaneseReviewedSettlementApproval["identityConflict"],
 ): Promise<BanesePaymentVarianceReview> => {
   if (!review) throw new Error(divergenceMessage);
   const baseline = globalThis.structuredClone(input);
   baseline.financialTerms = normalizeBaneseFinancialTerms(baseline.financialTerms);
   const approval = await review(globalThis.structuredClone(baseline));
   if (!approval || approval.authority !== "EXPLICIT_MANAGER_REVIEW" ||
+    approval.identityConflict !== identityConflict ||
     approval.reason !== "OFFICIAL_PAYMENT_CONFIRMED_WITH_UNITEMIZED_VARIANCE" ||
     approval.receivableId !== baseline.receivableId ||
     approval.environment !== baseline.environment ||
@@ -68,6 +71,7 @@ export const approveBaneseReviewedSettlement = async (
     authority: "EXPLICIT_MANAGER_REVIEW",
     reason: "OFFICIAL_PAYMENT_CONFIRMED_WITH_UNITEMIZED_VARIANCE",
     reviewedAt: approval.reviewedAt,
+    ...(identityConflict ? { identityConflict } : {}),
     varianceFromCalculatedExpected: roundMoney(baseline.amount - baseline.calculatedRange.expectedAmount),
     varianceFromNominal: roundMoney(baseline.amount - baseline.financialTerms.nominalAmount),
     paidComponents: null,

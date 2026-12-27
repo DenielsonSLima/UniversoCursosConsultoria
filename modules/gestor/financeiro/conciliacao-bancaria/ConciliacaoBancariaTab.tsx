@@ -4,6 +4,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Layers,
+  ShieldAlert,
 } from 'lucide-react';
 import { integracaoBancariaService } from '../../configuracoes/integracao-bancaria/integracao-bancaria.service';
 import BaneseCnabRemittancePanel from './BaneseCnabRemittancePanel';
@@ -15,15 +16,23 @@ import type { CanalBaixaConciliacao, SourceSystemConciliacao } from './conciliac
 import { useBaneseCnabReturn } from './hooks/useBaneseCnabReturn';
 import { useBaneseConciliacaoQueries } from './hooks/useBaneseConciliacaoQueries';
 import FinancialUnderlineTabs from '../components/FinancialUnderlineTabs';
+import type { ReviewScope } from './hooks/useBaneseFinancialReviews';
+import BaneseFinancialReviewsPanel from './components/BaneseFinancialReviewsPanel';
 
 interface ConciliacaoBancariaTabProps {
   poloId?: string | null;
+  reviewScope?: ReviewScope;
+  pendingCount?: number;
+  initialReviews?: boolean;
 }
 
-export type SubTabConciliacao = 'remessas' | 'retorno' | 'conciliacao' | 'diagnostico';
+export type SubTabConciliacao = 'remessas' | 'retorno' | 'conciliacao' | 'diagnostico' | 'pendencias';
 
-const ConciliacaoBancariaTab: React.FC<ConciliacaoBancariaTabProps> = ({ poloId }) => {
-  const [activeSubTab, setActiveSubTab] = useState<SubTabConciliacao>('conciliacao');
+const ConciliacaoBancariaTab: React.FC<ConciliacaoBancariaTabProps> = ({ poloId, reviewScope, pendingCount, initialReviews }) => {
+  const [selectedSubTab, setActiveSubTab] = useState<SubTabConciliacao>(
+    reviewScope && initialReviews ? 'pendencias' : 'conciliacao',
+  );
+  const activeSubTab = selectedSubTab === 'pendencias' && !reviewScope ? 'conciliacao' : selectedSubTab;
   const [actionsContainer, setActionsContainer] = useState<HTMLDivElement | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -55,7 +64,8 @@ const ConciliacaoBancariaTab: React.FC<ConciliacaoBancariaTabProps> = ({ poloId 
     settlementStartDate,
     settlementEndDate,
     diagnosticsEnabled: activeSubTab === 'diagnostico',
-    cnabEnabled: activeSubTab !== 'conciliacao',
+    cnabEnabled: activeSubTab !== 'conciliacao' && activeSubTab !== 'pendencias',
+    receiptsEnabled: activeSubTab !== 'pendencias',
   });
 
   const cnabReady = queries.cnabOverviewQuery.data?.edi7Configured === true;
@@ -162,6 +172,14 @@ const ConciliacaoBancariaTab: React.FC<ConciliacaoBancariaTabProps> = ({ poloId 
                   activeIconClassName: 'text-blue-600',
                   badgeClassName: 'bg-blue-50 text-blue-700',
                 },
+                ...(reviewScope ? [{
+                  id: 'pendencias' as const,
+                  label: 'Pendências',
+                  icon: <ShieldAlert size={16} />,
+                  badge: pendingCount || undefined,
+                  activeIconClassName: 'text-amber-700',
+                  badgeClassName: 'bg-amber-50 text-amber-800',
+                }] : []),
                 {
                   id: 'remessas' as const,
                   label: 'Remessas pendentes',
@@ -189,7 +207,7 @@ const ConciliacaoBancariaTab: React.FC<ConciliacaoBancariaTabProps> = ({ poloId 
               onChange={setActiveSubTab}
               ariaLabel="Áreas da conciliação bancária"
               indicatorClassName="bg-blue-600"
-              equalWidth
+              showHorizontalScrollbar
             />
           </div>
           <div ref={setActionsContainer} className="ml-auto shrink-0" />
@@ -197,7 +215,7 @@ const ConciliacaoBancariaTab: React.FC<ConciliacaoBancariaTabProps> = ({ poloId 
       </div>
 
       {/* Global Feedback Banner */}
-      {cnabReturn.feedback ? (
+      {activeSubTab !== 'pendencias' && cnabReturn.feedback ? (
         <div
           className={`rounded-2xl border px-4 py-3 text-sm font-medium ${
             cnabReturn.feedback.type === 'success'
@@ -212,13 +230,17 @@ const ConciliacaoBancariaTab: React.FC<ConciliacaoBancariaTabProps> = ({ poloId 
       ) : null}
 
       {/* Polo Scope Banner */}
-      {poloId ? (
+      {poloId && activeSubTab !== 'pendencias' ? (
         <div className="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-800">
           <strong>Escopos protegidos:</strong> a troca de arquivos CNAB usa o
           convênio empresarial global; a visão de recebimentos respeita o polo
           selecionado e as permissões financeiras do gestor.
         </div>
       ) : null}
+
+      {activeSubTab === 'pendencias' && reviewScope && (
+        <BaneseFinancialReviewsPanel key={`${reviewScope.cacheIdentity}-${reviewScope.poloId}`} scope={reviewScope} />
+      )}
 
       {/* Sub-Tab 1: Conciliação & Baixas */}
       {activeSubTab === 'conciliacao' && (
@@ -326,12 +348,12 @@ const ConciliacaoBancariaTab: React.FC<ConciliacaoBancariaTabProps> = ({ poloId 
       )}
 
       {/* Footer / Observação do Fluxo */}
-      <div className="rounded-[2rem] border border-emerald-100 bg-emerald-50 px-5 py-4 text-xs text-emerald-700">
+      {activeSubTab !== 'pendencias' && <div className="rounded-[2rem] border border-emerald-100 bg-emerald-50 px-5 py-4 text-xs text-emerald-700">
         <p className="font-black uppercase tracking-wide">Observação do fluxo</p>
         <p className="mt-1 leading-relaxed">
-          Os pagamentos confirmados no Banese e no Proesc são conciliados automaticamente. O CNAB240 permanece disponível para remessas e retornos Banese, com prévia e confirmação.
+          Pagamentos com dados compatíveis são conciliados automaticamente. Divergências bancárias podem exigir revisão. O CNAB240 permanece disponível para remessas e retornos Banese, com prévia e confirmação.
         </p>
-      </div>
+      </div>}
     </div>
   );
 };

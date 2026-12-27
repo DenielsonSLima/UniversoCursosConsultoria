@@ -29,7 +29,7 @@ export const handleWorkerActionRequest = async (
   const input = body as Record<string, unknown>;
   if (input.action === "reconcile_reviewed_payment") {
     if (!isReviewedPaymentInput(input) ||
-      Object.keys(input).some((key) => !["action", "receivableId", "expectedAmount", "expectedPaymentDate"].includes(key))) {
+      Object.keys(input).some((key) => !["action", "receivableId", "expectedAmount", "expectedPaymentDate", "reviewDocumentConflict"].includes(key))) {
       return json({ error: "Ação de revisão inválida." }, 400);
     }
     try { return json(await reconcileReviewed(admin, input)); }
