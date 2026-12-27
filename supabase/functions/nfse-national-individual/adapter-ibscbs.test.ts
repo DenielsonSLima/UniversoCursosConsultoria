@@ -187,3 +187,22 @@ Deno.test("IBS declaration rejects missing mandatory choices, unknown classifica
     /FISCAL_IBSCBS_CLASSIFICATION_REVIEW_REQUIRED/,
   );
 });
+
+Deno.test("a fixed profile cannot override the establishment in the public preview or the signed DPS", () => {
+  for (const layout of ["1.01", "1.02"] as const) {
+    for (const config of [
+      { opSimpNac: "1", regApTribSN: null }, { opSimpNac: "2", regApTribSN: null },
+      { regApTribSN: "2" }, { regApTribSN: "3" }, { regEspTrib: "6" },
+    ]) {
+      const row = scheduled("2027-01-01", "SIMPLES", true);
+      const model = definition(row);
+      Object.assign(model.peopleOptions as object, { simpleNationalOption: "3", simpleNationalAssessment: "1" });
+      Object.assign((model.valuesOptions as { iss: object }).iss, { specialTaxRegime: "0" });
+      assert.equal(assessIndividualDps(row, undefined, layout).available, true);
+      Object.assign(row.snapshot.configuration as object, config);
+      assert.equal(assessIndividualDps(row, undefined, layout).reason, "FISCAL_UNIT_PROFILE_MISMATCH");
+      assert.throws(() => buildIndividualDps(row, undefined, layout));
+      assert.equal(individualPublicPayload(row).opSimpNac, (row.snapshot.configuration as Record<string, unknown>).opSimpNac);
+    }
+  }
+});

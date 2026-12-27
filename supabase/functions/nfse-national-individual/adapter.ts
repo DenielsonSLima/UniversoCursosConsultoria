@@ -307,6 +307,11 @@ export function buildIndividualDps(
     regime = iss.specialTaxRegime === "FROM_ESTABLISHMENT"
       ? text(cfg.regEspTrib)
       : text(iss.specialTaxRegime);
+  // Never sign a fixed model that contradicts the reviewed establishment.
+  requireContract(
+    cfg.opSimpNac === sn && cfg.regApTribSN === assessment && cfg.regEspTrib === regime,
+    "FISCAL_UNIT_PROFILE_MISMATCH",
+  );
   requireContract(
     regime === "0" && iss.retention === "NONE" &&
       iss.rateSource === "FROM_RULES" && iss.ratePercent === null &&

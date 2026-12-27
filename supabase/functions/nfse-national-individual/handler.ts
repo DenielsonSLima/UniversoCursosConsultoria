@@ -287,9 +287,13 @@ export function createIndividualHandler(deps: IndividualDependencies) {
       });
       return respond(publicCancel(row));
     } catch (error) {
-      if (command.action === "PREVIEW_QUEUE" && error instanceof Error && "code" in error &&
-          (error.code === "FISCAL_IBSCBS_REGIME_REQUIRED" || error.code === "FISCAL_IBSCBS_REQUIRED_FOR_COMPETENCE")) {
-        return deps.respond(req, { error: error.code }, 422);
+      if (error instanceof Error && "code" in error) {
+        const calendar = command.action === "PREVIEW_QUEUE" &&
+          (error.code === "FISCAL_IBSCBS_REGIME_REQUIRED" || error.code === "FISCAL_IBSCBS_REQUIRED_FOR_COMPETENCE");
+        const preflight = ["PREVIEW_QUEUE", "ISSUE", "RECONCILE"].includes(command.action) &&
+          (error.code === "FISCAL_UNIT_PROFILE_MISMATCH" || error.code === "FISCAL_SOURCE_DATE_MISMATCH" ||
+            error.code === "FISCAL_SOURCE_REMOVED");
+        if (calendar || preflight) return deps.respond(req, { error: error.code }, 422);
       }
       if (error instanceof Error && "code" in error && error.code === "INDIVIDUAL_OPERATION_SCOPE_DENIED") {
         return deps.respond(req, { error: "INDIVIDUAL_OPERATION_SCOPE_DENIED" }, 403);
