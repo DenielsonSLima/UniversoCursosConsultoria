@@ -201,7 +201,10 @@ export function createIndividualHandler(deps: IndividualDependencies) {
               command,
               actor,
               "PREPARE",
-              await deps.prepare(command, actor, row),
+              {
+                ...await deps.prepare(command, actor, row),
+                expectedConfigurationVersion: row.configurationVersion,
+              },
             );
           }
           row = await deps.ledger(command, actor, "CLAIM");
@@ -284,6 +287,10 @@ export function createIndividualHandler(deps: IndividualDependencies) {
       });
       return respond(publicCancel(row));
     } catch (error) {
+      if (command.action === "PREVIEW_QUEUE" && error instanceof Error && "code" in error &&
+          (error.code === "FISCAL_IBSCBS_REGIME_REQUIRED" || error.code === "FISCAL_IBSCBS_REQUIRED_FOR_COMPETENCE")) {
+        return deps.respond(req, { error: error.code }, 422);
+      }
       if (error instanceof Error && "code" in error && error.code === "INDIVIDUAL_OPERATION_SCOPE_DENIED") {
         return deps.respond(req, { error: "INDIVIDUAL_OPERATION_SCOPE_DENIED" }, 403);
       }

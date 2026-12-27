@@ -43,7 +43,9 @@ Deno.test('adapter requires explicit destination and preserves approved service 
   assert.equal(assessIndividualDps(noTax, undefined, layout).available, true);
   noTax.issuedAt = '2027-01-01T12:00:00-03:00';
   Object.assign(noTax.snapshot.command as object, { competenceDate: '2027-01-01', serviceDate: '2027-01-01' });
-  assert.equal(assessIndividualDps(noTax, undefined, layout).reason, 'FISCAL_IBSCBS_REVIEW_REQUIRED');
+  assert.equal(assessIndividualDps(noTax, undefined, layout).reason, 'FISCAL_IBSCBS_REGIME_REQUIRED');
+  Object.assign(noTax.snapshot.configuration as object, { ibsCbsRegime: 'SIMPLES' });
+  assert.equal(assessIndividualDps(noTax, undefined, layout).available, true);
 });
 
 Deno.test('NT009 signs and reads a matching authorization, recovers an existing DPS and never repeats POST', async () => {

@@ -11,6 +11,12 @@ const uuid = (value: string) => {
 };
 const optionalCode = <T extends string>(value: unknown, codes: readonly T[]) => value === null ? null : oneOf(value,codes);
 
+function parseIbsCbsRegime(value: unknown, option: unknown): NfseConfigurationMetadata['ibsCbsRegime'] {
+  if (value === undefined || value === null) return null;
+  if (option !== '3') throw new NfseContractError();
+  return oneOf(value, ['SIMPLES', 'REGULAR'] as const);
+}
+
 export function configurationDefinition(input: NfseConfigurationDefinition): NfseConfigurationDefinition {
   const definition = {
     municipalityCode: string(input.municipalityCode).trim(),
@@ -20,6 +26,7 @@ export function configurationDefinition(input: NfseConfigurationDefinition): Nfs
     opSimpNac: oneOf(input.opSimpNac,['1','2','3']),
     regEspTrib: oneOf(input.regEspTrib,['0','1','2','3','4','5','6','9']),
     regApTribSN: optionalCode(input.regApTribSN,['1','2','3']),
+    ...(input.ibsCbsRegime === undefined ? {} : { ibsCbsRegime: parseIbsCbsRegime(input.ibsCbsRegime, input.opSimpNac) }),
   };
   if (!/^(11|12|13|14|15|16|17|21|22|23|24|25|26|27|28|29|31|32|33|35|41|42|43|50|51|52|53)\d{5}$/.test(definition.municipalityCode)
     || definition.municipalRegistration.length>15
@@ -42,7 +49,8 @@ export function createNfseConfigurationService(transport: NfseRpcTransport, enab
       const metadata={...mapNfseConfiguration(data),version:data.version===null?null:integer(data.version,1),
         configured:boolean(data.configured),opSimpNac:optionalCode(data.opSimpNac,['1','2','3']),
         regEspTrib:optionalCode(data.regEspTrib,['0','1','2','3','4','5','6','9']),
-        regApTribSN:optionalCode(data.regApTribSN,['1','2','3'])};
+        regApTribSN:optionalCode(data.regApTribSN,['1','2','3']),
+        ibsCbsRegime:parseIbsCbsRegime(data.ibsCbsRegime, data.opSimpNac)};
       if (metadata.poloId!==scope.poloId || metadata.environment!==scope.environment
         || metadata.configured!==(metadata.version!==null) || metadata.readiness.status!=='BLOCKED'
         || metadata.portalLoginConfigured

@@ -1,3 +1,5 @@
+import { calendarMessages } from './nfse-calendar-messages.ts';
+
 const unknownOutcome = 'A etapa de produção não foi confirmada. Se o envio já começou, consulte esta mesma operação antes de tentar novamente. Não crie outra emissão para substituir uma resposta ausente.';
 const messages: Record<string, string> = {
   RATE_LIMITED: 'O limite de tentativas do emissor foi atingido. Aguarde antes de consultar novamente a mesma operação; não crie outra emissão.',
@@ -19,6 +21,9 @@ export async function individualTransportError(error: unknown): Promise<Error> {
     try {
       const body: unknown = await context.clone().json();
       const code = body && typeof body === 'object' && 'error' in body ? body.error : null;
+      if (context.status === 422 && typeof code === 'string' && Object.hasOwn(calendarMessages, code)) {
+        return failure(calendarMessages[code as keyof typeof calendarMessages], code);
+      }
       if (typeof code === 'string' && Object.hasOwn(messages, code)) {
         return Object.assign(failure(messages[code], code),
           code === 'RATE_LIMITED' && context.status === 429 ? { beforeDispatch: true } : {});

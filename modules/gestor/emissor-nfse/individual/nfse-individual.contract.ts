@@ -1,4 +1,5 @@
 import { NfseContractError } from '../services/nfse.errors';
+import { calendarMessages } from './nfse-calendar-messages.ts';
 import { parseNfseAccessKey } from '../services/nfse-access-key';
 import { boolean, integer, nullableString, oneOf, record, string } from '../services/nfse.validation';
 import { queueUuid } from '../fila/nfse-queue.contract';
@@ -112,6 +113,7 @@ export function parseIndividualCancelResult(value: unknown): IndividualCancelRes
     ...(row.retry === undefined ? {} : { retry: { availableAt: record(row.retry).availableAt === null ? null : timestamp(record(row.retry).availableAt), used: boolean(record(row.retry).used) } }) };
 }
 const reasonMessages: Record<string, string> = {
+  ...calendarMessages,
   PRODUCTION_NT009_STORAGE_UNAVAILABLE: 'O armazenamento das notas 1.02 ainda não está habilitado. A emissão foi bloqueada antes do envio.',
   PRODUCTION_SPECIFICATION_LAYOUT_MISMATCH: 'O serviço fiscal não confirmou a versão da API selecionada. A emissão foi bloqueada antes do envio.',
   UNSUPPORTED_PRODUCTION_LAYOUT: 'Confira a versão da NFS-e na configuração do emissor.',

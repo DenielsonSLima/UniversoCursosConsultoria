@@ -1,7 +1,7 @@
 # Lote ativo
 
-## Lote: 2026-12-21-ativacao-nfse-nt009
+## Lote: 2026-12-27-calendario-ibs-cbs-nfse
 
-Objetivo: ativar o leiaute 1.02 por padrão na preparação de novas DPS de produção.
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-21-ativacao-nfse-nt009.md`.
-Aceite: preservar documentos anteriores, consulta e cancelamento por versão, exigir validação do contrato da Sefin e deixar a primeira emissão real para o gestor.
+Objetivo: aplicar o calendário de destaque de IBS e CBS na NFS-e pela competência e pela opção confirmada da unidade.
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-27-calendario-ibs-cbs-nfse.md`.
+Aceite: validar as viradas de janeiro e março de 2027, a revisão de prévias, a escolha por unidade e a preservação dos documentos. Publicação autorizada depois dos testes. Sem emissão real.

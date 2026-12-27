@@ -72,3 +72,29 @@ test('national regime enums include Other (9), optional Simples assessment and e
     assert.throws(()=>configurationDefinition({...definition,...changed} as NfseConfigurationDefinition));
   }
 });
+
+test('IBS/CBS election is independent of regApTribSN and absent legacy data stays unconfirmed', async () => {
+  const simple = { ...definition, opSimpNac: '3', regApTribSN: '1' } as const;
+  const read = (patch: object) => createNfseConfigurationService(async () =>
+    envelope({ ...metadata(), opSimpNac: simple.opSimpNac, regApTribSN: simple.regApTribSN, ...patch }), true).get(scope);
+  assert.equal((await read({})).ibsCbsRegime, null);
+  assert.equal('ibsCbsRegime' in configurationDefinition(simple), false);
+  for (const ibsCbsRegime of [null, 'SIMPLES', 'REGULAR'] as const) {
+    const current = await read({ ibsCbsRegime });
+    assert.equal(current.ibsCbsRegime, ibsCbsRegime);
+    assert.equal(current.regApTribSN, '1');
+    const service = createNfseConfigurationService(async (name, args) => {
+      assert.equal(name, 'save_nfse_configuration_secure');
+      assert.deepEqual(args.p_definition, { ...simple, ibsCbsRegime });
+      return envelope({ id: scope.poloId, version: 2, message: 'Saved' });
+    }, true);
+    await service.save(scope, { definition: { ...simple, ibsCbsRegime }, expectedVersion: 1, requestId: id(51) });
+  }
+  for (const patch of [{ ibsCbsRegime: '1' }, { ibsCbsRegime: '' }, { ibsCbsRegime: false },
+    { opSimpNac: '1', regApTribSN: null, ibsCbsRegime: 'SIMPLES' },
+    { opSimpNac: '2', regApTribSN: null, ibsCbsRegime: 'REGULAR' }]) {
+    await assert.rejects(read(patch));
+    assert.throws(() => configurationDefinition({ ...simple, ...patch } as NfseConfigurationDefinition));
+  }
+  assert.equal(configurationDefinition({ ...definition, ibsCbsRegime: null }).ibsCbsRegime, null);
+});
