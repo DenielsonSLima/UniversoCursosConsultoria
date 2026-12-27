@@ -225,6 +225,8 @@ Deno.test("individual persists prepared bytes before claiming the one dispatch",
     "FINISH",
   ]);
   assert.equal(h.calls.find((c) => c.action === "EXECUTE")?.reconcile, false);
+  const prepared = h.calls.find((c) => c.action === "PREPARE")?.input as Record<string, unknown>;
+  assert.equal(prepared.expectedConfigurationVersion, 1);
   assert.equal((await response.text()).includes("SENTINEL"), false);
 });
 Deno.test("individual lease replay and reconcile execute GET only, including an uncertain blocked result", async () => {

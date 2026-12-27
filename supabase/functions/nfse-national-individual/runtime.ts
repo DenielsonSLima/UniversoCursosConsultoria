@@ -88,6 +88,11 @@ export function createIndividualRuntime(
   >[] = [];
   async function rpc(name: string, args: Data, code: string): Promise<unknown> {
     const result = await options.rpc(name, args);
+    if (name === "nfse_individual_operation_internal" && args.p_action === "PREVIEW_QUEUE") {
+      const sqlState = object(result.error).code;
+      if (sqlState === "PFC01") throw new NfseContractError("FISCAL_IBSCBS_REGIME_REQUIRED");
+      if (sqlState === "PFC02") throw new NfseContractError("FISCAL_IBSCBS_REQUIRED_FOR_COMPETENCE");
+    }
     if (object(result.error).code === "42501") {
       throw new NfseContractError("INDIVIDUAL_OPERATION_SCOPE_DENIED");
     }

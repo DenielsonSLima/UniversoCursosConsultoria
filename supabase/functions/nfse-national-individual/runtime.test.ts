@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createIndividualRuntime } from "./runtime.ts";
+import { createIndividualHandler } from "./handler.ts";
 import { reviewedIndividualFixture } from "./adapter.fixture.ts";
 import type { IndividualCommand } from "./contract.ts";
 const command: IndividualCommand = {
@@ -19,6 +20,43 @@ const command: IndividualCommand = {
   serviceDate: "2026-11-10",
 };
 const actor = "00000000-0000-0000-0000-000000000011";
+Deno.test("only exact calendar failures at queue preview expose a safe 422 before dispatch", async () => {
+  let code = "PFC01";
+  const calls: string[] = [];
+  const runtime = createIndividualRuntime({
+    rpc: async (name) => {
+      calls.push(name);
+      return { data: null, error: { code, message: "SENTINEL" } };
+    },
+    authorize: async () => actor,
+    respond: (_req, body, status) => Response.json(body, { status }),
+    rateLimited: () => false,
+  });
+  const handle = createIndividualHandler(runtime.dependencies);
+  const common = { scope: command.scope, requestId: command.requestId };
+  const preview = { ...common, action: "PREVIEW_QUEUE", source: { id: command.partnerId, kind: "ACADEMIC_QUEUE" } };
+  const check = async (body: unknown, status: number, error: string) => {
+    const response = await handle(new Request("https://local.test/", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    }));
+    assert.equal(response.status, status);
+    assert.deepEqual(await response.json(), { error });
+  };
+  try {
+    await check({ ...preview, ibsCbsRegime: "SIMPLES" }, 400, "INVALID_INDIVIDUAL_COMMAND");
+    assert.equal(calls.length, 0);
+    await check(preview, 422, "FISCAL_IBSCBS_REGIME_REQUIRED");
+    code = "PFC02";
+    await check(preview, 422, "FISCAL_IBSCBS_REQUIRED_FOR_COMPETENCE");
+    await check({ ...common, action: "ISSUE", previewId: command.partnerId, confirmed: true },
+      503, "INDIVIDUAL_OPERATION_UNCONFIRMED");
+    code = "PFC03";
+    await check(preview, 503, "INDIVIDUAL_OPERATION_UNCONFIRMED");
+    assert.deepEqual(calls, Array(4).fill("nfse_individual_operation_internal"));
+  } finally {
+    runtime.close();
+  }
+});
 Deno.test("runtime sends browser intent only to the canonical SQL preview and preserves null identifiers", async () => {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   const row = reviewedIndividualFixture();

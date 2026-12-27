@@ -3,6 +3,17 @@ import test from 'node:test';
 import { individualTransportError } from './nfse-individual.errors.ts';
 import { nfseRuleError } from '../services/nfse-rule-errors.ts';
 const failure = (error: unknown, status = 400) => ({ context: new Response(JSON.stringify({ error }), { status }) });
+test('only a confirmed preview block guides the manager to the calendar correction', async () => {
+  for (const [code, destination] of [
+    ['FISCAL_IBSCBS_REGIME_REQUIRED', /Parâmetros da unidade/],
+    ['FISCAL_IBSCBS_REQUIRED_FOR_COMPETENCE', /modelo fiscal/],
+  ] as const) {
+    const blocked = await individualTransportError(failure(code, 422));
+    assert.match(blocked.message, destination);
+    assert.match(blocked.message, /Nenhuma nota foi enviada/);
+    assert.match((await individualTransportError(failure(code, 503))).message, /não confirma envio nem rejeição/);
+  }
+});
 test('exact endpoint failures identify permission and throttle without inventing rejection', async () => {
   assert.match((await individualTransportError(failure('RATE_LIMITED', 429))).message, /limite de tentativas/);
   assert.match((await individualTransportError(failure('INDIVIDUAL_SCOPE_DENIED', 403))).message, /unidade selecionada/);

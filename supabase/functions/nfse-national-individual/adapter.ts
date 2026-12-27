@@ -1,7 +1,9 @@
 import { buildNationalDps } from "../_shared/nfse-national/dps.ts";
 import type { NationalDpsInput } from "../_shared/nfse-national/dps.types.ts";
 import type { ProductionLayout } from "../_shared/nfse-national/layout.ts";
+import { ibsCbsCalendarBlock } from "../_shared/nfse-national/ibs-cbs-calendar.ts";
 import {
+  date,
   NfseContractError,
   requireContract,
 } from "../_shared/nfse-national/xml.ts";
@@ -345,11 +347,10 @@ export function buildIndividualDps(
     "INDIVIDUAL_DOCUMENT_REFERENCES_UNSUPPORTED",
   );
   const description = queueDescription(snapshot, definition, command);
-  const ibscbs = queueDeclaredIbsCbs(definition, text(command.competenceDate));
-  // Ato Conjunto 7/2026, serviços comuns do Simples sujeitos ao ISS (080201).
-  // A classificação e os valores continuam sendo escolhas do modelo revisado.
-  requireContract(text(command.competenceDate) < "2027-01-01" || ibscbs !== undefined,
-    "FISCAL_IBSCBS_REVIEW_REQUIRED");
+  const competence = date(text(command.competenceDate));
+  const ibscbs = queueDeclaredIbsCbs(definition, competence);
+  const block = ibsCbsCalendarBlock(competence, cfg.opSimpNac === "3" ? cfg.ibsCbsRegime : undefined, ibscbs !== undefined);
+  if (block) throw new NfseContractError(block);
   if (schemaVersion === "1.02") {
     requireContract(
       people.recipientIsDestination === true && people.destinationSource == null,
@@ -364,7 +365,7 @@ export function buildIndividualDps(
     applicationVersion: "Universo-NFSe-Fila-1",
     series: row.series,
     number: row.number,
-    competence: text(command.competenceDate),
+    competence,
     issuerMunicipalityCode: text(cfg.municipalityCode),
     issuer: {
       taxId: { type: "CNPJ", value: text(issuer.cnpj).replace(/\D/g, "") },

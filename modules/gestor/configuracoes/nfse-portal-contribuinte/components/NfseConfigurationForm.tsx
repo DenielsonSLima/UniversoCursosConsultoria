@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { KeyRound, Save, Settings2 } from 'lucide-react';
 import InstitutionalSelect from '../../../../shared/components/InstitutionalSelect';
 import ToastNotification, { useToast } from '../../../components/ToastNotification';
@@ -16,7 +16,7 @@ type MetadataDraft = Omit<NfseConfigurationDefinition, 'opSimpNac' | 'regEspTrib
 };
 interface Props { scope: NfseScope; configuration?: NfseConfigurationMetadata; activePolo: boolean }
 
-const initialDraft = (scope: NfseScope, config?: NfseConfigurationMetadata): MetadataDraft => ({
+const initialDraft = (config?: NfseConfigurationMetadata): MetadataDraft => ({
   municipalityCode: config?.municipalityCode || '',
   municipalRegistration: config?.municipalRegistration || '',
   portalAccess: config?.portalAccess || 'CERTIFICATE',
@@ -24,39 +24,45 @@ const initialDraft = (scope: NfseScope, config?: NfseConfigurationMetadata): Met
   opSimpNac: config?.opSimpNac || '',
   regEspTrib: config?.regEspTrib || '',
   regApTribSN: config?.regApTribSN || null,
+  ibsCbsRegime: config?.ibsCbsRegime ?? null,
 });
 
 const NfseConfigurationForm: React.FC<Props> = ({ scope, configuration, activePolo }) => {
-  const [draft, setDraft] = useState(() => initialDraft(scope, configuration));
-  const [dirty, setDirty] = useState(false);
+  const [edit, setEdit] = useState<{ draft: MetadataDraft; expectedVersion: number } | null>(null);
+  const draft = edit?.draft ?? initialDraft(configuration);
+  const dirty = edit !== null;
   const [certificateOpen,setCertificateOpen]=useState(false);
   const request = useRef<{ fingerprint: string; id: string } | null>(null);
   const mutation = useSaveNfseConfigurationMetadata(scope);
   const { toasts, removeToast, toast } = useToast();
-  const canEdit = Boolean(NFSE_CONFIGURATION_ENABLED && configuration?.canManage && activePolo);
+  const version = configuration?.version ?? 0;
+  const conflict = dirty && configuration && edit.expectedVersion !== version && !mutation.isPending;
+  const canEdit = Boolean(NFSE_CONFIGURATION_ENABLED && configuration?.canManage && activePolo && !conflict);
   const validity = configuration?.certificate.configured
     ? certificateValidity(configuration.certificate.expiresAt) : null;
 
-  useEffect(() => {
-    if (!dirty) setDraft(initialDraft(scope, configuration));
-  }, [configuration, scope, dirty]);
+  const update = (patch: Partial<MetadataDraft>) => {
+    if (!canEdit || mutation.isPending) return;
+    // A background refresh must never silently rebase a pending tax election.
+    setEdit(previous => ({ expectedVersion: previous?.expectedVersion ?? version,
+      draft: { ...(previous?.draft ?? initialDraft(configuration)), ...patch } }));
+  };
 
-  const update = <K extends keyof MetadataDraft>(key: K, value: MetadataDraft[K]) => {
-    setDirty(true);
-    setDraft((previous) => ({ ...previous, [key]: value }));
+  const discardEdit = () => {
+    request.current = null;
+    setEdit(null);
   };
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!canEdit || mutation.isPending || !dirty || !draft.opSimpNac || !draft.regEspTrib) return;
-    const expectedVersion = configuration?.version ?? 0;
+    const { expectedVersion } = edit;
     const fingerprint = JSON.stringify({ definition: draft, expectedVersion });
     if (request.current?.fingerprint !== fingerprint) request.current = { fingerprint, id: crypto.randomUUID() };
     try {
       await mutation.mutateAsync({ definition: { ...draft, opSimpNac: draft.opSimpNac, regEspTrib: draft.regEspTrib },
         requestId: request.current.id, expectedVersion });
-      request.current = null;
-      setDirty(false);
+      discardEdit();
       toast.success('Configuração atualizada', 'Os parâmetros desta unidade foram salvos.');
     } catch {
       toast.error('Não foi possível salvar', 'Confira a disponibilidade do acesso e tente novamente.');
@@ -70,29 +76,31 @@ const NfseConfigurationForm: React.FC<Props> = ({ scope, configuration, activePo
         <div className="nfse-portal-fields">
           <label><span>Código IBGE do município</span>
             <input aria-label="Código IBGE do município" inputMode="numeric" pattern="[0-9]{7}" maxLength={7} required
-              value={draft.municipalityCode} onChange={(event) => update('municipalityCode', event.target.value)} placeholder="Código do município" />
+              value={draft.municipalityCode} onChange={(event) => update({ municipalityCode: event.target.value })} placeholder="Código do município" />
           </label>
           <label><span>Inscrição municipal</span>
             <input aria-label="Inscrição municipal" maxLength={15} value={draft.municipalRegistration}
-              onChange={(event) => update('municipalRegistration', event.target.value)} placeholder="Quando aplicável" />
+              onChange={(event) => update({ municipalRegistration: event.target.value })} placeholder="Quando aplicável" />
           </label>
           <label><span>Forma de acesso ao portal</span>
             <InstitutionalSelect value={draft.portalAccess}
-              onValueChange={(value) => update('portalAccess', value as MetadataDraft['portalAccess'])}
+              onValueChange={(value) => update({ portalAccess: value as MetadataDraft['portalAccess'] })}
               options={[{ value: 'CERTIFICATE', label: 'Certificado digital' }, { value: 'PASSWORD', label: 'Login e senha' }, { value: 'GOVBR', label: 'Conta GOV.BR' }]}
               ariaLabel="Forma de acesso ao Portal do Contribuinte" disabled={!canEdit || mutation.isPending} />
           </label>
           <label><span>Certificado para a integração</span>
             <InstitutionalSelect value={draft.credentialSource}
-              onValueChange={(value) => update('credentialSource', value as MetadataDraft['credentialSource'])}
+              onValueChange={(value) => update({ credentialSource: value as MetadataDraft['credentialSource'] })}
               options={[{ value: 'MATRIZ', label: 'Usar certificado da matriz' }, { value: 'PROPRIO', label: 'Certificado da própria unidade' }]}
               ariaLabel="Origem do certificado para a integração" disabled={!canEdit || mutation.isPending} />
           </label>
         </div>
-        <NfseTaxRegimeFields draft={draft} disabled={!canEdit || mutation.isPending} onChange={patch => {
-          setDirty(true); setDraft(previous => ({ ...previous, ...patch }));
-        }} />
+        <NfseTaxRegimeFields draft={draft} disabled={!canEdit || mutation.isPending} onChange={update} />
       </fieldset>
+      {conflict && <div className="nfse-portal-state" role="alert">
+        <p>Os parâmetros mudaram durante a edição. Descarte suas alterações locais para conferir os dados atuais.</p>
+        <button className="nfse-portal-button" type="button" onClick={discardEdit}>Descartar edição</button>
+      </div>}
       {!configuration?.configured ? <p className="nfse-portal-note">As opções exibidas são sugestões iniciais. Nenhuma configuração foi salva para esta unidade.</p> : null}
       {configuration && !activePolo ? <p className="nfse-portal-note">Esta unidade está inativa em Polos e Filiais.</p> : null}
     </section>
