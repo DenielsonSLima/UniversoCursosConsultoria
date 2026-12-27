@@ -251,7 +251,7 @@ const GestorModuleContentView: React.FC<GestorModuleContentProps> = ({
       />
     );
     case 'caixa': return <CaixaPage poloId={scopedPoloId} poloName={currentPoloName} isGlobal={isGlobal} isMatriz={isMatrizSelected} />;
-    case 'financeiro': return <FinanceiroPage poloId={scopedPoloId} poloName={currentPoloName} isMatriz={isMatrizSelected} allowedTabs={getEffectiveFinanceiroTabs(permissions)} />;
+    case 'financeiro': return <FinanceiroPage poloId={scopedPoloId} poloName={currentPoloName} isMatriz={isMatrizSelected} allowedTabs={getEffectiveFinanceiroTabs(permissions)} cacheIdentity={profile.id} />;
     case 'emissor-nfse': return (
       <EmissorNfsePage
         key={`${profile.contextId || 'sem-contexto'}:${scopedPoloId || 'sem-polo'}`}

@@ -1,8 +1,8 @@
 {
-  "version": "4.8.410",
+  "version": "4.8.411",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 419,
+  "revision": 420,
   "releasedAt": "2026-12-27",
-  "summary": "Protege as prévias de NFS-e contra divergências de regime e datas, salvamentos repetidos e preparações removidas"
+  "summary": "Mostra pendências de conciliação do Banese e protege pagamentos de boletos importados com documentos divergentes"
 }

@@ -16,6 +16,12 @@ type Expected = {
 export type BaneseSettlementEvidence = {
   paymentEnvelopeIdentity: "MATCHED" | "UNVERIFIED";
   paymentEnvelopeConflict?: typeof conflictCodes[number];
+  documentConflictChecks?: {
+    titleIdentityVerified: boolean;
+    paymentIdentityExceptDocumentVerified: boolean;
+    agreementVerified: boolean;
+    companyTitleVerified: boolean;
+  };
   partialPaymentAllowed: boolean | null;
   partialPaymentCount: number | null;
   acceptedValueType: number | null;
@@ -97,18 +103,38 @@ function matchesTitleIdentity(fields: Fields, expected: Expected) {
   return checks.every(Boolean) && (!present(expected.documentNumber) || documentMatches) && payer === "MATCH";
 }
 
-function comparePaymentEnvelope(title: Fields, envelope: Fields, expected: Expected, allowEmptyConflict: boolean):
-  Pick<BaneseSettlementEvidence, "paymentEnvelopeIdentity" | "paymentEnvelopeConflict"> {
+function comparePaymentEnvelope(title: Fields, envelope: Fields, expected: Expected, allowEmptyConflict: boolean,
+  observeImportedDocumentConflict: boolean):
+  Pick<BaneseSettlementEvidence, "paymentEnvelopeIdentity" | "paymentEnvelopeConflict" | "documentConflictChecks"> {
   const titleMatched = matchesTitleIdentity(title, expected);
+  const companyTitleId = expected.companyTitleId ?? title.IdTituloEmpresa ?? title.idTituloEmpresa;
   try {
     const envelopeMatched = matchesTitleIdentity(envelope, {
       ...expected,
       documentNumber: expected.documentNumber ?? title.NumeroDocumento ?? title.numeroDocumento,
-      companyTitleId: expected.companyTitleId ?? title.IdTituloEmpresa ?? title.idTituloEmpresa,
+      companyTitleId,
     });
     return { paymentEnvelopeIdentity: titleMatched && envelopeMatched ? "MATCHED" : "UNVERIFIED" };
   } catch (error) {
     const reason = banesePaymentEvidenceConflictCode(error);
+    if (observeImportedDocumentConflict && reason === "PAYMENT_ENVELOPE_DOCUMENT_NUMBER" &&
+      !present(expected.documentNumber) && !present(expected.companyTitleId)) {
+      // A legacy document conflict previously short-circuited the remaining
+      // checks. Evaluate them independently, preserving every other rejection.
+      const paymentIdentityExceptDocumentVerified = matchesTitleIdentity(envelope, {
+        ...expected, companyTitleId, documentNumber: undefined,
+      });
+      const agreementVerified = [title, envelope].every(fields =>
+        matchesKnown("PAYMENT_ENVELOPE_AGREEMENT", fields.CodigoConvenio ?? fields.codigoConvenio, expected.convenio, integer));
+      const companyTitleVerified = matchesKnown("PAYMENT_ENVELOPE_COMPANY_TITLE_ID",
+        envelope.IdTituloEmpresa ?? envelope.idTituloEmpresa, companyTitleId, documentKey);
+      return {
+        paymentEnvelopeIdentity: "UNVERIFIED", paymentEnvelopeConflict: reason,
+        documentConflictChecks: {
+          titleIdentityVerified: titleMatched, paymentIdentityExceptDocumentVerified, agreementVerified, companyTitleVerified,
+        },
+      };
+    }
     if (!allowEmptyConflict || !titleMatched || !reason || !identityConflictCodes.some(code => code === reason)) throw error;
     return { paymentEnvelopeIdentity: "UNVERIFIED", paymentEnvelopeConflict: reason };
   }
@@ -140,7 +166,7 @@ function validateEvents(payments: Fields[], situation: number | null) {
 }
 
 export function readBaneseSettlementEvidence(title: Fields, rawEnvelope: unknown, payments: Fields[], expected: Expected,
-  allowUnverifiedEmptyPendingEnvelope = false): BaneseSettlementEvidence {
+  allowUnverifiedEmptyPendingEnvelope = false, observeImportedDocumentConflict = false): BaneseSettlementEvidence {
   const envelope = asRecord(rawEnvelope);
   for (const errors of [title.Erros, title.erros, envelope.Erros, envelope.erros]) {
     if (errors != null && (!Array.isArray(errors) || errors.length > 0)) conflict("BANK_REPORTED_EVIDENCE_ERROR");
@@ -161,7 +187,8 @@ export function readBaneseSettlementEvidence(title: Fields, rawEnvelope: unknown
   matchesKnown("PAYMENT_ENVELOPE_ACCEPTED_VALUE_TYPE", envelope.TipoValorAceito ?? envelope.tipoValorAceito, acceptedType, integer);
   validateEvents(payments, situationCode);
   const identity = comparePaymentEnvelope(title, envelope, expected,
-    allowUnverifiedEmptyPendingEnvelope && situationCode === 2 && payments.length === 0);
+    allowUnverifiedEmptyPendingEnvelope && situationCode === 2 && payments.length === 0,
+    observeImportedDocumentConflict && payments.length === 1);
   return {
     ...identity, partialPaymentAllowed: typeof partial === "boolean" ? partial : null,
     partialPaymentCount, acceptedValueType: accepted !== null && accepted >= 1 && accepted <= 4 ? accepted : null,

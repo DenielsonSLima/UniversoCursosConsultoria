@@ -11,7 +11,7 @@ import {
   banesePaymentDate,
   sumBanesePaymentValues,
 } from "../gateways/api/banese-reconciliation-contract.ts";
-import { assertPortalPdfBankEvidence, isPortalPdfImport } from "./portal-pdf-evidence.ts";
+import { assertPortalPdfBankEvidence, isPortalPdfImport, verifiedDiscoveredBeneficiary } from "./portal-pdf-evidence.ts";
 import { loadBaneseExpectedTransactions } from "../gateways/api/banese-reconciliation-persistence.ts";
 import { requireGatewayEnvironment } from "../gateways/api/environment.ts";
 import { readRequestBody } from "./request-guards.ts";
@@ -60,11 +60,28 @@ export const diagnoseBaneseReceivable = async (
   const legacy = transactions[0].is_legacy_import || portalPdf;
   const agency = row.gateway_boleto_agencia || metadata.baneseAgencia;
   const account = metadata.baneseConta || metadata.baneseContaDisplay;
+  const queue = assessVariance ? await admin.from("banese_reconciliation_queue").select("modality")
+    .eq("receivable_id", receivableId).maybeSingle() : null;
+  if (queue?.error) throw new Error("QUEUE_READ_FAILED");
+  const observeImportedDocumentConflict = Boolean(assessVariance && legacy && environment === "production" &&
+    queue?.data?.modality === "TECNICO" && row.categoria === "MENSALIDADE" && row.tipo_lancamento === "PARCELA");
+  let discovered: { agency: string; account: string } | undefined;
+  let localNumbersVerified = false;
   if (portalPdf) {
     assertPortalPdfBankEvidence(row, transactions[0], nossoNumero);
+    localNumbersVerified = true;
     if (!/^\d{3}$/.test(digits(agency)) || digits(agency) === "000" ||
       !/^\d{9}$/.test(digits(account)) || digits(account) === "000000000") {
       throw new Error("PORTAL_BENEFICIARY_UNAVAILABLE");
+    }
+  } else if (observeImportedDocumentConflict) {
+    try {
+      assertPortalPdfBankEvidence(row, transactions[0], nossoNumero);
+      localNumbersVerified = true;
+      discovered = verifiedDiscoveredBeneficiary(row, transactions[0], nossoNumero, metadata);
+    } catch {
+      // Still report a possible receipt. Missing local proofs cannot be
+      // counted as a verified beneficiary or a verified bank number.
     }
   }
   const controller = new globalThis.AbortController();
@@ -77,14 +94,15 @@ export const diagnoseBaneseReceivable = async (
       skipEffectivePaymentsWhenOfficiallyUnpaid: false,
       strictEffectivePayments: true,
       requireSettlementEvidence: assessVariance,
+      observeImportedDocumentConflict,
       // CPF, nominal, due date and ASBACE are validated even for legacy titles.
       // Legacy has no local document/company ID to compare with the bank.
       validateTitleIdentity: true,
       expectedAmount: terms.nominalAmount,
       expectedDueDate: terms.dueDate,
       expectedPayerDocument: payerDocument,
-      expectedAgency: portalPdf || !legacy ? agency : undefined,
-      expectedAccount: portalPdf || !legacy ? account : undefined,
+      expectedAgency: portalPdf || !legacy ? agency : discovered?.agency,
+      expectedAccount: portalPdf || !legacy ? account : discovered?.account,
       expectedDocumentNumber: legacy ? undefined : receivableId.slice(0, 15),
       expectedCompanyTitleId: legacy ? undefined : receivableId.slice(0, 25),
       signal: controller.signal,
@@ -102,14 +120,30 @@ export const diagnoseBaneseReceivable = async (
     const localLine = digits(row.gateway_boleto_linha_digitavel);
     const localBarcode = digits(row.gateway_boleto_codigo_barras);
     let varianceAssessment;
+    let identityReview;
     if (assessVariance) {
-      const queue = await admin.from("banese_reconciliation_queue").select("modality")
-        .eq("receivable_id", receivableId).maybeSingle();
-      if (queue.error) throw new Error("QUEUE_READ_FAILED");
-      varianceAssessment = !range || !paymentDate ? { eligible: false, reason: "NO_EFFECTIVE_PAYMENT" } :
+      const evidence = snapshot.settlementEvidence;
+      const checks = evidence?.documentConflictChecks;
+      if (observeImportedDocumentConflict && evidence?.paymentEnvelopeConflict === "PAYMENT_ENVELOPE_DOCUMENT_NUMBER" &&
+        evidence.paymentEnvelopeIdentity === "UNVERIFIED" && checks) {
+        const bankNumbersVerified = localNumbersVerified && localLine === officialLine && localBarcode === officialBarcode;
+        const beneficiaryVerified = Boolean(discovered) || (portalPdf && digits(agency) === digits(metadata.baneseAgencia) &&
+          digits(row.gateway_boleto_convenio) === digits(metadata.baneseBoletoConvenio || metadata.baneseConvenio));
+        identityReview = {
+          reason: evidence.paymentEnvelopeConflict, beneficiaryVerified, bankNumbersVerified,
+          remainingIdentityVerified: beneficiaryVerified && bankNumbersVerified &&
+            checks.titleIdentityVerified && checks.paymentIdentityExceptDocumentVerified &&
+            checks.agreementVerified && checks.companyTitleVerified,
+          fullSettlementVerified: snapshot.paid && snapshot.situationCode === 3 && evidence.situationCode === 3 &&
+            evidence.partialPaymentAllowed === false && evidence.partialPaymentCount === 0 && evidence.acceptedValueType === 3 &&
+            evidence.effectivePaymentCount === 1 && snapshot.payments.length === 1,
+        };
+      }
+      varianceAssessment = identityReview ? { eligible: false, reason: identityReview.reason } :
+        !range || !paymentDate ? { eligible: false, reason: "NO_EFFECTIVE_PAYMENT" } :
         amount >= range.minimumAmount && amount <= range.maximumAmount ? { eligible: false, reason: "WITHIN_CANONICAL_RANGE" } :
         assessTechnicalSettlementVariance({
-          row, transaction: transactions[0], metadata, modality: queue.data?.modality,
+          row, transaction: transactions[0], metadata, modality: queue?.data?.modality,
           snapshot, amount, expectedAmount: range.expectedAmount,
         });
     }
@@ -122,6 +156,7 @@ export const diagnoseBaneseReceivable = async (
       nominalAmount: terms.nominalAmount, financialTerms: terms,
       calculatedRange: range,
       ...(assessVariance ? { varianceAssessment, bankSettlementEvidence: snapshot.settlementEvidence ?? null } : {}),
+      ...(identityReview ? { identityReview } : {}),
       withinCalculatedRange: range ? amount >= range.minimumAmount && amount <= range.maximumAmount : null,
       bankNumberComparison: {
         portalPdfEvidenceVerified: portalPdf,

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "retrieval": "lexical-bm25-with-source-citations",
-  "builtAt": "2026-12-13T10:21:04.851Z",
+  "builtAt": "2026-12-27T15:48:29.799Z",
   "manifestVersion": 2,
-  "sourceSignature": "cdf063e751163a4dc822326f9d3432bcf02af12cb0688b5d64c9634bd66d68c2",
+  "sourceSignature": "0a1fd9b1d1af8cdf7bd98e5fd5812663785a44ffbe71b1f88052e64cdb13b764",
   "sources": [
     {
       "path": "AGENTS.md",
@@ -11,7 +11,7 @@
     },
     {
       "path": "ai/operacao/LOTE_ATIVO.md",
-      "hash": "7ccc56a0ed25787ecef2361a99796062d73ed9c48430a969c73e39b310444169"
+      "hash": "57025105c1cdb89d6e32c5079820fa41249c62d6edc6fa36099fdb3dcb37727f"
     },
     {
       "path": "ai/operacao/MEMORIA_CANONICA.md",
@@ -208,13 +208,13 @@
       "part": 1
     },
     {
-      "id": "df7765e02aa59bd0c2cd",
-      "hash": "df7765e02aa59bd0c2cd4feac61ce9a05437d3b25601d559aa9de6bcc676de1a",
+      "id": "525c8d64eebddee03ef4",
+      "hash": "525c8d64eebddee03ef489cbd9951e20ba1ce2d5a5a1c87126b72b6a8eb836b3",
       "path": "ai/operacao/LOTE_ATIVO.md",
-      "section": "Lote: 2026-12-13-banese-quitacao-integral",
-      "text": "Objetivo: reconhecer automaticamente a quitação integral de mensalidades técnicas com diferença de até R$ 0,30 em relação ao valor contratual calculado para a data do pagamento. Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-13-banese-quitacao-integral.md`. Aceite: vincular as duas consultas ao título, validar as condições de recebimento, registrar uma única entrada pelo valor oficial e manter a revisão quando houver conflito. Conferir a decisão em produção por consulta de leitura.",
-      "normalizedText": "objetivo reconhecer automaticamente a quitacao integral de mensalidades tecnicas com diferenca de ate r 0 30 em relacao ao valor contratual calculado para a data do pagamento manifesto explicito ai operacao registros alteracoes 2026 12 13 banese quitacao integral md aceite vincular as duas consultas ao titulo validar as condicoes de recebimento registrar uma unica entrada pelo valor oficial e manter a revisao quando houver conflito conferir a decisao em producao por consulta de leitura",
-      "tokenCount": 68,
+      "section": "Lote: 2026-12-27-banese-pendencias-conciliacao",
+      "text": "Objetivo: identificar pagamentos de boletos técnicos importados em conferência e exibir as pendências bancárias e manuais no Financeiro. Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-27-banese-pendencias-conciliacao.md`. Aceite: impedir baixa automática com documento divergente, preservar valor e data para revisão, restringir alertas ao escopo autorizado e retirar da lista o que foi resolvido. Publicação autorizada após os testes. Preservar carnês e não presumir recebimento presencial.",
+      "normalizedText": "objetivo identificar pagamentos de boletos tecnicos importados em conferencia e exibir as pendencias bancarias e manuais no financeiro manifesto explicito ai operacao registros alteracoes 2026 12 27 banese pendencias conciliacao md aceite impedir baixa automatica com documento divergente preservar valor e data para revisao restringir alertas ao escopo autorizado e retirar da lista o que foi resolvido publicacao autorizada apos os testes preservar carnes e nao presumir recebimento presencial",
+      "tokenCount": 63,
       "part": 1
     },
     {

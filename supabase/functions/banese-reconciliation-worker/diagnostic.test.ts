@@ -280,6 +280,76 @@ Deno.test("a prévia retorna apenas um código de conflito conhecido", async () 
   }
 });
 
+Deno.test("diagnóstico de legado discrimina provas fortes sem aprovar documento divergente ou expor dados", async () => {
+  const agreement = fixture.beneficiary.agreement;
+  const title = {
+    ...bankTitle, NumeroDocumento: "privado-titulo", IdTituloEmpresa: "privado-empresa", CodigoConvenio: agreement,
+    IndicadorPagamentoParcial: false, QuantidadePagamentoParcial: 0, TipoValorAceito: 3,
+  };
+  for (const source of ["BANESE_API_LEGACY_DISCOVERY", "BANESE_PORTAL_LEGACY_PDF"]) {
+    for (const complete of [true, false]) {
+      const { admin, calls } = portalAdmin({
+        contas_receber: { ...portalRow, categoria: "MENSALIDADE", tipo_lancamento: "PARCELA" },
+        payment_gateway_transactions: [{ ...portalTransaction, raw_payload: { importSource: source, convenio: agreement } }],
+        payment_gateway_credentials: { metadata: { ...portalCredential.metadata, baneseBoletoConvenio: agreement } },
+        banese_reconciliation_queue: { modality: "TECNICO" },
+      });
+      const envelope = {
+        NossoNumero: title.NossoNumero, ValorNominal: title.ValorNominal, DataVencimento: title.DataVencimento,
+        NumeroDocumento: "privado-pagamento", IdTituloEmpresa: title.IdTituloEmpresa, CodigoConvenio: agreement,
+        Pagador: complete ? title.Pagador : undefined,
+        PagamentosEfetivados: [{ ValorPago: fixture.amount, DataPagamento: fixture.dueDate }],
+      };
+      await withOfficialQuery(title, async (query, requests) => {
+        const result = await diagnoseBaneseReceivable(admin, receivableId, query, true);
+        assert.deepEqual(requests, ["GET title", "GET payments"]);
+        assert.equal(result.readOnly, true);
+        assert.equal(result.paid, true);
+        assert.equal(result.bankSettlementEvidence?.paymentEnvelopeIdentity, "UNVERIFIED");
+        assert.equal(result.bankSettlementEvidence?.documentConflictChecks?.paymentIdentityExceptDocumentVerified, complete);
+        assert.equal(result.identityReview?.remainingIdentityVerified, complete);
+        assert.equal(result.identityReview?.fullSettlementVerified, true);
+        assert.deepEqual(result.varianceAssessment, { eligible: false, reason: "PAYMENT_ENVELOPE_DOCUMENT_NUMBER" });
+        const serialized = JSON.stringify(result);
+        for (const secret of [fixture.ourNumber, fixture.payer.document, fixture.barcode, "privado-"]) {
+          assert.equal(serialized.includes(secret), false);
+        }
+        assert.equal(calls.some((name) => /attempts|runs|caixa/.test(name)), false);
+      }, { status: 200, body: envelope });
+    }
+  }
+});
+
+Deno.test("observação de conflito fica restrita a parcelas técnicas importadas e não presume dados opcionais", async () => {
+  const title = { ...bankTitle, NumeroDocumento: "titulo-legado" };
+  const envelope = {
+    NossoNumero: title.NossoNumero, ValorNominal: title.ValorNominal, DataVencimento: title.DataVencimento,
+    Pagador: title.Pagador, NumeroDocumento: "pagamento-legado",
+    PagamentosEfetivados: [{ ValorPago: fixture.amount, DataPagamento: fixture.dueDate }],
+  };
+  for (const [modality, category] of [["EAD", "MENSALIDADE"], ["TECNICO", "MATRICULA"], ["TECNICO", "MENSALIDADE"]]) {
+    const { admin } = portalAdmin({
+      contas_receber: { ...portalRow, categoria: category, tipo_lancamento: "PARCELA" },
+      banese_reconciliation_queue: { modality },
+    });
+    await withOfficialQuery(title, async (query) => {
+      const work = () => diagnoseBaneseReceivable(admin, receivableId, query, true);
+      if (modality !== "TECNICO" || category !== "MENSALIDADE") {
+        await assert.rejects(work, /PAYMENT_ENVELOPE_DOCUMENT_NUMBER/);
+        return;
+      }
+      const result = await work();
+      assert.deepEqual(result.bankSettlementEvidence?.documentConflictChecks, {
+        titleIdentityVerified: true, paymentIdentityExceptDocumentVerified: true,
+        agreementVerified: false, companyTitleVerified: false,
+      });
+      assert.equal(result.identityReview?.remainingIdentityVerified, false);
+      assert.equal(result.identityReview?.fullSettlementVerified, false);
+      assert.equal(result.varianceAssessment?.eligible, false);
+    }, { status: 200, body: envelope });
+  }
+});
+
 Deno.test("diagnóstico inválido/erro nunca cai na manutenção ou conciliação normal", async () => {
   let diagnoseCalls = 0;
   const failure = async () => { diagnoseCalls++; throw new Error("private bank payload CPF secret"); };
