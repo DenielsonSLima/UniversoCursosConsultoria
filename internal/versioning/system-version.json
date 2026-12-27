@@ -1,8 +1,8 @@
 {
-  "version": "4.8.409",
+  "version": "4.8.410",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 418,
+  "revision": 419,
   "releasedAt": "2026-12-27",
-  "summary": "O emissor de NFS-e aplica o calendário do IBS e da CBS pela competência e pelo regime confirmado da unidade"
+  "summary": "Protege as prévias de NFS-e contra divergências de regime e datas, salvamentos repetidos e preparações removidas"
 }

@@ -88,10 +88,17 @@ export function createIndividualRuntime(
   >[] = [];
   async function rpc(name: string, args: Data, code: string): Promise<unknown> {
     const result = await options.rpc(name, args);
-    if (name === "nfse_individual_operation_internal" && args.p_action === "PREVIEW_QUEUE") {
+    if (name === "nfse_individual_operation_internal") {
       const sqlState = object(result.error).code;
-      if (sqlState === "PFC01") throw new NfseContractError("FISCAL_IBSCBS_REGIME_REQUIRED");
-      if (sqlState === "PFC02") throw new NfseContractError("FISCAL_IBSCBS_REQUIRED_FOR_COMPETENCE");
+      if (args.p_action === "PREVIEW_QUEUE") {
+        if (sqlState === "PFC01") throw new NfseContractError("FISCAL_IBSCBS_REGIME_REQUIRED");
+        if (sqlState === "PFC02") throw new NfseContractError("FISCAL_IBSCBS_REQUIRED_FOR_COMPETENCE");
+      }
+      if (["PREVIEW_QUEUE", "READ", "PREPARE", "CLAIM"].includes(String(args.p_action))) {
+        if (sqlState === "PFS01") throw new NfseContractError("FISCAL_UNIT_PROFILE_MISMATCH");
+        if (sqlState === "PFS02") throw new NfseContractError("FISCAL_SOURCE_DATE_MISMATCH");
+        if (sqlState === "PFS03") throw new NfseContractError("FISCAL_SOURCE_REMOVED");
+      }
     }
     if (object(result.error).code === "42501") {
       throw new NfseContractError("INDIVIDUAL_OPERATION_SCOPE_DENIED");

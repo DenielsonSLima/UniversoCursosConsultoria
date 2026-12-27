@@ -3,7 +3,7 @@ import { KeyRound, Save, Settings2 } from 'lucide-react';
 import InstitutionalSelect from '../../../../shared/components/InstitutionalSelect';
 import ToastNotification, { useToast } from '../../../components/ToastNotification';
 import { useSaveNfseConfigurationMetadata } from '../../../emissor-nfse/services/configuration/useNfseConfigurationMetadata';
-import { NFSE_CONFIGURATION_ENABLED } from '../../../emissor-nfse/services/configuration/configuration.service';
+import { ConfigurationConflict, NFSE_CONFIGURATION_ENABLED } from '../../../emissor-nfse/services/configuration/configuration.service';
 import type { NfseConfigurationDefinition, NfseConfigurationMetadata } from '../../../emissor-nfse/services/configuration/configuration.types';
 import NfseTaxRegimeFields from './NfseTaxRegimeFields';
 import NfseCertificateModal from './NfseCertificateModal';
@@ -30,13 +30,16 @@ const initialDraft = (config?: NfseConfigurationMetadata): MetadataDraft => ({
 const NfseConfigurationForm: React.FC<Props> = ({ scope, configuration, activePolo }) => {
   const [edit, setEdit] = useState<{ draft: MetadataDraft; expectedVersion: number } | null>(null);
   const draft = edit?.draft ?? initialDraft(configuration);
-  const dirty = edit !== null;
+  const [stale, setStale] = useState(false);
+  const original = initialDraft(configuration);
+  const dirty = edit !== null && (Object.keys(original) as (keyof MetadataDraft)[])
+    .some(key => draft[key] !== original[key]);
   const [certificateOpen,setCertificateOpen]=useState(false);
   const request = useRef<{ fingerprint: string; id: string } | null>(null);
   const mutation = useSaveNfseConfigurationMetadata(scope);
   const { toasts, removeToast, toast } = useToast();
   const version = configuration?.version ?? 0;
-  const conflict = dirty && configuration && edit.expectedVersion !== version && !mutation.isPending;
+  const conflict = stale || (edit !== null && edit.expectedVersion !== version && !mutation.isPending);
   const canEdit = Boolean(NFSE_CONFIGURATION_ENABLED && configuration?.canManage && activePolo && !conflict);
   const validity = configuration?.certificate.configured
     ? certificateValidity(configuration.certificate.expiresAt) : null;
@@ -44,12 +47,16 @@ const NfseConfigurationForm: React.FC<Props> = ({ scope, configuration, activePo
   const update = (patch: Partial<MetadataDraft>) => {
     if (!canEdit || mutation.isPending) return;
     // A background refresh must never silently rebase a pending tax election.
-    setEdit(previous => ({ expectedVersion: previous?.expectedVersion ?? version,
-      draft: { ...(previous?.draft ?? initialDraft(configuration)), ...patch } }));
+    setEdit(previous => {
+      const next = { ...(previous?.draft ?? original), ...patch };
+      if ((Object.keys(original) as (keyof MetadataDraft)[]).every(key => next[key] === original[key])) return null;
+      return { expectedVersion: previous?.expectedVersion ?? version, draft: next };
+    });
   };
 
   const discardEdit = () => {
     request.current = null;
+    setStale(false);
     setEdit(null);
   };
 
@@ -64,7 +71,12 @@ const NfseConfigurationForm: React.FC<Props> = ({ scope, configuration, activePo
         requestId: request.current.id, expectedVersion });
       discardEdit();
       toast.success('Configuração atualizada', 'Os parâmetros desta unidade foram salvos.');
-    } catch {
+    } catch (error) {
+      if (error instanceof ConfigurationConflict) {
+        if (!error.pendingSignature) setStale(true);
+        toast.error('Parâmetros preservados', error.message);
+        return;
+      }
       toast.error('Não foi possível salvar', 'Confira a disponibilidade do acesso e tente novamente.');
     }
   };

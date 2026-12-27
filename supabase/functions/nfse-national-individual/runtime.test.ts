@@ -52,7 +52,16 @@ Deno.test("only exact calendar failures at queue preview expose a safe 422 befor
       503, "INDIVIDUAL_OPERATION_UNCONFIRMED");
     code = "PFC03";
     await check(preview, 503, "INDIVIDUAL_OPERATION_UNCONFIRMED");
-    assert.deepEqual(calls, Array(4).fill("nfse_individual_operation_internal"));
+    for (const [state, reason] of [
+      ["PFS01", "FISCAL_UNIT_PROFILE_MISMATCH"], ["PFS02", "FISCAL_SOURCE_DATE_MISMATCH"],
+      ["PFS03", "FISCAL_SOURCE_REMOVED"],
+    ]) {
+      code = state;
+      await check(preview, 422, reason);
+    }
+    await check({ ...common, action: "ISSUE", previewId: command.partnerId, confirmed: true },
+      422, "FISCAL_SOURCE_REMOVED");
+    assert.deepEqual(calls, Array(8).fill("nfse_individual_operation_internal"));
   } finally {
     runtime.close();
   }

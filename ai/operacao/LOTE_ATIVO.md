@@ -1,7 +1,7 @@
 # Lote ativo
 
-## Lote: 2026-12-27-calendario-ibs-cbs-nfse
+## Lote: 2026-12-27-protecao-previas-nfse
 
-Objetivo: aplicar o calendário de destaque de IBS e CBS na NFS-e pela competência e pela opção confirmada da unidade.
-Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-27-calendario-ibs-cbs-nfse.md`.
-Aceite: validar as viradas de janeiro e março de 2027, a revisão de prévias, a escolha por unidade e a preservação dos documentos. Publicação autorizada depois dos testes. Sem emissão real.
+Objetivo: proteger a prévia, a assinatura e o envio da NFS-e em caso de divergências fiscais, regravações e remoções.
+Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-27-protecao-previas-nfse.md`.
+Aceite: verificar consistência do modelo com a unidade, datas antes da reserva, versão e remoção nas duas origens. Preservar histórico e validação por competência. Publicação autorizada após os testes. Sem emissão real.

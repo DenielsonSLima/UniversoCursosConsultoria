@@ -106,6 +106,11 @@ test('IBS/CBS configuration preserves the separate Simples assessment and reject
 
   const current = { ...legacy, version: 2, ibsCbsRegime: 'SIMPLES' };
   await render(current);
+  await choose(regime(), 'Dentro do Simples Nacional');
+  assert(save().disabled, 'selecionar novamente o valor atual não deve criar outra versão');
+  await choose(regime(), 'Regime regular de IBS e CBS');
+  await choose(regime(), 'Dentro do Simples Nacional');
+  assert(save().disabled, 'desfazer a mudança não deve invalidar prévias');
   await choose(field('Opção pelo Simples Nacional'), 'Optante · ME/EPP');
   assert.equal(regime().value, 'Dentro do Simples Nacional');
   assert(save().disabled);
@@ -126,6 +131,20 @@ test('IBS/CBS configuration preserves the separate Simples assessment and reject
   assert.equal(calls[1].args.p_definition.ibsCbsRegime, null);
   assert.equal(calls[1].args.p_definition.regApTribSN, null);
   assert.equal(calls[1].args.p_expected_version, 3);
+  await render(newer);
+  await choose(regime(), 'Regime regular de IBS e CBS');
+  let conflicts = 0;
+  globalThis.fixtureSave = async () => {
+    conflicts++;
+    return { error: { code: '40001', message: 'SENTINEL' } };
+  };
+  await click(save());
+  assert.match(document.body.textContent, /parâmetros mudaram durante a edição/);
+  assert.doesNotMatch(document.body.textContent, /SENTINEL|disponibilidade do acesso/);
+  assert(save().disabled && regime().disabled);
+  await click(save());
+  assert.equal(conflicts, 1);
+  await click([...document.querySelectorAll('button')].find(node => node.textContent === 'Descartar edição'));
   await render({ ...newer, canManage: false });
   assert(regime().disabled && save().disabled);
   await render(newer, false);

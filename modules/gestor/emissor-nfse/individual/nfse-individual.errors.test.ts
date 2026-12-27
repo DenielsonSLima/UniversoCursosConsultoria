@@ -55,3 +55,16 @@ test('automatic observation can stop on access errors and respect throttle witho
   const ambiguous = await individualTransportError({ context: new Response('unknown gateway body', { status: 429 }) });
   assert.equal('beforeDispatch' in ambiguous, false, 'An arbitrary gateway error never authorizes another fiscal POST');
 });
+
+test('preflight tells the manager what to review without making a transport error retryable', async () => {
+  for (const [code, hint] of [
+    ['FISCAL_UNIT_PROFILE_MISMATCH', /Parâmetros da unidade/],
+    ['FISCAL_SOURCE_DATE_MISMATCH', /data da prestação/],
+    ['FISCAL_SOURCE_REMOVED', /retirada da fila/],
+  ] as const) {
+    const error = await individualTransportError(failure(code, 422));
+    assert.match(error.message, hint);
+    assert.equal('beforeDispatch' in error, false);
+    assert.match((await individualTransportError(failure(code, 503))).message, /não confirma envio/);
+  }
+});
