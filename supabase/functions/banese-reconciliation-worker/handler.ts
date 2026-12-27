@@ -289,6 +289,7 @@ export const handleBaneseReconciliationRequest = async (
   let reconciled = 0;
   let paid = 0;
   let failed = 0;
+  let reviews = 0;
   let pending = 0;
   let throttled = false;
   let halted = false;
@@ -365,7 +366,7 @@ export const handleBaneseReconciliationRequest = async (
         });
       }
       if (result.review) {
-        failed += 1;
+        reviews += 1;
       } else {
         reconciled += 1;
         if (result.paid) paid += 1;
@@ -470,6 +471,7 @@ export const handleBaneseReconciliationRequest = async (
     claimed: items.length,
     launched,
     reconciled,
+    reviews,
     pending,
     paid,
     failed,

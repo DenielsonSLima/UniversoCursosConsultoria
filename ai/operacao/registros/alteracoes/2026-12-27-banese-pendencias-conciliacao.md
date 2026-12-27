@@ -20,11 +20,13 @@ A falha foi reproduzida com valor exato e diferença de dezoito centavos. Passar
 
 ## Implantação dos serviços
 
-As duas migrations foram conferidas no histórico remoto. As funções banese-reconciliation-worker v128, asaas-api v108 e payment-gateway-api v38 preservam os respectivos mecanismos de autenticação. A comparação com os arquivos de execução publicados não encontrou diferenças. O adaptador de Pix usado pela API anterior foi alinhado à versão já publicada no reconciliador para validar o contrato de consulta. A reconsulta individual registrou o efetivado com o motivo de revisão, a projeção do aluno e o bloqueio do lembrete. O alerta confere com a listagem autorizada.
+As três migrations foram conferidas no histórico remoto. As funções banese-reconciliation-worker v129, asaas-api v108 e payment-gateway-api v38 preservam os respectivos mecanismos de autenticação. A comparação com os arquivos de execução publicados não encontrou diferenças. O adaptador de Pix usado pela API anterior foi alinhado à versão já publicada no reconciliador para validar o contrato de consulta. A reconsulta individual registrou o efetivado com o motivo de revisão, a projeção do aluno e o bloqueio do lembrete. O alerta confere com a listagem autorizada.
+
+O ensaio em produção revelou uma pausa de quinze minutos quando uma revisão gravada era contada como falha técnica. O fechamento do lote separa revisões documentadas de falhas, sem registrar pagamento nem promover o perfil por causa da revisão. A simulação com a versão anterior e a atual verificou o comportamento com falha de rede, autenticação, limite de consultas, lote incompleto e ausência de evidência. O histórico anterior permanece intacto.
 
 ## Manifesto explícito
 
-Total: 34 arquivos
+Total: 37 arquivos
 
 - `ai/operacao/LOTE_ATIVO.md`
 - `ai/operacao/qualidade/limite-linhas-manifestos.json`
@@ -60,3 +62,6 @@ Total: 34 arquivos
 - `supabase/tests/banese_financial_reviews.isolated.test.mjs`
 - `supabase/tests/banese_technical_settlement_variance.isolated.test.mjs`
 - `supabase/functions/banese-reconciliation-worker/ead-ambiguous-recovery.test.ts`
+- `supabase/functions/banese-reconciliation-worker/handler.ts`
+- `supabase/migrations/20261227155812_banese_recorded_review_accounting.sql`
+- `supabase/tests/banese_recorded_review_accounting.isolated.test.mjs`
