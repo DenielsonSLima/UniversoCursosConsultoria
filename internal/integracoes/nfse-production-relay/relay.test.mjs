@@ -80,9 +80,11 @@ test('NT009 selects only the signed layout and its fixed upstream, including num
     assert.equal((await handler(request)).status, 200);
   }
   await transport(command('GET', `/nfse/${note}`));
+  await transport(command('GET', `/dps/${dps}`));
   assert.deepEqual(urls, [
-    ...requests.map(item => [item.method, 'https://sefin.nfse.gov.br/v2' + item.path]),
+    ...requests.map(item => [item.method, 'https://sefin.nfse.gov.br/v2' + (item.path === `/dps/${dps}` ? `/dps/${dps.slice(3)}` : item.path)]),
     ['GET', 'https://sefin.nfse.gov.br/SefinNacional/nfse/' + note],
+    ['GET', 'https://sefin.nfse.gov.br/SefinNacional/dps/' + dps],
   ]);
   for (const schemaVersion of [null, false, '1.03', '/', 'https://other.example']) {
     assert.throws(() => parseProductionRelayCommand({ ...requests[0], schemaVersion }));
