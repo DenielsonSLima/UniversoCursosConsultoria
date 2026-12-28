@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "retrieval": "lexical-bm25-with-source-citations",
-  "builtAt": "2026-12-27T15:48:29.799Z",
+  "builtAt": "2026-12-28T13:23:01.120Z",
   "manifestVersion": 2,
-  "sourceSignature": "0a1fd9b1d1af8cdf7bd98e5fd5812663785a44ffbe71b1f88052e64cdb13b764",
+  "sourceSignature": "bb9a4f5cbb42dd525c8f4b296db46b74abfbc2f10434985ff79e144acd5a3fdd",
   "sources": [
     {
       "path": "AGENTS.md",
@@ -11,7 +11,7 @@
     },
     {
       "path": "ai/operacao/LOTE_ATIVO.md",
-      "hash": "57025105c1cdb89d6e32c5079820fa41249c62d6edc6fa36099fdb3dcb37727f"
+      "hash": "1c1f2a981f6b1b714cbbd971e8205b762c58f7f2a9503d8f41a23ec75bd8a713"
     },
     {
       "path": "ai/operacao/MEMORIA_CANONICA.md",
@@ -208,13 +208,13 @@
       "part": 1
     },
     {
-      "id": "525c8d64eebddee03ef4",
-      "hash": "525c8d64eebddee03ef489cbd9951e20ba1ce2d5a5a1c87126b72b6a8eb836b3",
+      "id": "75c505bfe83d957d3eed",
+      "hash": "75c505bfe83d957d3eedd4dc7c905dfc729463771305057016e7cacfdee4349d",
       "path": "ai/operacao/LOTE_ATIVO.md",
-      "section": "Lote: 2026-12-27-banese-pendencias-conciliacao",
-      "text": "Objetivo: identificar pagamentos de boletos técnicos importados em conferência e exibir as pendências bancárias e manuais no Financeiro. Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-27-banese-pendencias-conciliacao.md`. Aceite: impedir baixa automática com documento divergente, preservar valor e data para revisão, restringir alertas ao escopo autorizado e retirar da lista o que foi resolvido. Publicação autorizada após os testes. Preservar carnês e não presumir recebimento presencial.",
-      "normalizedText": "objetivo identificar pagamentos de boletos tecnicos importados em conferencia e exibir as pendencias bancarias e manuais no financeiro manifesto explicito ai operacao registros alteracoes 2026 12 27 banese pendencias conciliacao md aceite impedir baixa automatica com documento divergente preservar valor e data para revisao restringir alertas ao escopo autorizado e retirar da lista o que foi resolvido publicacao autorizada apos os testes preservar carnes e nao presumir recebimento presencial",
-      "tokenCount": 63,
+      "section": "Lote: 2026-12-28-recuperacao-consulta-dps",
+      "text": "Objetivo: corrigir consulta preventiva da DPS 1.02 e permitir retomar a mesma declaração assinada sem alterar identidade fiscal. Manifesto explícito: `ai/operacao/registros/alteracoes/2026-12-28-recuperacao-consulta-dps.md`. Aceite: preservar XML, série, numeração, recebimentos, leiaute 1.01 e bloqueios de duplicidade; comprovar consulta nacional 404 após correção e retomar apenas DPS confirmadas, sem emissão automática.",
+      "normalizedText": "objetivo corrigir consulta preventiva da dps 1 02 e permitir retomar a mesma declaracao assinada sem alterar identidade fiscal manifesto explicito ai operacao registros alteracoes 2026 12 28 recuperacao consulta dps md aceite preservar xml serie numeracao recebimentos leiaute 1 01 e bloqueios de duplicidade comprovar consulta nacional 404 apos correcao e retomar apenas dps confirmadas sem emissao automatica",
+      "tokenCount": 53,
       "part": 1
     },
     {

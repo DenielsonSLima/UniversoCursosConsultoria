@@ -1,3 +1,9 @@
+## [4.8.412] - 2026-12-28
+
+- A NFS-e consulta corretamente a declaração no novo leiaute 1.02. Declarações recuperadas mantêm o XML assinado e os recebimentos associados; a próxima tentativa exige ação do gestor e preserva a proteção contra duplicidade.
+
+Histórico [4.8.340](./changelog/2026-12-28-versao-4-8-340.md).
+
 ## [4.8.411] - 2026-12-27
 
 - O Financeiro avisa quando um pagamento do Banese ou uma baixa manual exige conferência. A aba Pendências mostra valor, data e motivo por polo. Títulos importados com identificação divergente aguardam revisão antes da baixa.
@@ -486,9 +492,3 @@ Histórico 4.8.291: [11/11/2026](./changelog/2026-11-11-versao-4-8-291.md).
 
 - NFS-e de serviço autorizada seleciona Emitidas e abre automaticamente a prévia da nota; em lote, aguarda todas as autorizações e abre a última.
 - Emissões de alunos mantêm o fluxo atual; falhas, resultados incertos, cancelamentos e bloqueios de acesso não abrem uma prévia automática.
-
-## [4.8.340] - 2026-11-14
-
-- PDF completo do Caixa inclui todas as origens, com Serviços NFS-e vinculado ao recebimento confirmado.
-- PDF resumido mantém duas páginas e compartilha cartões, composições, tipografia e painéis do completo.
-- Outros Créditos mostra validações e oferece a cópia do link retornado ao gerar cobrança bancária; preserva idempotência e modos locais/PDV.

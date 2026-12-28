@@ -21,6 +21,20 @@ export function fiscalReadOnlyTransport(transport: Transport, dpsId: string, acc
         path === `/nfse/${resolvedKey}/eventos/101101/1` || path === `/nfse/${resolvedKey}/eventos`);
       if (method !== 'GET' || body !== undefined || !(specification || ownDps || ownNote)) throw new NfseContractError('WORKER_READ_ONLY_ROUTE');
       const response = await transport.request('GET', path);
+      // Diagnostic only: status, layout and standard error-code shape; no identifiers or raw response.
+      if (ownDps && response.status !== 200) {
+        let codes: string[] = [];
+        if (response.body.byteLength <= 65536) {
+          try {
+            const envelope = parseFiscalJson(response.body);
+            if (Array.isArray(envelope.erros)) codes = envelope.erros
+              .map(error => error?.Codigo ?? error?.codigo)
+              .filter((value): value is string => typeof value === 'string' && /^E[0-9]{4}$/.test(value))
+              .slice(0, 10);
+          } catch { /* non-JSON responses remain identifiable by HTTP status */ }
+        }
+        console.info(JSON.stringify({ event: 'nfse_dps_query_diagnostic', schemaVersion, status: response.status, codes }));
+      }
       if (response.status === 429) throw new NfseContractError('WORKER_RATE_LIMITED');
       if (ownDps && response.status === 200) {
         const envelope = parseFiscalJson(response.body);
