@@ -1,8 +1,8 @@
 {
-  "version": "4.8.411",
+  "version": "4.8.412",
   "display": "ESTÁVEL",
   "stage": "stable",
-  "revision": 420,
-  "releasedAt": "2026-12-27",
-  "summary": "Mostra pendências de conciliação do Banese e protege pagamentos de boletos importados com documentos divergentes"
+  "revision": 421,
+  "releasedAt": "2026-12-28",
+  "summary": "Corrige consulta preventiva de DPS no leiaute 1.02 e protege retomada das declarações originais"
 }
